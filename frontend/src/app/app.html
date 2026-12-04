@@ -1,0 +1,77 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    #drawer
+    class="sidenav"
+    [mode]="isHandset() ? 'over' : 'side'"
+    [opened]="!isHandset()"
+    [attr.role]="isHandset() ? 'dialog' : 'navigation'"
+  >
+    <div class="brand">
+      <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
+      <span i18n="@@app.name">Finanzas personales</span>
+    </div>
+    <mat-nav-list>
+      @for (item of navItems; track item.path) {
+        <a
+          mat-list-item
+          [routerLink]="item.path"
+          routerLinkActive
+          #rla="routerLinkActive"
+          [activated]="rla.isActive"
+          [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+          (click)="isHandset() && drawer.close()"
+        >
+          <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
+          <span matListItemTitle>{{ item.label }}</span>
+        </a>
+      }
+    </mat-nav-list>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="content">
+    <mat-toolbar class="toolbar">
+      @if (isHandset()) {
+        <button mat-icon-button type="button" (click)="drawer.toggle()" aria-label="Abrir menú" i18n-aria-label="@@app.openMenu">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+      <span class="title" i18n="@@app.name">Finanzas personales</span>
+      @if (mockMode) {
+        <span class="demo-chip" matTooltip="Datos sintéticos en memoria (sin backend)" i18n-matTooltip="@@app.mockTooltip" i18n="@@app.mockChip">Demo</span>
+      }
+      <span class="spacer"></span>
+      <button
+        mat-icon-button
+        type="button"
+        (click)="theme.toggle()"
+        aria-label="Cambiar tema claro/oscuro"
+        i18n-aria-label="@@app.toggleTheme"
+      >
+        <mat-icon>{{ themeIcon() }}</mat-icon>
+      </button>
+    </mat-toolbar>
+    @if (loading.isLoading()) {
+      <mat-progress-bar mode="indeterminate" class="global-progress" />
+    }
+
+    <main class="page">
+      <router-outlet />
+    </main>
+
+    @if (isHandset()) {
+      <nav class="bottom-nav" aria-label="Navegación principal" i18n-aria-label="@@app.mainNav">
+        @for (item of primaryNav; track item.path) {
+          <a
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+            ariaCurrentWhenActive="page"
+          >
+            <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+    }
+  </mat-sidenav-content>
+</mat-sidenav-container>

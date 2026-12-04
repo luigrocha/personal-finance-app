@@ -1,0 +1,86 @@
+.totals {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+
+  > div { display: flex; flex-direction: column; gap: 2px; }
+  strong { font: var(--mat-sys-title-large); }
+}
+
+.calendar {
+  max-width: 420px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.day {
+  position: relative;
+  aspect-ratio: 1;
+  max-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+  cursor: pointer;
+
+  &:disabled { cursor: default; opacity: 0.7; }
+  &.today { border-color: var(--mat-sys-primary); border-width: 2px; }
+  &.has-out { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
+  &.has-in .dot { background: var(--pf-positive); }
+  &.selected { outline: 2px solid var(--mat-sys-primary); outline-offset: 1px; }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-top: 2px;
+    background: var(--pf-negative);
+  }
+}
+
+.group h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.payment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+
+  & + .payment { border-top: 1px solid var(--mat-sys-outline-variant); }
+
+  .info { flex: 1; min-width: 0; }
+  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { font: var(--mat-sys-body-small); }
+  .type-icon { color: var(--mat-sys-on-surface-variant); }
+  .amount { font-weight: 500; }
+}
+
+.day-badge {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font: var(--mat-sys-label-large);
+
+  &.income { background: light-dark(#c8f0d6, #0f5132); color: light-dark(#0f5132, #c8f0d6); }
+}
+
+.empty { margin: 4px 0; }
+
+@media (max-width: 599.98px) {
+  .payment .type-icon { display: none; }
+}

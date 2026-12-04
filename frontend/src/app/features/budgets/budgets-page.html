@@ -1,0 +1,51 @@
+<header class="page-header">
+  <h1 i18n="@@budgets.title">Presupuestos</h1>
+  <span class="muted num">
+    <span i18n="@@budgets.totalSpent">Gastado</span> {{ totalSpentBudgeted() | money }} / {{ totalLimit() | money }}
+  </span>
+</header>
+
+<p class="muted intro" i18n="@@budgets.intro">
+  Define un tope mensual por categoría. La barra muestra el gasto del mes actual y la marca vertical el ritmo esperado a la fecha.
+</p>
+
+<form class="card" [formGroup]="form" (ngSubmit)="save()">
+  @for (row of rows(); track row.category) {
+    <div class="budget-row" data-testid="budget-row" [attr.data-category]="row.category">
+      <div class="label">
+        <mat-icon aria-hidden="true">{{ row.category | categoryLabel: 'icon' }}</mat-icon>
+        <div class="text">
+          <div class="name">{{ row.category | categoryLabel }}</div>
+          <div class="muted small num">
+            {{ row.spent | money }}
+            @if (row.limit) {
+              · {{ row.spent / row.limit | percent: '1.0-0' }}
+            }
+          </div>
+        </div>
+      </div>
+      <mat-form-field class="limit-field">
+        <mat-label i18n="@@budgets.cap">Tope mensual</mat-label>
+        <span matTextPrefix>R$&nbsp;</span>
+        <input matInput type="number" inputmode="decimal" min="0" step="10" [formControl]="control(row.category)" />
+        @if (control(row.category).hasError('min')) {
+          <mat-error i18n="@@budgets.min">Debe ser ≥ 0</mat-error>
+        }
+      </mat-form-field>
+      @if (row.limit) {
+        <app-progress-bar class="bar" [value]="row.spent / row.limit" [marker]="expectedPct()" [ariaLabel]="row.category | categoryLabel" />
+      }
+    </div>
+  }
+
+  <div class="actions">
+    <button mat-button type="button" (click)="discard()" [disabled]="!dirtyCount() || saving()" i18n="@@budgets.discard">Descartar</button>
+    <button mat-flat-button type="submit" [disabled]="!dirtyCount() || saving()" data-testid="save-budgets">
+      <mat-icon>save</mat-icon>
+      <span i18n="@@budgets.save">Guardar cambios</span>
+      @if (dirtyCount()) {
+        ({{ dirtyCount() }})
+      }
+    </button>
+  </div>
+</form>

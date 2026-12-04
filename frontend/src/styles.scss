@@ -1,0 +1,131 @@
+@use '@angular/material' as mat;
+
+// Material 3 theme. Colours are emitted as `light-dark()` tokens, so switching
+// `color-scheme` on <body> (see ThemeService) flips the whole UI.
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$green-palette,
+        theme-type: color-scheme,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+
+  // App-level design tokens.
+  --pf-radius: 16px;
+  --pf-gap: 12px;
+  --pf-positive: light-dark(#1b7f4b, #6fdc9c);
+  --pf-negative: light-dark(#ba1a1a, #ffb4ab);
+  --pf-warning: light-dark(#8a5a00, #ffb95c);
+}
+
+body {
+  color-scheme: light dark;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  height: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3 { margin: 0; }
+
+// ---- Reusable layout primitives -------------------------------------------
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+
+  h1 { font: var(--mat-sys-headline-small); }
+}
+
+.card {
+  background: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--pf-radius);
+  padding: 16px;
+  margin-bottom: 16px;
+
+  > h2 {
+    font: var(--mat-sys-title-medium);
+    margin-bottom: 12px;
+  }
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pf-gap);
+  margin-bottom: 16px;
+
+  @media (min-width: 960px) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.two-col {
+  display: grid;
+  gap: 0 16px;
+  @media (min-width: 960px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+
+  > mat-form-field { flex: 1 1 180px; min-width: 0; }
+}
+
+.muted { color: var(--mat-sys-on-surface-variant); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.positive { color: var(--pf-positive); }
+.negative { color: var(--pf-negative); }
+
+.empty-state {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font: var(--mat-sys-label-small);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  white-space: nowrap;
+
+  &.success { background: light-dark(#c8f0d6, #0f5132); color: light-dark(#0f5132, #c8f0d6); }
+  &.warn { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+}
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+// Snackbar variants (NotificationService).
+.snack-error {
+  --mat-snack-bar-container-color: var(--mat-sys-error-container);
+  --mat-snack-bar-supporting-text-color: var(--mat-sys-on-error-container);
+  --mat-snack-bar-button-color: var(--mat-sys-on-error-container);
+}
+
+// Lift snackbars above the mobile bottom navigation.
+@media (max-width: 959.98px) {
+  .mat-mdc-snack-bar-container { margin-bottom: calc(72px + env(safe-area-inset-bottom)) !important; }
+}

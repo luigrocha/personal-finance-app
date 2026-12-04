@@ -1,0 +1,36 @@
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, throwError } from 'rxjs';
+import { ProblemDetail } from '../models';
+import { NotificationService } from '../services/notification.service';
+
+/** Builds a user-facing Spanish message from an HTTP error (RFC 7807 aware). */
+export function describeHttpError(error: HttpErrorResponse): string {
+  if (error.status === 0) {
+    return $localize`:@@error.network:No se pudo conectar con el servidor. Revisa tu conexión.`;
+  }
+  const problem = (typeof error.error === 'object' ? error.error : null) as ProblemDetail | null;
+  if (error.status === 422 && problem?.title === 'Unsupported statement layout') {
+    return $localize`:@@error.unsupportedLayout:Formato de extracto no soportado.` + (problem.detail ? ` ${problem.detail}` : '');
+  }
+  if (problem?.detail || problem?.title) {
+    return problem.detail ?? problem.title ?? '';
+  }
+  if (error.status >= 500) {
+    return $localize`:@@error.server:Error del servidor (${error.status}:status:). Inténtalo más tarde.`;
+  }
+  return $localize`:@@error.generic:Ocurrió un error inesperado (${error.status}:status:).`;
+}
+
+/** Shows a snackbar for every failed API call and re-throws so callers can react. */
+export const errorInterceptor: HttpInterceptorFn = (req, next) => {
+  const notifications = inject(NotificationService);
+  return next(req).pipe(
+    catchError((error: unknown) => {
+      if (error instanceof HttpErrorResponse) {
+        notifications.error(describeHttpError(error));
+      }
+      return throwError(() => error);
+    }),
+  );
+};

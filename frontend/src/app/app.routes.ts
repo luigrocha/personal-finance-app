@@ -1,0 +1,36 @@
+import { Routes } from '@angular/router';
+
+export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    title: $localize`:@@title.dashboard:Resumen`,
+    loadComponent: () => import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
+  },
+  {
+    path: 'import',
+    title: $localize`:@@title.import:Importar extracto`,
+    loadComponent: () => import('./features/import/import-page').then((m) => m.ImportPage),
+  },
+  {
+    path: 'transactions',
+    title: $localize`:@@title.transactions:Movimientos`,
+    loadComponent: () => import('./features/transactions/transactions-page').then((m) => m.TransactionsPage),
+  },
+  {
+    path: 'budgets',
+    title: $localize`:@@title.budgets:Presupuestos`,
+    loadComponent: () => import('./features/budgets/budgets-page').then((m) => m.BudgetsPage),
+  },
+  {
+    path: 'payments',
+    title: $localize`:@@title.payments:Calendario de pagos`,
+    loadComponent: () => import('./features/payments/payments-page').then((m) => m.PaymentsPage),
+  },
+  {
+    path: 'rules',
+    title: $localize`:@@title.rules:Reglas de categorías`,
+    loadComponent: () => import('./features/rules/rules-page').then((m) => m.RulesPage),
+  },
+  { path: '**', redirectTo: '' },
+];

@@ -1,0 +1,66 @@
+<header class="page-header">
+  <h1 i18n="@@rules.title">Reglas de categorías</h1>
+</header>
+
+<p class="muted intro" i18n="@@rules.intro">
+  Al importar, cada descripción se compara con estas expresiones regulares en orden de prioridad (menor número = primero).
+</p>
+
+<form class="card" [formGroup]="form" (ngSubmit)="add()">
+  <h2 i18n="@@rules.new">Nueva regla</h2>
+  <div class="form-row">
+    <mat-form-field class="pattern">
+      <mat-label i18n="@@rules.pattern">Patrón (regex)</mat-label>
+      <input matInput formControlName="pattern" placeholder="AMAZON|SHOPEE" autocapitalize="characters" spellcheck="false" />
+      @if (form.controls.pattern.hasError('regex')) {
+        <mat-error><span i18n="@@rules.invalidRegex">Regex inválida</span></mat-error>
+      } @else if (form.controls.pattern.hasError('required')) {
+        <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label i18n="@@rules.category">Categoría</mat-label>
+      <mat-select formControlName="category">
+        @for (c of categories; track c) {
+          <mat-option [value]="c">{{ c | categoryLabel }}</mat-option>
+        }
+      </mat-select>
+      @if (form.controls.category.hasError('required')) {
+        <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+      }
+    </mat-form-field>
+    <mat-form-field class="priority">
+      <mat-label i18n="@@rules.priority">Prioridad</mat-label>
+      <input matInput type="number" inputmode="numeric" min="0" formControlName="priority" />
+    </mat-form-field>
+  </div>
+  <div class="form-row tester">
+    <mat-form-field>
+      <mat-label i18n="@@rules.try">Probar con una descripción</mat-label>
+      <input matInput [formControl]="sample" placeholder="LOJA ONLINE ACME" />
+      @if (sampleMatches() !== null) {
+        <mat-icon matSuffix [class.positive]="sampleMatches()" [class.negative]="!sampleMatches()">
+          {{ sampleMatches() ? 'check_circle' : 'cancel' }}
+        </mat-icon>
+      }
+    </mat-form-field>
+    <button mat-flat-button type="submit" [disabled]="saving()">
+      <mat-icon>add</mat-icon>
+      <span i18n="@@rules.add">Agregar regla</span>
+    </button>
+  </div>
+</form>
+
+<section class="card">
+  <h2 i18n="@@rules.list">Reglas activas ({{ sortedRules().length }})</h2>
+  @for (r of sortedRules(); track r.id) {
+    <div class="rule">
+      <span class="priority-badge" title="Prioridad" i18n-title="@@rules.priority">{{ r.priority }}</span>
+      <code class="pattern-text">{{ r.pattern }}</code>
+      <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+      <span class="badge">{{ r.category | categoryLabel }}</span>
+    </div>
+  } @empty {
+    <p class="empty-state" i18n="@@rules.empty">No hay reglas todavía.</p>
+  }
+</section>

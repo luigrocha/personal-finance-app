@@ -1,0 +1,101 @@
+<header class="page-header">
+  <h1 i18n="@@import.title">Importar extracto</h1>
+</header>
+
+<form class="card" [formGroup]="form" (ngSubmit)="submit()">
+  <h2 i18n="@@import.formTitle">Subir PDF de la factura</h2>
+  <div class="form-row">
+    <mat-form-field>
+      <mat-label i18n="@@import.institution">Institución</mat-label>
+      <mat-select formControlName="institution" (selectionChange)="onInstitutionChange()">
+        @for (inst of institutions; track inst) {
+          <mat-option [value]="inst">{{ institutionLabels[inst] }}</mat-option>
+        }
+      </mat-select>
+      @if (form.controls.institution.hasError('required')) {
+        <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label i18n="@@import.account">Cuenta</mat-label>
+      <mat-select formControlName="accountId">
+        @for (acc of accountOptions(); track acc.id) {
+          <mat-option [value]="acc.id">{{ acc.name }}</mat-option>
+        }
+      </mat-select>
+      @if (form.controls.accountId.hasError('required')) {
+        <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+      }
+    </mat-form-field>
+  </div>
+
+  <label class="dropzone" [class.has-file]="fileName()" [class.invalid]="form.controls.file.invalid && form.controls.file.touched">
+    <input type="file" accept="application/pdf,.pdf" (change)="onFileSelected($event)" data-testid="file-input" />
+    <mat-icon aria-hidden="true">{{ fileName() ? 'picture_as_pdf' : 'upload_file' }}</mat-icon>
+    @if (fileName(); as name) {
+      <span class="file-name">{{ name }}</span>
+    } @else {
+      <span i18n="@@import.choose">Toca para elegir el PDF del extracto</span>
+    }
+  </label>
+
+  @if (uploading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  <div class="actions">
+    <button mat-flat-button type="submit" [disabled]="uploading()">
+      <mat-icon>cloud_upload</mat-icon>
+      <span i18n="@@import.submit">Importar</span>
+    </button>
+  </div>
+</form>
+
+@if (result(); as r) {
+  <section class="card result" aria-live="polite" data-testid="import-result">
+    <h2>
+      <span i18n="@@import.result">Resultado</span>
+      @if (r.reconciled) {
+        <span class="badge success" i18n="@@import.reconciled">Conciliado</span>
+      } @else {
+        <span class="badge warn" i18n="@@import.notReconciled">Sin conciliar</span>
+      }
+    </h2>
+    <dl class="summary">
+      <div><dt i18n="@@import.account">Cuenta</dt><dd>{{ accountName()(r.accountId) }}</dd></div>
+      <div><dt i18n="@@import.total">Total</dt><dd class="num">{{ r.total | money: r.currency }}</dd></div>
+      <div><dt i18n="@@import.dueDate">Vencimiento</dt><dd>{{ r.dueDate | date: 'mediumDate' }}</dd></div>
+      <div><dt i18n="@@import.closingDate">Cierre</dt><dd>{{ r.closingDate | date: 'mediumDate' }}</dd></div>
+      <div><dt i18n="@@import.count">Movimientos</dt><dd>{{ r.transactionCount }}</dd></div>
+    </dl>
+    @if (r.warnings.length) {
+      <ul class="warnings">
+        @for (w of r.warnings; track $index) {
+          <li><mat-icon aria-hidden="true">warning</mat-icon>{{ w }}</li>
+        }
+      </ul>
+    }
+  </section>
+}
+
+<section class="card">
+  <h2 i18n="@@import.history">Extractos importados</h2>
+  @for (s of statements.value(); track s.id) {
+    <div class="statement">
+      <mat-icon aria-hidden="true" [class.ok]="s.reconciled">{{ s.reconciled ? 'verified' : 'error' }}</mat-icon>
+      <div class="info">
+        <div class="name">{{ accountName()(s.accountId) }}</div>
+        <div class="muted small">
+          <span i18n="@@import.dueShort">Vence</span> {{ s.dueDate | date: 'mediumDate' }} · {{ s.transactionCount }}
+          <span i18n="@@import.movs">movs.</span>
+          @if (s.warnings.length) {
+            · <span class="negative">{{ s.warnings.length }} ⚠</span>
+          }
+        </div>
+      </div>
+      <span class="num">{{ s.total | money: s.currency }}</span>
+    </div>
+  } @empty {
+    <p class="empty-state" i18n="@@import.none">Todavía no importaste extractos.</p>
+  }
+</section>

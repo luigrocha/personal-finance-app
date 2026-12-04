@@ -1,0 +1,74 @@
+<header class="page-header">
+  <h1 i18n="@@payments.title">Calendario de pagos</h1>
+  <button mat-flat-button type="button" (click)="open()">
+    <mat-icon>add</mat-icon>
+    <span i18n="@@payments.add">Agregar</span>
+  </button>
+</header>
+
+<section class="card">
+  <div class="totals">
+    <div>
+      <span class="muted" i18n="@@payments.monthOut">Pagos del mes</span>
+      <strong class="num negative">{{ totalOutgoing() | money }}</strong>
+    </div>
+    <div>
+      <span class="muted" i18n="@@payments.monthIn">Ingresos</span>
+      <strong class="num positive">{{ totalIncome() | money }}</strong>
+    </div>
+  </div>
+
+  <div class="calendar" role="grid" aria-label="Días del mes" i18n-aria-label="@@payments.calendar">
+    @for (day of days; track day) {
+      @let info = byDay().get(day);
+      <button
+        type="button"
+        class="day"
+        role="gridcell"
+        [class.has-out]="info?.outgoing"
+        [class.has-in]="info?.income"
+        [class.today]="day === today"
+        [class.selected]="selectedDay() === day"
+        [attr.aria-pressed]="selectedDay() === day"
+        [matTooltip]="info ? (info.outgoing | money) : ''"
+        [disabled]="!info"
+        (click)="toggleDay(day)"
+      >
+        <span class="n">{{ day }}</span>
+        @if (info) {
+          <span class="dot" aria-hidden="true"></span>
+        }
+      </button>
+    }
+  </div>
+</section>
+
+@for (g of groups(); track g.from) {
+  <section class="card group" [attr.data-testid]="'group-' + g.from">
+    <h2>
+      <span>{{ g.label }}</span>
+      <span class="num muted">{{ g.outgoing | money }}</span>
+    </h2>
+    @for (p of g.payments; track p.id) {
+      @if (selectedDay() === null || selectedDay() === p.dayOfMonth) {
+        <div class="payment">
+          <div class="day-badge" [class.income]="p.type === 'INCOME'">{{ p.dayOfMonth }}</div>
+          <mat-icon aria-hidden="true" class="type-icon">{{ typeIcons[p.type] }}</mat-icon>
+          <div class="info">
+            <div class="name">{{ p.name }}</div>
+            <div class="muted small">{{ typeLabels[p.type] }}</div>
+          </div>
+          <span class="num amount" [class.positive]="p.type === 'INCOME'">{{ p.amount | money: p.currency }}</span>
+          <button mat-icon-button type="button" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button mat-icon-button type="button" (click)="remove(p)" [attr.aria-label]="'Eliminar ' + p.name">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </div>
+      }
+    } @empty {
+      <p class="muted empty" i18n="@@payments.emptyRange">Sin pagos en este rango.</p>
+    }
+  </section>
+}

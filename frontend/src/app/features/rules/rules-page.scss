@@ -1,0 +1,36 @@
+.intro { margin: -8px 0 16px; }
+
+.form-row .pattern { flex: 2 1 240px; }
+.form-row .priority { flex: 0 1 120px; }
+
+.tester {
+  align-items: center;
+  margin-top: 12px;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+
+  & + .rule { border-top: 1px solid var(--mat-sys-outline-variant); }
+
+  mat-icon { color: var(--mat-sys-on-surface-variant); font-size: 18px; width: 18px; height: 18px; }
+}
+
+.priority-badge {
+  min-width: 28px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  text-align: center;
+  background: var(--mat-sys-surface-container-highest);
+  font: var(--mat-sys-label-medium);
+}
+
+.pattern-text {
+  font-family: 'Roboto Mono', ui-monospace, monospace;
+  word-break: break-all;
+  flex: 1 1 160px;
+}

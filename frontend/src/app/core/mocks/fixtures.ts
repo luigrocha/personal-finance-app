@@ -1,0 +1,83 @@
+/**
+ * SYNTHETIC demo data for mock mode. Every name, merchant and number here is
+ * invented ("Demo User", card 4000 XXXX XXXX 0000) — never put real data here.
+ */
+import {
+  Account,
+  Budget,
+  Category,
+  CategoryRule,
+  CurrentUser,
+  ScheduledPayment,
+  StatementSummary,
+} from '../models';
+
+export const DEMO_USER: CurrentUser = { id: 1, name: 'Demo User', baseCurrency: 'BRL' };
+
+export const DEMO_FX_USD = 5.05;
+
+export const DEMO_ACCOUNTS: Account[] = [
+  { id: 1, name: 'Santander Demo 4000 XXXX XXXX 0000', type: 'CREDIT_CARD', institution: 'SANTANDER', currency: 'BRL', owner: 'SELF' },
+  { id: 2, name: 'Nubank Demo 4000 XXXX XXXX 0000', type: 'CREDIT_CARD', institution: 'NUBANK', currency: 'BRL', owner: 'PARTNER' },
+  { id: 3, name: 'Diners Demo 4000 XXXX XXXX 0000', type: 'CREDIT_CARD', institution: 'DINERS_EC', currency: 'USD', owner: 'SELF' },
+  { id: 4, name: 'Cuenta corriente Demo', type: 'CHECKING', institution: 'SANTANDER', currency: 'BRL', owner: 'SELF' },
+];
+
+/** Invented merchants per category with a typical [min, max] ticket in BRL. */
+export const DEMO_MERCHANTS: Partial<Record<Category, { names: string[]; range: [number, number]; perMonth: number }>> = {
+  ONLINE_SHOPPING: { names: ['LOJA ONLINE ACME', 'MARKETPLACE EXEMPLO', 'SHOPDEMO*PEDIDO'], range: [39, 420], perMonth: 6 },
+  GROCERIES: { names: ['SUPERMERCADO BOA COMPRA', 'HORTIFRUTI DA ESQUINA', 'ATACADO FICTICIO'], range: [45, 380], perMonth: 7 },
+  CLOTHING: { names: ['MODA FICTICIA LTDA', 'CALCADOS EXEMPLO'], range: [80, 350], perMonth: 1 },
+  DINING_OUT: { names: ['CAFE DO DEMO', 'PIZZARIA FICTICIA', 'BAR EXEMPLO'], range: [25, 210], perMonth: 5 },
+  TRANSPORT: { names: ['APP CORRIDA*VIAGEM', 'POSTO COMBUSTIVEL DEMO'], range: [12, 95], perMonth: 6 },
+  SUBSCRIPTIONS: { names: ['STREAMING FICTICIO', 'TELEFONIA DEMO MOVEL', 'MUSICA EXEMPLO'], range: [22, 120], perMonth: 3 },
+  UTILITIES: { names: ['ENERGIA EXEMPLO S.A.', 'GAS ENCANADO DEMO'], range: [90, 310], perMonth: 2 },
+  HEALTH: { names: ['FARMACIA EXEMPLO', 'DROGARIA DEMO'], range: [20, 160], perMonth: 2 },
+  PERSONAL_CARE: { names: ['SALAO DEMO', 'BARBEARIA FICTICIA'], range: [40, 150], perMonth: 1 },
+  EDUCATION: { names: ['CURSO ONLINE EXEMPLO'], range: [60, 240], perMonth: 1 },
+};
+
+/** Purchases split in installments ("parcelado"); start offset in months from the current one. */
+export const DEMO_INSTALLMENT_PLANS: { description: string; category: Category; total: number; parts: number; startOffset: number }[] = [
+  { description: 'ELETRO FICTICIO GELADEIRA', category: 'ONLINE_SHOPPING', total: 3600, parts: 10, startOffset: -7 },
+  { description: 'LOJA ONLINE ACME NOTEBOOK', category: 'ONLINE_SHOPPING', total: 5400, parts: 12, startOffset: -3 },
+  { description: 'AEREA FICTICIA PASSAGENS', category: 'TRAVEL', total: 4200, parts: 6, startOffset: -1 },
+  { description: 'MOVEIS EXEMPLO SOFA', category: 'OTHER', total: 2400, parts: 8, startOffset: 0 },
+  { description: 'MODA FICTICIA LTDA', category: 'CLOTHING', total: 690, parts: 3, startOffset: -11 },
+];
+
+export const DEMO_BUDGETS: Budget[] = [
+  { id: 1, category: 'ONLINE_SHOPPING', monthlyLimit: 300, currency: 'BRL' },
+  { id: 2, category: 'GROCERIES', monthlyLimit: 1800, currency: 'BRL' },
+  { id: 3, category: 'DINING_OUT', monthlyLimit: 600, currency: 'BRL' },
+  { id: 4, category: 'TRANSPORT', monthlyLimit: 450, currency: 'BRL' },
+  { id: 5, category: 'SUBSCRIPTIONS', monthlyLimit: 250, currency: 'BRL' },
+  { id: 6, category: 'CLOTHING', monthlyLimit: 400, currency: 'BRL' },
+  { id: 7, category: 'HEALTH', monthlyLimit: 300, currency: 'BRL' },
+];
+
+export const DEMO_RULES: CategoryRule[] = [
+  { id: 1, pattern: 'ACME|MARKETPLACE|SHOPDEMO', category: 'ONLINE_SHOPPING', priority: 10 },
+  { id: 2, pattern: 'SUPERMERCADO|HORTIFRUTI|ATACADO', category: 'GROCERIES', priority: 10 },
+  { id: 3, pattern: 'APP CORRIDA|POSTO', category: 'TRANSPORT', priority: 20 },
+  { id: 4, pattern: 'FARMACIA|DROGARIA', category: 'HEALTH', priority: 20 },
+  { id: 5, pattern: 'STREAMING|TELEFONIA|MUSICA', category: 'SUBSCRIPTIONS', priority: 30 },
+  { id: 6, pattern: 'ANUIDADE|IOF|JUROS', category: 'FEES_INTEREST', priority: 5 },
+];
+
+export const DEMO_SCHEDULED_PAYMENTS: ScheduledPayment[] = [
+  { id: 1, name: 'Salario Demo', dayOfMonth: 5, amount: 12000, currency: 'BRL', accountId: 4, type: 'INCOME' },
+  { id: 2, name: 'Tarjeta Santander Demo', dayOfMonth: 7, amount: 6150.4, currency: 'BRL', accountId: 1, type: 'CARD_BILL' },
+  { id: 3, name: 'Arriendo', dayOfMonth: 10, amount: 3200, currency: 'BRL', accountId: 4, type: 'RENT' },
+  { id: 4, name: 'Condominio', dayOfMonth: 10, amount: 780, currency: 'BRL', accountId: 4, type: 'OTHER' },
+  { id: 5, name: 'Tarjeta Nubank Demo', dayOfMonth: 15, amount: 1890.75, currency: 'BRL', accountId: 2, type: 'CARD_BILL' },
+  { id: 6, name: 'Luz', dayOfMonth: 18, amount: 210.3, currency: 'BRL', accountId: 4, type: 'UTILITY' },
+  { id: 7, name: 'Internet + móvil', dayOfMonth: 20, amount: 159.9, currency: 'BRL', accountId: 4, type: 'SUBSCRIPTION' },
+  { id: 8, name: 'Diners Demo', dayOfMonth: 25, amount: 1240, currency: 'BRL', accountId: 3, type: 'CARD_BILL' },
+];
+
+export const DEMO_STATEMENTS: StatementSummary[] = [
+  { id: 1, accountId: 1, institution: 'SANTANDER', dueDate: '2026-11-07', closingDate: '2026-10-31', total: 5980.12, currency: 'BRL', transactionCount: 38, reconciled: true, warnings: [] },
+  { id: 2, accountId: 2, institution: 'NUBANK', dueDate: '2026-11-15', closingDate: '2026-11-08', total: 1764.5, currency: 'BRL', transactionCount: 21, reconciled: true, warnings: [] },
+  { id: 3, accountId: 3, institution: 'DINERS_EC', dueDate: '2026-11-25', closingDate: '2026-11-10', total: 245.6, currency: 'USD', transactionCount: 9, reconciled: false, warnings: ['Saldo anterior no encontrado; conciliación omitida (dato sintético).'] },
+];

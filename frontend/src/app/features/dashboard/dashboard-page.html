@@ -1,0 +1,116 @@
+<header class="page-header">
+  <h1 i18n="@@dashboard.title">Resumen</h1>
+  <app-month-picker [(month)]="month" />
+</header>
+
+@if (summary.error()) {
+  <div class="card empty-state" role="alert">
+    <mat-icon>cloud_off</mat-icon>
+    <p i18n="@@dashboard.loadError">No se pudo cargar el resumen del mes.</p>
+    <button mat-stroked-button type="button" (click)="summary.reload()" i18n="@@common.retry">Reintentar</button>
+  </div>
+} @else if (data(); as s) {
+  <section class="kpi-grid" aria-label="Indicadores del mes" i18n-aria-label="@@dashboard.kpis">
+    <app-kpi-card
+      label="Balance"
+      i18n-label="@@kpi.balance"
+      icon="account_balance"
+      [value]="s.balance | money"
+      [secondary]="s.balance | dualMoney: s.fxUsd : 'usd'"
+      [tone]="s.balance >= 0 ? 'positive' : 'negative'"
+    />
+    <app-kpi-card
+      label="Gastos"
+      i18n-label="@@kpi.expenses"
+      icon="payments"
+      [value]="s.expenses | money"
+      [secondary]="s.expenses | dualMoney: s.fxUsd : 'usd'"
+    />
+    <app-kpi-card
+      label="Tasa de ahorro"
+      i18n-label="@@kpi.savingsRate"
+      icon="savings"
+      [value]="(s.savingsRate | percent: '1.0-1') ?? '—'"
+      [secondary]="'Ingresos ' + (s.income | money)"
+      [tone]="s.savingsRate >= 0.1 ? 'positive' : s.savingsRate < 0 ? 'negative' : 'warning'"
+    />
+    <app-kpi-card
+      label="Cuotas futuras"
+      i18n-label="@@kpi.futureInstallments"
+      icon="credit_score"
+      [value]="s.futureInstallments | money"
+      [secondary]="s.futureInstallments | dualMoney: s.fxUsd : 'usd'"
+      [tone]="s.futureInstallments > s.income ? 'warning' : 'neutral'"
+    />
+    @if (onlineShopping(); as online) {
+      <app-kpi-card
+        class="online-kpi"
+        label="Compras online"
+        i18n-label="@@kpi.onlineShopping"
+        icon="shopping_cart"
+        [value]="online.spent | money"
+        [secondary]="'Tope ' + (online.limit | money) + ' · ' + (online.pctUsed | percent: '1.0-0')"
+        [tone]="online.pctUsed > 1 ? 'negative' : online.pctUsed > online.expectedPct ? 'warning' : 'positive'"
+      />
+    } @else {
+      <app-kpi-card label="Compras online" i18n-label="@@kpi.onlineShopping" icon="shopping_cart" value="—" secondary="Sin tope definido" />
+    }
+  </section>
+
+  <div class="two-col">
+    <section class="card budgets-card">
+      <h2>
+        @if (isCurrentMonth()) {
+          <span i18n="@@dashboard.thisMonth">Este mes</span>
+        } @else {
+          <span i18n="@@dashboard.budgetsMonth">Presupuestos del mes</span>
+        }
+      </h2>
+      @for (b of budgetRows(); track b.category) {
+        <div class="budget-row" [class.over]="b.pctUsed > b.expectedPct" data-testid="budget-row">
+          <div class="budget-head">
+            <mat-icon aria-hidden="true">{{ b.category | categoryLabel: 'icon' }}</mat-icon>
+            <span class="name">{{ b.category | categoryLabel }}</span>
+            <span class="num amounts">{{ b.spent | money }} <span class="muted">/ {{ b.limit | money }}</span></span>
+          </div>
+          <app-progress-bar
+            [value]="b.pctUsed"
+            [marker]="b.expectedPct"
+            [ariaLabel]="(b.category | categoryLabel) + ': ' + (b.pctUsed | percent: '1.0-0')"
+          />
+        </div>
+      } @empty {
+        <p class="empty-state">
+          <span i18n="@@dashboard.noBudgets">Aún no hay presupuestos.</span>
+          <a mat-button routerLink="/budgets" i18n="@@dashboard.createBudgets">Definir topes</a>
+        </p>
+      }
+      @if (budgetRows().length) {
+        <p class="legend muted">
+          <span class="marker-sample" aria-hidden="true"></span>
+          <span i18n="@@dashboard.paceLegend">Ritmo esperado a la fecha ({{ budgetRows()[0].expectedPct | percent: '1.0-0' }}). En rojo: gasto por encima del ritmo.</span>
+        </p>
+      }
+    </section>
+
+    <section class="card">
+      <h2 i18n="@@dashboard.byCategory">Gasto por categoría</h2>
+      @if (s.byCategory.length) {
+        <app-chart [options]="categoryOptions()" [height]="categoryChartHeight()" />
+      } @else {
+        <p class="empty-state" i18n="@@dashboard.noData">Sin movimientos en este mes.</p>
+      }
+    </section>
+  </div>
+} @else {
+  <div class="loading"><mat-spinner diameter="40" /></div>
+}
+
+<section class="card">
+  <h2 i18n="@@dashboard.trend">Tendencia de la tarjeta (12 meses)</h2>
+  @if (trend.isLoading() && !trend.value().length) {
+    <div class="loading"><mat-spinner diameter="32" /></div>
+  } @else {
+    <app-chart [options]="trendOptions()" [height]="300" />
+  }
+</section>

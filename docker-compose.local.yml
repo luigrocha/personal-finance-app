@@ -1,0 +1,16 @@
+# Personal, single-user setup on your own machine.
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+# - Ports are bound to 127.0.0.1 only (not reachable from your network).
+# - Security is relaxed (single local user, no login) — never expose this setup to the internet.
+services:
+  db:
+    ports: !override
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+  backend:
+    environment:
+      APP_SECURITY_PERMIT_ALL: "true"
+    ports: !override
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+  frontend:
+    ports: !override
+      - "127.0.0.1:${FRONTEND_PORT:-8081}:80"

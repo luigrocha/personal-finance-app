@@ -1,0 +1,73 @@
+# ---------------------------------------------------------------- Java / Maven
+target/
+*.class
+*.log
+hs_err_pid*
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ---------------------------------------------------------------- Node / Angular
+node_modules/
+dist/
+out-tsc/
+.angular/
+coverage/
+.npm/
+npm-debug.log*
+yarn-error.log*
+.sass-cache/
+/frontend/test-results/
+
+# ---------------------------------------------------------------- IDE / OS
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.classpath
+.project
+.settings/
+.factorypath
+.history/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---------------------------------------------------------------- Secrets / env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+application-local.yml
+application-local.properties
+
+# ---------------------------------------------------------------- Python (samples generator)
+__pycache__/
+*.pyc
+.venv/
+
+# ---------------------------------------------------------------- PRIVACY
+# Never commit real bank statements or personal financial exports.
+real-data/
+private/
+*fatura*.pdf
+*Fatura*.pdf
+*FATURA*.pdf
+*extrato*.pdf
+*Extrato*.pdf
+*EXTRATO*.pdf
+*statement*.pdf
+*Statement*.pdf
+*STATEMENT*.pdf
+*estado*cuenta*.pdf
+*Estado*Cuenta*.pdf
+*ESTADO*CUENTA*.pdf
+*.ofx
+*.qfx
+uploads/
+# Synthetic demo statements ARE allowed:
+!samples/*.pdf

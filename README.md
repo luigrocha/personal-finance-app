@@ -1,0 +1,207 @@
+# Personal Finance App
+
+> A dual-currency (BRL + USD) personal finance tracker that turns credit-card statement PDFs into budgets, installment forecasts and a payments calendar.
+
+[![CI](https://github.com/luigrocha/personal-finance-app/actions/workflows/ci.yml/badge.svg)](https://github.com/luigrocha/personal-finance-app/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/luigrocha/personal-finance-app/actions/workflows/codeql.yml/badge.svg)](https://github.com/luigrocha/personal-finance-app/actions/workflows/codeql.yml)
+![Java](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3-6DB33F?logo=springboot&logoColor=white)
+![Angular](https://img.shields.io/badge/Angular-signals%20%2B%20standalone-DD0031?logo=angular&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+## Why
+
+I live in Brazil and also have income in Ecuador. My month was spread across three credit cards
+(Santander, Nubank, Diners Club Ecuador), two currencies, and a lot of *parcelas / cuotas*
+(installments) that silently eat next month's budget. I was tracking it all with spreadsheets and
+manual analysis of each statement.
+
+This app replaces that routine: drop the statement PDF, and it is parsed, categorized, reconciled
+against the bank total, and rolled into budgets and forecasts.
+
+## Features
+
+- **PDF statement import** for Santander Brasil, Nubank and Diners Club Ecuador, with automatic
+  **reconciliation** (previous balance + movements = statement total) and per-line warnings.
+- **Rules engine**: regex-based categorization with priorities; recategorizing a transaction can
+  create a new rule.
+- **Monthly budget caps** per category, with an **expected pace** line for the current month
+  (day of month / days in month) so you know if you are overspending *before* the month ends.
+- **Installment burden**: previous vs. new installments, future committed amount per month.
+- **Payments calendar**: card bills, rent, utilities, subscriptions and income days.
+- **Dual-currency KPIs** (BRL base + USD), income, expenses, balance and savings rate.
+- **12-month trend** split into upfront purchases, previous installments and new installments.
+- **Installable PWA** that works on desktop and mobile, with an offline-friendly shell.
+- **Mock mode** for the frontend so the UI can be explored without the backend.
+
+## Screenshots
+
+> Screenshots live in [`docs/screenshots/`](docs/screenshots/). Coming soon.
+
+| Dashboard | Import | Budgets | Calendar |
+|-----------|--------|---------|----------|
+| `docs/screenshots/dashboard.png` | `docs/screenshots/import.png` | `docs/screenshots/budgets.png` | `docs/screenshots/calendar.png` |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client
+        PWA["Angular PWA<br/>standalone + signals<br/>ngx-echarts"]
+    end
+    subgraph Server["Spring Boot 3 (Java 21)"]
+        API["REST API /api/v1<br/>(OpenAPI / Swagger UI)"]
+        subgraph Import["PDF import pipeline"]
+            direction LR
+            PDF["PDFBox<br/>text extraction"] --> STRAT["Bank parser<br/>strategy"]
+            STRAT --> RULES["Rules engine<br/>(regex categories)"]
+            RULES --> REC["Reconciliation<br/>prev + movements = total"]
+        end
+        SVC["Services<br/>budgets, dashboard, calendar"]
+    end
+    DB[("PostgreSQL 16<br/>Flyway migrations")]
+
+    PWA -- "HTTPS / JSON (nginx proxy /api)" --> API
+    API --> PDF
+    REC --> DB
+    API --> SVC --> DB
+```
+
+More detail: [docs/architecture.md](docs/architecture.md) (domain model, import sequence) and the
+[Architecture Decision Records](docs/adr/).
+
+## Tech stack
+
+| Layer | Technology |
+|-------|------------|
+| Frontend | Angular (standalone components, signals), Angular Material, ngx-echarts, Service Worker (PWA), Vitest |
+| Backend | Java 21, Spring Boot 3 (Web, Data JPA, Validation, Security), Apache PDFBox, springdoc-openapi, JUnit 5 |
+| Database | PostgreSQL 16, Flyway |
+| Infra | Docker, Docker Compose, nginx, GitHub Actions, CodeQL, Dependabot |
+
+## Quick start
+
+Requirements: Docker with Compose v2.
+
+```bash
+git clone https://github.com/luigrocha/personal-finance-app.git
+cd personal-finance-app
+cp .env.example .env          # set POSTGRES_PASSWORD
+docker compose up --build     # or: make up
+```
+
+| Service | URL |
+|---------|-----|
+| Web app (PWA) | http://localhost:8081 |
+| REST API | http://localhost:8080/api/v1 |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+
+Then import one of the [synthetic sample statements](samples/) from the *Import* screen, or:
+
+```bash
+curl -F file=@samples/nubank-example.pdf -F institution=NUBANK -F accountId=2 \
+     http://localhost:8080/api/v1/statements/import
+```
+
+### Local development
+
+```bash
+# 1. Database only
+docker compose -f docker-compose.dev.yml up -d      # or: make dev-db
+
+# 2. Backend (http://localhost:8080)
+cd backend
+mvn spring-boot:run -Dspring-boot.run.profiles=dev    # or ./mvnw if the wrapper is present
+
+# 3. Frontend (http://localhost:4200, proxies /api to :8080)
+cd frontend
+npm ci
+npm start
+```
+
+**Frontend without backend (mock mode)**: serves the UI with in-memory fake data.
+
+```bash
+cd frontend
+npx ng serve --configuration mock
+```
+
+## API documentation
+
+- Interactive docs: **Swagger UI** at `/swagger-ui.html` (OpenAPI JSON at `/v3/api-docs`).
+- Contract shared by backend and frontend: [docs/api-contract.md](docs/api-contract.md).
+- Errors follow RFC 7807 (`application/problem+json`); an unknown PDF layout returns `422`.
+
+## Project structure
+
+```
+personal-finance-app/
+├── backend/                 Spring Boot API (Maven, Dockerfile)
+├── frontend/                Angular PWA (npm, nginx Dockerfile)
+├── docs/
+│   ├── api-contract.md      REST contract (v1)
+│   ├── architecture.md      Domain model + import sequence
+│   ├── adr/                 Architecture Decision Records
+│   └── screenshots/
+├── samples/                 Synthetic statement PDFs + generator script
+├── .github/                 CI, CodeQL, Dependabot, templates
+├── docker-compose.yml       Full stack
+├── docker-compose.dev.yml   PostgreSQL only
+└── Makefile
+```
+
+## Testing
+
+```bash
+make backend-test     # mvn verify: unit tests, parser tests with sample PDFs, integration tests
+make frontend-test    # ng lint + ng test (Vitest, headless)
+make samples          # regenerate the synthetic PDFs (requires python3 + reportlab)
+```
+
+CI (GitHub Actions) runs both test suites on every push and pull request to `main`, then builds
+both Docker images. CodeQL scans Java and TypeScript weekly and on PRs.
+
+## Roadmap
+
+- [ ] OAuth2 login with Google (Spring Security is already in place)
+- [ ] Open Finance Brasil integration to pull transactions without PDFs
+- [ ] Email ingestion of statements (forward the bank e-mail, get it imported)
+- [ ] Multi-user / household support (shared expenses with a partner)
+- [ ] FX rates API for USD ⇄ BRL instead of a fixed rate
+- [ ] Mobile push alerts (budget at 80 %, bill due in 3 days)
+
+## Privacy
+
+This project handles sensitive financial data, so:
+
+- **Never commit real statements.** All seed data, fixtures and `samples/*.pdf` are synthetic
+  ("Demo User", card `4000 XXXX XXXX 0000`, invented merchants).
+- The root [`.gitignore`](.gitignore) blocks common statement filenames
+  (`*fatura*.pdf`, `*extrato*.pdf`, `*statement*.pdf`, `*estado*cuenta*.pdf`, `real-data/`, `.env`)
+  and only re-allows `samples/*.pdf`.
+- Everything runs locally/self-hosted; no data is sent to third parties.
+
+## Resumen en español
+
+**Personal Finance App** es un gestor de finanzas personales para quien vive en Brasil y también
+tiene ingresos en Ecuador (BRL + USD). Importa los PDF de las facturas de tarjeta de crédito
+(Santander, Nubank y Diners Club Ecuador), categoriza los movimientos con un motor de reglas
+basado en expresiones regulares, concilia el total de la factura, y muestra presupuestos mensuales
+con el *ritmo esperado* del mes, el peso de las cuotas/parcelas, un calendario de pagos y KPIs en
+dos monedas. Nació para reemplazar hojas de cálculo y análisis manual.
+
+Arranque rápido: `cp .env.example .env && docker compose up --build`, luego abrir
+http://localhost:8081. Los PDF de `samples/` son **sintéticos**; nunca se deben subir facturas reales.
+
+## Author
+
+**Luis Rocha** — Full Stack Developer (Java / Spring Boot · Angular · AWS · Kubernetes), Certified Scrum Master.
+
+- GitHub: [github.com/luigrocha](https://github.com/luigrocha)
+
+## License
+
+[MIT](LICENSE) © 2026 Luis Rocha

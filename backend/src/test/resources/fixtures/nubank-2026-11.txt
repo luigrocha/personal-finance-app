@@ -1,0 +1,23 @@
+Nubank
+Olá, Demo User
+Esta é a sua fatura de novembro, no valor de R$ 1.702,32
+Data de vencimento: 23 NOV 2026
+Data de fechamento: 16 NOV 2026
+Período vigente: 09 OUT a 08 NOV
+RESUMO DA FATURA ATUAL
+Fatura anterior R$ 1.512,40
+Pagamento recebido −R$ 1.512,40
+Total de compras de todos os cartões R$ 1.702,32
+Total a pagar R$ 1.702,32
+TRANSAÇÕES DE 09 OUT A 08 NOV
+09 OUT Pagamento em 09 OUT −R$ 1.512,40
+11 OUT •••• 0000 Ifood *Ifood R$ 54,90
+15 OUT •••• 0000 Loja Exemplo - Parcela 3/3 R$ 99,98
+18 OUT •••• 0000 Uber *Uber *Trip R$ 33,40
+20 OUT •••• 0000 Shopee *Lojademo - Parcela 1/4 R$ 219,90
+25 OUT •••• 0000 Hortifruti Centro R$ 62,35
+29 OUT •••• 0000 Booking.com R$ 1.200,00
+02 NOV •••• 0000 Drogaria Exemplo R$ 41,79
+04 NOV •••• 0000 Estorno Loja Exemplo −R$ 25,00
+06 NOV IOF de compra internacional R$ 15,00
+Nu Pagamentos S.A. - Instituição de Pagamento

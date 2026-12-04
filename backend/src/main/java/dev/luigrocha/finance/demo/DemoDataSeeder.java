@@ -1,0 +1,206 @@
+package dev.luigrocha.finance.demo;
+
+import dev.luigrocha.finance.account.Account;
+import dev.luigrocha.finance.account.AccountOwner;
+import dev.luigrocha.finance.account.AccountRepository;
+import dev.luigrocha.finance.account.AccountType;
+import dev.luigrocha.finance.account.Institution;
+import dev.luigrocha.finance.category.CategorizationService;
+import dev.luigrocha.finance.category.Category;
+import dev.luigrocha.finance.common.config.AppProperties;
+import dev.luigrocha.finance.common.money.CurrencyCode;
+import dev.luigrocha.finance.schedule.PaymentType;
+import dev.luigrocha.finance.schedule.ScheduledPayment;
+import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
+import dev.luigrocha.finance.statement.Statement;
+import dev.luigrocha.finance.statement.StatementRepository;
+import dev.luigrocha.finance.transaction.Transaction;
+import dev.luigrocha.finance.transaction.TransactionKind;
+import dev.luigrocha.finance.transaction.TransactionRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Loads SYNTHETIC demo data relative to today (three full months plus the current month to date) (profile {@code demo}, included in {@code dev}).
+ * Runs only when the demo user has no accounts, so restarts against a persistent DB are idempotent.
+ * Every name, merchant and amount here is invented.
+ */
+@Component
+@Profile("demo")
+public class DemoDataSeeder implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
+    /** Number of calendar months seeded, including the current (partial) one. */
+    private static final int MONTHS = 4;
+
+    private final AccountRepository accounts;
+    private final ScheduledPaymentRepository scheduled;
+    private final StatementRepository statements;
+    private final TransactionRepository transactions;
+    private final CategorizationService categorization;
+    private final AppProperties props;
+    private final Clock clock;
+
+    @SuppressWarnings("java:S107")
+    public DemoDataSeeder(AccountRepository accounts, ScheduledPaymentRepository scheduled,
+                          StatementRepository statements, TransactionRepository transactions,
+                          CategorizationService categorization, AppProperties props, Clock clock) {
+        this.accounts = accounts;
+        this.scheduled = scheduled;
+        this.statements = statements;
+        this.transactions = transactions;
+        this.categorization = categorization;
+        this.props = props;
+        this.clock = clock;
+    }
+
+    /** A recurring purchase template: day of month, merchant, amount, card. */
+    private record Spend(int day, String description, String amount, int card) {
+    }
+
+    /** An installment plan started {@code startOffset} months before the current month. */
+    private record Plan(int day, String description, String amount, int installments, int startOffset, int card) {
+    }
+
+    private static final int SANTANDER = 0;
+    private static final int NUBANK = 1;
+    private static final int DINERS = 2;
+
+    private static final List<Spend> MONTHLY = List.of(
+            new Spend(2, "SUPERMERCADO ZONA NORTE", "386.40", SANTANDER),
+            new Spend(3, "UBER *TRIP", "27.90", SANTANDER),
+            new Spend(5, "IFOOD *RESTAURANTE DEMO", "74.50", SANTANDER),
+            new Spend(6, "NETFLIX.COM", "55.90", SANTANDER),
+            new Spend(8, "SPOTIFY", "21.90", NUBANK),
+            new Spend(9, "HORTIFRUTI CENTRO", "112.35", NUBANK),
+            new Spend(11, "DROGASIL 0001", "64.80", SANTANDER),
+            new Spend(12, "AMAZON MARKETPLACE", "149.90", SANTANDER),
+            new Spend(13, "UBER *TRIP", "33.10", NUBANK),
+            new Spend(15, "BAR DO EXEMPLO", "182.00", SANTANDER),
+            new Spend(16, "VIVO FIBRA", "129.99", SANTANDER),
+            new Spend(17, "SUPERMAXI DEMO", "58.20", DINERS),
+            new Spend(18, "SHOPEE *LOJA TESTE", "89.70", NUBANK),
+            new Spend(20, "PAO DE ACUCAR 123", "243.15", SANTANDER),
+            new Spend(21, "99APP *CORRIDA", "18.40", SANTANDER),
+            new Spend(22, "RESTAURANTE SABOR FICTICIO", "136.00", NUBANK),
+            new Spend(24, "RENNER LOJA 10", "159.90", SANTANDER),
+            new Spend(25, "IFOOD *PIZZARIA MODELO", "92.30", NUBANK),
+            new Spend(26, "LIGHT SERVICOS DE ELETRICIDADE", "214.37", SANTANDER),
+            new Spend(27, "SACOLAO DAS FRUTAS", "71.60", SANTANDER),
+            new Spend(28, "UDEMY ONLINE COURSE", "12.99", DINERS));
+
+    private static final List<Plan> PLANS = List.of(
+            new Plan(10, "MAGAZINE EXEMPLO TV 50", "249.90", 10, 4, SANTANDER),
+            new Plan(14, "AMAZON MARKETPLACE", "129.90", 6, 1, SANTANDER),
+            new Plan(4, "LATAM AIRLINES", "412.33", 5, 0, SANTANDER),
+            new Plan(19, "ZARA ONLINE", "99.98", 3, 2, NUBANK),
+            new Plan(7, "AMAZON.COM", "62.16", 12, 5, DINERS));
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        Long userId = props.demoUserId();
+        if (!accounts.findByUserIdOrderByIdAsc(userId).isEmpty()) {
+            log.info("Demo data already present, skipping");
+            return;
+        }
+        List<Account> cards = accounts.saveAll(List.of(
+                new Account(userId, "Santander Unique", AccountType.CREDIT_CARD, Institution.SANTANDER,
+                        CurrencyCode.BRL, AccountOwner.SELF),
+                new Account(userId, "Nubank (partner)", AccountType.CREDIT_CARD, Institution.NUBANK,
+                        CurrencyCode.BRL, AccountOwner.PARTNER),
+                new Account(userId, "Diners Ecuador", AccountType.CREDIT_CARD, Institution.DINERS_EC,
+                        CurrencyCode.USD, AccountOwner.SELF)));
+
+        seedScheduledPayments(userId, cards);
+
+        LocalDate today = LocalDate.now(clock);
+        YearMonth current = YearMonth.from(today);
+        int[] dueDays = {7, 20, 4};
+        for (int offset = MONTHS - 1; offset >= 0; offset--) {
+            YearMonth month = current.minusMonths(offset);
+            for (int card = 0; card < cards.size(); card++) {
+                Account account = cards.get(card);
+                List<Transaction.Builder> lines = linesFor(card, month, offset, today, account);
+                if (lines.isEmpty()) {
+                    continue;
+                }
+                BigDecimal total = lines.stream().map(b -> b.build().getAmount())
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                Statement statement = statements.save(new Statement(account.getId(), account.getInstitution(),
+                        month.plusMonths(1).atDay(dueDays[card]), month.atEndOfMonth(), total, BigDecimal.ZERO,
+                        account.getCurrency(), true, lines.size(), List.of("Synthetic demo statement"),
+                        clock.instant()));
+                transactions.saveAll(lines.stream().map(b -> b.statementId(statement.getId()).build()).toList());
+            }
+        }
+        log.info("Seeded synthetic demo data for {} months", MONTHS);
+    }
+
+    private List<Transaction.Builder> linesFor(int card, YearMonth month, int offset, LocalDate today,
+                                               Account account) {
+        List<Transaction.Builder> lines = new ArrayList<>();
+        // Small month-to-month variation so charts are not flat.
+        BigDecimal factor = BigDecimal.ONE.add(BigDecimal.valueOf(offset * 7L, 2));
+        for (Spend s : MONTHLY) {
+            LocalDate date = month.atDay(Math.min(s.day(), month.lengthOfMonth()));
+            if (s.card() != card || date.isAfter(today)) {
+                continue;
+            }
+            BigDecimal amount = new BigDecimal(s.amount()).multiply(factor).setScale(2, RoundingMode.HALF_UP);
+            lines.add(base(account, date, s.description(), amount).kind(TransactionKind.PURCHASE)
+                    .category(categorization.categorize(s.description())));
+        }
+        for (Plan p : PLANS) {
+            int number = p.startOffset() - offset + 1;
+            LocalDate date = month.atDay(Math.min(p.day(), month.lengthOfMonth()));
+            if (p.card() != card || number < 1 || number > p.installments() || date.isAfter(today)) {
+                continue;
+            }
+            lines.add(base(account, date, p.description(), new BigDecimal(p.amount()))
+                    .kind(number == 1 ? TransactionKind.NEW_INSTALLMENT_PURCHASE : TransactionKind.INSTALLMENT)
+                    .installment(number, p.installments())
+                    .category(categorization.categorize(p.description())));
+        }
+        if (card == SANTANDER && month.atDay(1).isBefore(today)) {
+            lines.add(base(account, month.atDay(1), "IOF COMPRA INTERNACIONAL", new BigDecimal("4.87"))
+                    .kind(TransactionKind.FEE).category(Category.FEES_INTEREST));
+        }
+        return lines;
+    }
+
+    private static Transaction.Builder base(Account account, LocalDate date, String description, BigDecimal amount) {
+        return Transaction.builder().accountId(account.getId()).date(date).description(description)
+                .amount(amount).currency(account.getCurrency());
+    }
+
+    private void seedScheduledPayments(Long userId, List<Account> cards) {
+        scheduled.saveAll(List.of(
+                new ScheduledPayment(userId, "Salario", 30, new BigDecimal("8700.00"), CurrencyCode.BRL, null,
+                        PaymentType.INCOME),
+                new ScheduledPayment(userId, "Freelance", 2, new BigDecimal("700.00"), CurrencyCode.USD, null,
+                        PaymentType.INCOME),
+                new ScheduledPayment(userId, "Aluguel", 7, new BigDecimal("2300.00"), CurrencyCode.BRL, null,
+                        PaymentType.RENT),
+                new ScheduledPayment(userId, "Condominio", 10, new BigDecimal("720.00"), CurrencyCode.BRL, null,
+                        PaymentType.OTHER),
+                new ScheduledPayment(userId, "Tarjeta Santander", 7, new BigDecimal("3200.00"), CurrencyCode.BRL,
+                        cards.get(SANTANDER).getId(), PaymentType.CARD_BILL),
+                new ScheduledPayment(userId, "Tarjeta Nubank", 20, new BigDecimal("950.00"), CurrencyCode.BRL,
+                        cards.get(NUBANK).getId(), PaymentType.CARD_BILL),
+                new ScheduledPayment(userId, "Luz y gas", 14, new BigDecimal("260.00"), CurrencyCode.BRL, null,
+                        PaymentType.UTILITY)));
+    }
+}

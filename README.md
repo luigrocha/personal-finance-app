@@ -39,11 +39,25 @@ against the bank total, and rolled into budgets and forecasts.
 
 ## Screenshots
 
-> Screenshots live in [`docs/screenshots/`](docs/screenshots/). Coming soon.
+All data shown is synthetic (mock mode: `npm run start:mock`).
 
-| Dashboard | Import | Budgets | Calendar |
-|-----------|--------|---------|----------|
-| `docs/screenshots/dashboard.png` | `docs/screenshots/import.png` | `docs/screenshots/budgets.png` | `docs/screenshots/calendar.png` |
+![Dashboard](docs/screenshots/dashboard-dark.png)
+
+| Mobile (PWA) | Transactions on mobile |
+|---|---|
+| <img src="docs/screenshots/dashboard-mobile.png" width="300" alt="Dashboard on mobile"> | <img src="docs/screenshots/transactions-mobile.png" width="300" alt="Transactions on mobile"> |
+
+| Import PDF statements | Transactions |
+|---|---|
+| ![Import](docs/screenshots/import-dark.png) | ![Transactions](docs/screenshots/transactions-dark.png) |
+
+| Budgets | Payments calendar |
+|---|---|
+| ![Budgets](docs/screenshots/budgets-dark.png) | ![Payments](docs/screenshots/payments-dark.png) |
+
+| Categorization rules | Light theme |
+|---|---|
+| ![Rules](docs/screenshots/rules-dark.png) | ![Dashboard light](docs/screenshots/dashboard-light.png) |
 
 ## Architecture
 

@@ -37,6 +37,10 @@ against the bank total, and rolled into budgets and forecasts.
 - **Installable PWA** that works on desktop and mobile, with an offline-friendly shell.
 - **Mock mode** for the frontend so the UI can be explored without the backend.
 
+## Live demo
+
+**[luigrocha.github.io/personal-finance-app](https://luigrocha.github.io/personal-finance-app/)** — the Angular PWA running in mock mode with synthetic data (no backend, nothing leaves your browser). Try importing one of the [sample statements](samples/).
+
 ## Screenshots
 
 All data shown is synthetic (mock mode: `npm run start:mock`).

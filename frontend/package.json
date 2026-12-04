@@ -11,7 +11,8 @@
     "test": "ng test",
     "test:ci": "ng test --watch=false",
     "lint": "ng lint",
-    "extract-i18n": "ng extract-i18n --output-path src/locale"
+    "extract-i18n": "ng extract-i18n --output-path src/locale",
+    "build:demo": "ng build --configuration demo"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

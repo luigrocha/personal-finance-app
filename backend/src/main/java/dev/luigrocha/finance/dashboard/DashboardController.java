@@ -22,12 +22,14 @@ public class DashboardController {
 
     /** @param month {@code yyyy-MM}; defaults to the current month */
     @GetMapping("/month")
-    public MonthSummary month(@RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
-        return service.monthSummary(month);
+    public MonthSummary month(@RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month,
+                              @RequestParam(defaultValue = "BILLING") Basis basis) {
+        return service.monthSummary(month, basis);
     }
 
     @GetMapping("/trend")
-    public List<TrendPoint> trend(@RequestParam(defaultValue = "12") int months) {
-        return service.trend(months);
+    public List<TrendPoint> trend(@RequestParam(defaultValue = "12") int months,
+                                  @RequestParam(defaultValue = "BILLING") Basis basis) {
+        return service.trend(months, basis);
     }
 }

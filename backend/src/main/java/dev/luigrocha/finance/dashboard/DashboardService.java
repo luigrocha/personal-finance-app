@@ -11,7 +11,9 @@ import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.dashboard.MonthSummary.BudgetStatus;
 import dev.luigrocha.finance.dashboard.MonthSummary.CategoryAmount;
 import dev.luigrocha.finance.schedule.PaymentType;
+import dev.luigrocha.finance.schedule.ScheduledPayment;
 import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
+import dev.luigrocha.finance.statement.Statement;
 import dev.luigrocha.finance.statement.StatementRepository;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
@@ -27,6 +29,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -65,10 +68,21 @@ public class DashboardService {
     }
 
     public MonthSummary monthSummary(YearMonth requested) {
+        return monthSummary(requested, Basis.BILLING);
+    }
+
+    public MonthSummary monthSummary(YearMonth requested, Basis basis) {
         YearMonth month = requested != null ? requested : YearMonth.now(clock);
         List<Long> accountIds = accountIds();
 
-        Map<Category, BigDecimal> spentByCategory = spentByCategory(accountIds, month);
+        List<Transaction> cardTxs = basis == Basis.BILLING
+                ? billedTransactions(accountIds, month, month)
+                : purchasedTransactions(accountIds, month);
+        Map<Category, BigDecimal> spentByCategory = new EnumMap<>(Category.class);
+        cardTxs.forEach(t -> spentByCategory.merge(t.getCategory(), fx.toBase(t.getAmount(), t.getCurrency()),
+                BigDecimal::add));
+        fixedExpenses().forEach(p -> spentByCategory.merge(categoryOf(p), fx.toBase(p.getAmount(), p.getCurrency()),
+                BigDecimal::add));
         BigDecimal expenses = sum(spentByCategory.values());
         BigDecimal income = monthlyIncome();
         BigDecimal balance = income.subtract(expenses);
@@ -76,7 +90,8 @@ public class DashboardService {
                 ? BigDecimal.ZERO.setScale(3)
                 : balance.divide(income, 3, RoundingMode.HALF_UP);
 
-        BigDecimal expectedPct = expectedPct(month);
+        BigDecimal expectedPct = basis == Basis.BILLING && !cardTxs.isEmpty()
+                ? BigDecimal.ONE.setScale(2) : expectedPct(month);
         List<BudgetStatus> budgetStatuses = budgets.findByUserIdOrderByIdAsc(currentUser.id()).stream()
                 .map(b -> budgetStatus(b, spentByCategory.getOrDefault(b.getCategory(), zero()), expectedPct))
                 .toList();
@@ -91,16 +106,30 @@ public class DashboardService {
     }
 
     public List<TrendPoint> trend(int months) {
+        return trend(months, Basis.BILLING);
+    }
+
+    public List<TrendPoint> trend(int months, Basis basis) {
         if (months < 1 || months > MAX_TREND_MONTHS) {
             throw new BadRequestException("'months' must be between 1 and " + MAX_TREND_MONTHS);
         }
-        YearMonth last = YearMonth.now(clock);
-        YearMonth first = last.minusMonths(months - 1L);
         List<Long> accountIds = accountIds();
-        Map<YearMonth, List<Transaction>> byMonth = accountIds.isEmpty() ? Map.of()
-                : transactions.findByAccountIdInAndDateBetweenAndKindNot(accountIds, first.atDay(1),
-                        last.atEndOfMonth(), TransactionKind.PAYMENT).stream()
-                .collect(Collectors.groupingBy(t -> YearMonth.from(t.getDate())));
+        YearMonth last = basis == Basis.BILLING ? latestBilledMonth(accountIds) : YearMonth.now(clock);
+        YearMonth first = last.minusMonths(months - 1L);
+        Map<YearMonth, List<Transaction>> byMonth;
+        if (accountIds.isEmpty()) {
+            byMonth = Map.of();
+        } else if (basis == Basis.BILLING) {
+            byMonth = new java.util.HashMap<>();
+            for (Statement st : statementsBetween(accountIds, first, last)) {
+                byMonth.computeIfAbsent(YearMonth.from(st.getDueDate()), k -> new ArrayList<>())
+                        .addAll(withoutPayments(transactions.findByStatementId(st.getId())));
+            }
+        } else {
+            byMonth = transactions.findByAccountIdInAndDateBetweenAndKindNot(accountIds, first.atDay(1),
+                            last.atEndOfMonth(), TransactionKind.PAYMENT).stream()
+                    .collect(Collectors.groupingBy(t -> YearMonth.from(t.getDate())));
+        }
 
         List<TrendPoint> points = new ArrayList<>(months);
         for (YearMonth m = first; !m.isAfter(last); m = m.plusMonths(1)) {
@@ -113,16 +142,60 @@ public class DashboardService {
         return points;
     }
 
-    private Map<Category, BigDecimal> spentByCategory(List<Long> accountIds, YearMonth month) {
-        Map<Category, BigDecimal> result = new EnumMap<>(Category.class);
+    /** Due month of the most recent imported statement, or the current month when there is none. */
+    private YearMonth latestBilledMonth(List<Long> accountIds) {
         if (accountIds.isEmpty()) {
-            return result;
+            return YearMonth.now(clock);
         }
-        transactions.findByAccountIdInAndDateBetweenAndKindNot(accountIds, month.atDay(1), month.atEndOfMonth(),
-                        TransactionKind.PAYMENT)
-                .forEach(t -> result.merge(t.getCategory(), fx.toBase(t.getAmount(), t.getCurrency()),
-                        BigDecimal::add));
-        return result;
+        return statements.findByAccountIdInOrderByDueDateDesc(accountIds).stream().findFirst()
+                .map(st -> YearMonth.from(st.getDueDate()))
+                .orElse(YearMonth.now(clock));
+    }
+
+    private List<Statement> statementsBetween(List<Long> accountIds, YearMonth first, YearMonth last) {
+        return statements.findByAccountIdInOrderByDueDateDesc(accountIds).stream()
+                .filter(st -> {
+                    YearMonth due = YearMonth.from(st.getDueDate());
+                    return !due.isBefore(first) && !due.isAfter(last);
+                })
+                .toList();
+    }
+
+    private List<Transaction> billedTransactions(List<Long> accountIds, YearMonth first, YearMonth last) {
+        if (accountIds.isEmpty()) {
+            return List.of();
+        }
+        return statementsBetween(accountIds, first, last).stream()
+                .flatMap(st -> withoutPayments(transactions.findByStatementId(st.getId())).stream())
+                .toList();
+    }
+
+    private List<Transaction> purchasedTransactions(List<Long> accountIds, YearMonth month) {
+        if (accountIds.isEmpty()) {
+            return List.of();
+        }
+        return transactions.findByAccountIdInAndDateBetweenAndKindNot(accountIds, month.atDay(1),
+                month.atEndOfMonth(), TransactionKind.PAYMENT);
+    }
+
+    private static List<Transaction> withoutPayments(List<Transaction> txs) {
+        return txs.stream().filter(t -> t.getKind() != TransactionKind.PAYMENT).toList();
+    }
+
+    /** Recurring non-card outflows (rent, condo, utilities...): card bills are already counted via statements. */
+    private List<ScheduledPayment> fixedExpenses() {
+        return scheduledPayments.findByUserIdOrderByDayOfMonthAscIdAsc(currentUser.id()).stream()
+                .filter(p -> p.getType() != PaymentType.INCOME && p.getType() != PaymentType.CARD_BILL)
+                .toList();
+    }
+
+    static Category categoryOf(ScheduledPayment p) {
+        return switch (p.getType()) {
+            case RENT -> Category.RENT;
+            case UTILITY -> Category.UTILITIES;
+            case SUBSCRIPTION -> Category.SUBSCRIPTIONS;
+            default -> p.getName().toLowerCase(Locale.ROOT).contains("condom") ? Category.CONDO : Category.OTHER;
+        };
     }
 
     private BigDecimal monthlyIncome() {

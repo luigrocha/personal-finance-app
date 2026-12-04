@@ -78,7 +78,7 @@ class DashboardServiceTest {
                 tx(2L, "100.00", CurrencyCode.USD, Category.GROCERIES, TransactionKind.PURCHASE)));
         when(statements.findFirstByAccountIdOrderByDueDateDesc(any())).thenReturn(Optional.empty());
 
-        MonthSummary summary = service.monthSummary(YearMonth.of(2026, 12));
+        MonthSummary summary = service.monthSummary(YearMonth.of(2026, 12), Basis.PURCHASE);
 
         assertThat(summary.month()).isEqualTo("2026-12");
         assertThat(summary.income()).isEqualByComparingTo("12235.00");   // 8700 + 700 * 5.05
@@ -97,7 +97,7 @@ class DashboardServiceTest {
 
     @Test
     void pastMonthsHaveFullExpectedPct() {
-        MonthSummary summary = service.monthSummary(YearMonth.of(2026, 10));
+        MonthSummary summary = service.monthSummary(YearMonth.of(2026, 10), Basis.PURCHASE);
         assertThat(summary.budgets()).allSatisfy(b -> assertThat(b.expectedPct()).isEqualByComparingTo("1.00"));
         assertThat(summary.expenses()).isEqualByComparingTo("0");
     }
@@ -113,7 +113,7 @@ class DashboardServiceTest {
                 installment("100.00", 3, 3),   // none remaining
                 tx(1L, "80.00", CurrencyCode.BRL, Category.OTHER, TransactionKind.PURCHASE)));
 
-        assertThat(service.monthSummary(YearMonth.of(2026, 12)).futureInstallments())
+        assertThat(service.monthSummary(YearMonth.of(2026, 12), Basis.PURCHASE).futureInstallments())
                 .isEqualByComparingTo("519.60");
     }
 
@@ -127,7 +127,7 @@ class DashboardServiceTest {
                         LocalDate.of(2026, 12, 2)),
                 tx(1L, "20.00", CurrencyCode.BRL, Category.OTHER, TransactionKind.PURCHASE, LocalDate.of(2026, 12, 3))));
 
-        List<TrendPoint> trend = service.trend(2);
+        List<TrendPoint> trend = service.trend(2, Basis.PURCHASE);
 
         assertThat(trend).extracting(TrendPoint::month).containsExactly("2026-11", "2026-12");
         TrendPoint dec = trend.get(1);
@@ -139,9 +139,43 @@ class DashboardServiceTest {
     }
 
     @Test
+    void billingBasisCountsStatementsByDueMonthPlusFixedExpenses() {
+        Statement dec = mock(Statement.class);
+        when(dec.getId()).thenReturn(20L);
+        when(dec.getDueDate()).thenReturn(LocalDate.of(2026, 12, 7));
+        Statement nov = mock(Statement.class);
+        when(nov.getId()).thenReturn(19L);
+        when(nov.getDueDate()).thenReturn(LocalDate.of(2026, 11, 7));
+        when(statements.findByAccountIdInOrderByDueDateDesc(anyList())).thenReturn(List.of(dec, nov));
+        when(statements.findFirstByAccountIdOrderByDueDateDesc(any())).thenReturn(Optional.empty());
+        // purchases made in November, billed in the statement due in December
+        when(transactions.findByStatementId(20L)).thenReturn(List.of(
+                tx(1L, "500.00", CurrencyCode.BRL, Category.ONLINE_SHOPPING, TransactionKind.PURCHASE,
+                        LocalDate.of(2026, 11, 20)),
+                tx(1L, "-1000.00", CurrencyCode.BRL, Category.OTHER, TransactionKind.PAYMENT,
+                        LocalDate.of(2026, 11, 7))));
+        when(scheduled.findByUserIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(
+                new ScheduledPayment(1L, "Rent", 7, new BigDecimal("2000.00"), CurrencyCode.BRL, null,
+                        PaymentType.RENT),
+                new ScheduledPayment(1L, "Condominio", 10, new BigDecimal("700.00"), CurrencyCode.BRL, null,
+                        PaymentType.OTHER),
+                new ScheduledPayment(1L, "Card bill", 7, new BigDecimal("999.00"), CurrencyCode.BRL, 1L,
+                        PaymentType.CARD_BILL)));
+
+        MonthSummary summary = service.monthSummary(YearMonth.of(2026, 12));
+
+        assertThat(summary.expenses()).isEqualByComparingTo("3200.00");
+        assertThat(summary.byCategory()).extracting(MonthSummary.CategoryAmount::category)
+                .containsExactly(Category.RENT, Category.CONDO, Category.ONLINE_SHOPPING);
+        assertThat(summary.budgets().getFirst().expectedPct()).isEqualByComparingTo("1.00");
+        assertThat(service.trend(2)).extracting(TrendPoint::month).containsExactly("2026-11", "2026-12");
+        assertThat(service.trend(2).get(1).total()).isEqualByComparingTo("500.00");
+    }
+
+    @Test
     void trendRejectsOutOfRangeMonths() {
-        assertThatThrownBy(() -> service.trend(0)).isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> service.trend(37)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.trend(0, Basis.PURCHASE)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.trend(37, Basis.PURCHASE)).isInstanceOf(BadRequestException.class);
     }
 
     private static Account account(Long id, CurrencyCode currency) {

@@ -72,7 +72,13 @@ class StatementImportIntegrationTest {
         mvc.perform(get("/api/v1/transactions").param("category", "FEES_INTEREST"))
                 .andExpect(jsonPath("$", hasSize(3)));
 
-        mvc.perform(get("/api/v1/dashboard/month").param("month", "2026-11"))
+        // purchase basis: by purchase date (November)
+        mvc.perform(get("/api/v1/dashboard/month").param("month", "2026-11").param("basis", "PURCHASE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expenses").value(2464.20));
+
+        // billing basis (default): the same charges land in the statement's due month (December)
+        mvc.perform(get("/api/v1/dashboard/month").param("month", "2026-12"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.expenses").value(2464.20))
                 .andExpect(jsonPath("$.budgets", hasSize(6)))

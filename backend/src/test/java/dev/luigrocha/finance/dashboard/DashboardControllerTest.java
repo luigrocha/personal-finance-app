@@ -34,7 +34,7 @@ class DashboardControllerTest {
 
     @Test
     void monthSummaryMatchesContract() throws Exception {
-        when(service.monthSummary(YearMonth.of(2026, 12))).thenReturn(new MonthSummary("2026-12", CurrencyCode.BRL,
+        when(service.monthSummary(YearMonth.of(2026, 12), Basis.BILLING)).thenReturn(new MonthSummary("2026-12", CurrencyCode.BRL,
                 new BigDecimal("5.05"), new BigDecimal("10500.00"), new BigDecimal("11250.40"),
                 new BigDecimal("-750.40"), new BigDecimal("-0.071"),
                 List.of(new BudgetStatus(Category.ONLINE_SHOPPING, new BigDecimal("1250.00"), new BigDecimal("300.00"),
@@ -62,7 +62,7 @@ class DashboardControllerTest {
 
     @Test
     void trendDefaultsToTwelveMonths() throws Exception {
-        when(service.trend(12)).thenReturn(List.of(new TrendPoint("2026-01", new BigDecimal("5100.00"),
+        when(service.trend(12, Basis.BILLING)).thenReturn(List.of(new TrendPoint("2026-01", new BigDecimal("5100.00"),
                 new BigDecimal("1800.00"), new BigDecimal("700.00"), new BigDecimal("2600.00"))));
 
         mvc.perform(get("/api/v1/dashboard/trend"))

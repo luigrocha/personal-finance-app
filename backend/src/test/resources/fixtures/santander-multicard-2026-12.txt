@@ -1,0 +1,78 @@
+1/4
+DEMO Olá, Demo! Esta é a fatura do seu cartão SANTANDER
+DEMO USER - 4000 XXXX XXXX 0000
+UNIQUE VISA contendo compras e pagamentos realizados até 30/11.
+Total a Pagar R$ 1.201,79
+Opções de Pagamento até a Data de Vencimento
+1 Pagamento Total R$1.201,79
+2 Pagamento Mínimo R$180,27 O valor mínimo que deve ser pago para evitar o atraso da fatura.
+Vencimento
+Seu limite é 07/12/2026
+R$10.000,00
+Limite utilizado R$2.701,79
+Melhor dia para compras 31/12/2026
+Histórico de Faturas Pagamento Período das compras
+NOV. R$ 3.000,00 R$3.000,00 01/10/26 a 30/10/26
+DEZ. R$ 1.201,79 Esta Fatura 31/10/26 a 30/11/26
+033-7 00000.00000 00000.000000.00000 000000 0 00000000000000 Agência Recebedora
+Vencimento
+07/12/2026 Beneficiário Banco Exemplo
+Número do Cartão
+4000 XXXX XXXX 0000
+Data Documento 30/11/2026
+Vencimento
+07/12/2026 Total desta Fatura R$
+1.201,79 Pagamento Mínimo R$
+2/4
+Detalhamento da Fatura
+DEMO USER - 4000 XXXX XXXX 0000
+Pagamento e Demais Créditos
+Compra Data Descrição Parcela R$ US$
+05/11 PAGAMENTO DE FATURA -3.000,00
+Parcelamentos
+Compra Data Descrição Parcela R$ US$
+2 10/06 LOJA DEMO SHOW 06/06 50,00 2 10/06 LOJA DEMO SHOW 06/06 100,00
+Despesas
+Compra Data Descrição Parcela R$ US$
+29/11 ANUIDADE DIFERENCIADA 05/12 0,00
+VALOR TOTAL 150,00 0,00
+@ DEMO EXTRA - 4000 XXXX XXXX 0001
+Pagamento e Demais Créditos
+Compra Data Descrição Parcela R$ US$
+18/10 LOJA EXEMPLO -0,05
+12/11 MERCADO FICTICIO -40,00
+Parcelamentos
+Compra Data Descrição Parcela R$ US$
+3 03/02 CLINICA DEMO 10/10 80,00 2 06/05 MARKETPLACE*VENDEDOR 07/12 120,00 3 16/05 MAGAZINE EXEMPLO 07/10 60,00
+14/09 SERVICOS DEMO 03/06 90,00
+*Juros = 10,00 / IOF = 0,50 3 18/09 VIAGEM DEMO 03/05 210,50
+3 12/10 FARMACIA DEMO 02/03 30,00 3 12/10 205 - LOJA ROUPA - CENTRO 02/03 45,00
+20/11 MARKETPLACE BR 01/05 20,00
+3/4
+Detalhamento da Fatura
+Parcelamentos
+Compra Data Descrição Parcela R$ US$
+Despesas
+Compra Data Descrição Parcela R$ US$
+2 27/10 TAXI DEMO 15,25 3 28/10 PADARIA FICTICIA 34,10 3 30/10 DROGARIA TESTE 19,88
+02/11 APP CORRIDA DEMO 18,18
+3 03/11 BISTRO 360 140,00
+17/11 SOFTWARE* DEMO SUB 62,00 10,00
+COTAÇÃO DOLAR R$ 6,2000 IOF DESPESA NO EXTERIOR 2,77 3 22/11 RESTAURANTE DEMO 118,00
+26/11 STREAMING DEMO 26,16
+VALOR TOTAL 1.051,79 10,00
+Resumo da Fatura
+Descrição R$ US$
+Saldo Anterior 3.000,00
+(+) Total Despesas/Débitos no Brasil 1.179,84
+Total de encargos + IOF dos parcelamentos Juros: 10,00 | IOF 0,50
+(+) Total Despesas/Débitos no Exterior 62,00 10,00
+(-) Total de pagamentos 3.000,00
+(-) Total de créditos 40,05
+(=) Saldo Desta Fatura 1.201,79
+Saldo total consolidado de obrigações futuras
+Descrição R$ US$
+Compras parceladas com e sem juros: operações de crédito e tarifas
+1.500,00
+4/4
+Juros e Custo Efetivo Total (CET) para o próximo período. Crédito Rotativo: Juros: 15,00% a.m.

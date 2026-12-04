@@ -63,9 +63,58 @@ class DinersEcStatementParserTest {
     }
 
     @Test
+    void parsesRealLayoutWithSeparatedHeaderValues() {
+        ParsedStatement s = parser.parse(Fixtures.text("diners-ec-2026-11.txt"));
+        assertThat(s.closingDate()).isEqualTo(LocalDate.of(2026, 11, 19));
+        assertThat(s.dueDate()).isEqualTo(LocalDate.of(2026, 12, 8));
+        assertThat(s.total()).isEqualByComparingTo("162.00");
+        assertThat(s.previousBalance()).isEqualByComparingTo("400.00");
+    }
+
+    @Test
+    void realLayoutDoesNotDoubleCountPerClientAndForeignSummaries() {
+        ParsedStatement s = parser.parse(Fixtures.text("diners-ec-2026-11.txt"));
+        assertThat(s.transactions()).hasSize(10);
+        assertThat(s.isReconciled()).isTrue();
+        assertThat(s.transactions().stream().filter(t -> t.description().startsWith("Servicio nube demo")))
+                .hasSize(1);
+    }
+
+    @Test
+    void realLayoutParsesVoucherNumbersFeesAndTrailingMinusCredits() {
+        ParsedStatement s = parser.parse(Fixtures.text("diners-ec-2026-11.txt"));
+        ParsedTransaction deferred = findIn(s, "DIFERIDO INTERNACIONAL ONLINE");
+        assertThat(deferred.amount()).isEqualByComparingTo("100.00");
+        assertThat(deferred.installmentNumber()).isEqualTo(5);
+        assertThat(deferred.installmentTotal()).isEqualTo(12);
+        assertThat(deferred.date()).isEqualTo(LocalDate.of(2026, 10, 14));
+        assertThat(findIn(s, "AEROLINEA DEMO").kind()).isEqualTo(TransactionKind.NEW_INSTALLMENT_PURCHASE);
+
+        assertThat(findIn(s, "INT. MORA").kind()).isEqualTo(TransactionKind.INTEREST);
+        assertThat(findIn(s, "INT. MORA").amount()).isEqualByComparingTo("0.20");
+        assertThat(findIn(s, "INT. FINANCIAMIENTO").kind()).isEqualTo(TransactionKind.INTEREST);
+        assertThat(findIn(s, "IMPUESTO CONTRIBUCION SOLCA").kind()).isEqualTo(TransactionKind.FEE);
+        assertThat(findIn(s, "RET IVA SERV DIGITAL 100%").kind()).isEqualTo(TransactionKind.FEE);
+
+        ParsedTransaction payment = findIn(s, "SU PAGO \"MUCHAS GRACIAS\"");
+        assertThat(payment.amount()).isEqualByComparingTo("-400.00");
+        assertThat(payment.kind()).isEqualTo(TransactionKind.PAYMENT);
+        ParsedTransaction reversal = findIn(s, "REVERSO TIENDA FICTICIA");
+        assertThat(reversal.amount()).isEqualByComparingTo("-5.00");
+        assertThat(reversal.kind()).isEqualTo(TransactionKind.REFUND);
+    }
+
+    @Test
     void rejectsOtherLayouts() {
         assertThatThrownBy(() -> parser.parse(Fixtures.text("unknown-layout.txt")))
                 .isInstanceOf(UnsupportedStatementLayoutException.class);
+    }
+
+    private static ParsedTransaction findIn(ParsedStatement s, String description) {
+        return s.transactions().stream()
+                .filter(t -> t.description().equals(description))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No transaction " + description));
     }
 
     private ParsedTransaction find(String description) {

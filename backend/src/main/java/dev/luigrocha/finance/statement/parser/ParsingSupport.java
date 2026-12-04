@@ -36,9 +36,10 @@ public final class ParsingSupport {
     private static final Pattern PAYMENT = Pattern.compile(
             "\\bPAGAMENTO\\b|\\bPAGO\\b|\\bPAYMENT\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern INTEREST = Pattern.compile(
-            "\\bJUROS\\b|\\bINTERES(ES)?\\b|\\bMORA\\b", Pattern.CASE_INSENSITIVE);
+            "\\bJUROS\\b|\\bINTERES(ES)?\\b|\\bMORA\\b|\\bINT\\.\\s", Pattern.CASE_INSENSITIVE);
     private static final Pattern FEE = Pattern.compile(
-            "\\bIOF\\b|\\bANUIDADE\\b|\\bTARIFA\\b|\\bMULTA\\b|\\bCOMISION\\b|\\bENCARGOS?\\b", Pattern.CASE_INSENSITIVE);
+            "\\bIOF\\b|\\bANUIDADE\\b|\\bTARIFA\\b|\\bMULTA\\b|\\bCOMISION\\b|\\bENCARGOS?\\b"
+                    + "|\\bIMPUESTO\\b|\\bRET IVA\\b", Pattern.CASE_INSENSITIVE);
 
     private ParsingSupport() {
     }

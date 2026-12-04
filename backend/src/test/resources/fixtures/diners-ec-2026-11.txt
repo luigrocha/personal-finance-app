@@ -1,0 +1,117 @@
+                                                                                                                    Página 1 de 6
+
+                                                                                                  Estado de cuenta
+                                                                                                      N° 000000000000000
+
+     DEMO USER                                                                                FECHA DE CORTE:
+     Dirección:                                                                                  19/NOV/2026
+     CALLE FICTICIA 123 Y AV. EJEMPLO
+                                                                                              Período actual:
+     Teléfono:                                       Ciudad:              ZONA:
+     02 0000000                                      QUITO                00-00-NA            20 OCT 2026 AL 19 NOV 2026
+                                                                                              Fecha máxima de pago:
+      FE0000
+                                                                                              08 DIC 2026
+
+                                 Resumen                                                      Principales categorías
+                                                                                                   de consumo
+    Datos del período anterior
+                                                                                    SERVICIOS:                         135,00 (81%)
+    SALDO ANTERIOR:                                               400,00
+                                                                                    VIAJES:                             30,00 (18%)
+    PAGOS/CRÉDITOS:                                              405,00-
+
+    CONSUMOS:                                                     166,50            SERVICIOS FINANCIEROS:               1,50 (1%)
+
+    DÉBITOS:                                                          0,50
+
+    Total a pagar:                                        162,00
+    Mínimo a pagar:                                       140,00
+    Fecha máxima de pago:                            08 DIC 2026
+
+  Cupo global disponible                                                                                           9.838,00
+                                                                                                                    Página 2 de 6
+
+Detalle de movimientos
+
+Saldos y diferidos pendientes*                                                                                       850,00
+
+                                                      Consumo período actual
+          FECHA         Nº VALE        ESTABLECIMIENTO                                CUOTA          VALOR            IVA      SALDO DIF.
+
+  DEMO USER                   4000-xxxx-xxxx-0000 * PRINCIPAL INTERNACIONAL ID: 0000000000
+
+           14/06         7000001       DIFERIDO INTERNACIONAL ONLINE                  (5/12)           100,00                      700,00
+
+           22/10         600002        AEROLINEA DEMO                                 (1/6)             30,00                      150,00
+
+           02/11         2000001       Servicio nube demo             a                                10,00
+
+           02/11         2000001       RET IVA SERV DIGITAL 100%                                        1,50
+
+           06/11         2000002       TIENDA FICTICIA                6                                25,00
+
+                                                                    SUBTOTAL DE CONSUMOS:          166,50
+
+                                                                          TOTAL DE CONSUMOS:       166,50                      850,00
+
+                                                     Detalle débitos y créditos
+  FECHA              Nº VALE                          DESCRIPCIÓN                                              VALOR
+
+                                                      SALDO ANTERIOR                                           400,00
+
+  DETALLE DE DÉBITOS
+
+  19/11                                               INT. MORA                                N/D               0,20
+
+  19/11                                               INT. FINANCIAMIENTO                      N/D               0,05
+
+  19/11               600002                          IMPUESTO CONTRIBUCION SOLCA              N/D               0,25
+
+                                                                                      TOTAL DÉBITOS:             0,50
+  DETALLE DE PAGOS Y CRÉDITOS
+
+                                                                                         SIGUE A LA SIGUIENTE PÁGINA
+                                                                                                                    Página 3 de 6
+
+Detalle de movimientos
+
+                                                         Detalle débitos y créditos
+  FECHA                 Nº VALE                          DESCRIPCIÓN                                           VALOR
+
+  04/11                  2000                            SU PAGO "MUCHAS GRACIAS"                              400,00-
+
+  07/11                  2001                            REVERSO TIENDA FICTICIA                                 5,00-
+
+                                                                                   TOTAL PAGOS Y CRÉDITOS:     405,00-
+
+                                                                                               TOTAL A PAGAR:  162,00
+                                                                                               MÍNIMO A PAGAR: 140,00
+
+                                                      Resumen consumos por cliente
+ DEMO USER                                                                                                       166,50
+
+                                                                       TOTAL CONSUMO POR CLIENTE:               166,50
+
+                                                          Consumo en el exterior
+      FECHA ESTABLECIMIENTO                                              M/E* VALOR USD IVA **    IVA *** TARIFA        TOTAL
+  DEMO USER                        4000-xxxx-xxxx-0000 * PRINCIPAL INTERNACIONAL ID: 0000000000
+
+      02/11         Servicio nube demo            a                         0,00            10,00     1,50       0,00        0,00          11,50
+
+      06/11         TIENDA FICTICIA               6         BRL            50,00            25,00     0,00       0,00        0,00          25,00
+
+                                                                                        SUBTOTAL DE CONSUMOS:                36,50
+                                                                  TOTAL DE CONSUMOS EN EL EXTERIOR:                          36,50
+
+                                                      Resumen IVA servicios digitales
+  NOTA DÉBITO RETENCIÓN IVA SERVICIOS DIGITALES                                                                    1,50
+
+                                                                                      TOTAL SERVICIOS DIGITALES:   1,50
+                                                                                                                    Página 4 de 6
+     Información de tarifas y datos
+
+     ACTUALES                      100,00                 1                       16,00 %                      17,00 %         0,20
+
+                                                                       Comprobante de venta
+ BANCO DE EJEMPLO S.A.                                                       FECHA DE EMISIÓN : 19/NOV/2026

@@ -22,6 +22,14 @@ public class AccountService {
         return accounts.findByUserIdOrderByIdAsc(currentUser.id()).stream().map(AccountDto::from).toList();
     }
 
+    @Transactional
+    public AccountDto create(CreateAccountRequest request) {
+        AccountOwner owner = request.owner() == null ? AccountOwner.SELF : request.owner();
+        Account saved = accounts.save(new Account(currentUser.id(), request.name().trim(), request.type(),
+                request.institution(), request.currency(), owner));
+        return AccountDto.from(saved);
+    }
+
     /** Loads an account owned by the current user or fails with 404. */
     public Account require(Long accountId) {
         return accounts.findByIdAndUserId(accountId, currentUser.id())

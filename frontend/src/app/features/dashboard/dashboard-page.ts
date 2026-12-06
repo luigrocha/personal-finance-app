@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { AssetsApi } from '../../core/api/assets.api';
 import { DashboardApi } from '../../core/api/dashboard.api';
 import { ScheduledPaymentsApi } from '../../core/api/scheduled-payments.api';
+import { TransactionsApi } from '../../core/api/transactions.api';
 import { Asset, DashboardOverview, MonthSummary } from '../../core/models';
 import { ThemeService } from '../../core/services/theme.service';
 import { AssetsTable } from '../../shared/components/assets-table/assets-table';
@@ -65,6 +66,7 @@ export class DashboardPage {
   private readonly assetsApi = inject(AssetsApi);
   private readonly theme = inject(ThemeService);
   private readonly paymentsApi = inject(ScheduledPaymentsApi);
+  private readonly transactionsApi = inject(TransactionsApi);
 
   protected readonly monthOptions = OVERVIEW_MONTH_OPTIONS;
 
@@ -121,6 +123,10 @@ export class DashboardPage {
     return p ? buildProjectionOptions(p, this.dark()) : {};
   });
   protected readonly shortDate = shortDate;
+
+  /** Transactions waiting in the "Por revisar" inbox (v1.4); 0 hides the link. */
+  readonly reviewCount = rxResource({ stream: () => this.transactionsApi.reviewCount() });
+  readonly toReview = computed(() => (this.reviewCount.hasValue() ? this.reviewCount.value().pending : 0));
 
   readonly trend = rxResource({
     stream: () => this.api.trend(12),

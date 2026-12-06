@@ -1,0 +1,181 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
+import { TransactionsApi } from '../../core/api/transactions.api';
+import { CATEGORIES, Category, Transaction } from '../../core/models';
+import { NotificationService } from '../../core/services/notification.service';
+import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+
+/** Imported purchases wait here until confirmed; a corrected category can become a rule. */
+@Component({
+  selector: 'app-review-page',
+  imports: [FormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatIconModule, MatProgressSpinnerModule, MatSelectModule, CategoryLabelPipe, MoneyPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="page-header">
+      <h1 i18n="@@review.title">Por revisar</h1>
+    </header>
+    <p class="muted intro" i18n="@@review.intro">
+      Lo que importas llega aquí con la categoría que le puso la app. Confírmalo o corrígelo: al corregir puedes guardar una regla para que la próxima vez salga bien.
+    </p>
+
+    @if (pending.error()) {
+      <div class="card empty-state" role="alert">
+        <mat-icon>cloud_off</mat-icon>
+        <p i18n="@@review.loadError">No se pudieron cargar los movimientos por revisar.</p>
+        <button mat-stroked-button type="button" (click)="pending.reload()" i18n="@@common.retry">Reintentar</button>
+      </div>
+    } @else if (pending.isLoading() && !list().length) {
+      <div class="loading"><mat-spinner diameter="40" /></div>
+    } @else if (!list().length) {
+      <div class="card empty-state" data-testid="review-empty">
+        <mat-icon>task_alt</mat-icon>
+        <p i18n="@@review.empty">Todo revisado. Cuando importes una factura, sus movimientos aparecerán aquí.</p>
+        <a mat-stroked-button routerLink="/import" i18n="@@review.goImport">Importar factura</a>
+      </div>
+    } @else {
+      <section class="card toolbar" aria-label="Acciones en bloque" i18n-aria-label="@@review.bulk">
+        <mat-checkbox
+          [checked]="allSelected()"
+          [indeterminate]="someSelected()"
+          (change)="toggleAll($event.checked)"
+          data-testid="select-all"
+          i18n="@@review.selectAll"
+          >{{ selected().size }} de {{ list().length }} seleccionados</mat-checkbox
+        >
+        <span class="spacer"></span>
+        <mat-select class="bulk-category" [(ngModel)]="bulkCategory" placeholder="Cambiar categoría…" i18n-placeholder="@@review.changeTo" aria-label="Categoría para los seleccionados" i18n-aria-label="@@review.bulkCategory" data-testid="bulk-category">
+          <mat-option [value]="null" i18n="@@review.keep">Mantener la categoría</mat-option>
+          @for (c of categories; track c) {
+            <mat-option [value]="c">{{ c | categoryLabel }}</mat-option>
+          }
+        </mat-select>
+        <mat-checkbox [(ngModel)]="learn" [disabled]="!bulkCategory" data-testid="learn" i18n="@@review.learn">Crear regla</mat-checkbox>
+        <button mat-flat-button type="button" [disabled]="!selected().size || saving()" (click)="confirmSelected()" data-testid="confirm-selected">
+          <mat-icon>done_all</mat-icon>
+          <span i18n="@@review.confirm">Confirmar</span>
+        </button>
+      </section>
+
+      <section class="card list">
+        <div class="totals muted" data-testid="review-total" i18n="@@review.total">{{ list().length }} movimientos · {{ total() | money }}</div>
+        <ul>
+          @for (t of list(); track t.id) {
+            <li [attr.data-tx]="t.id">
+              <mat-checkbox [checked]="selected().has(t.id)" (change)="toggle(t.id, $event.checked)" [aria-label]="'Seleccionar ' + t.description" />
+              <div class="what">
+                <span class="desc">{{ t.description }}</span>
+                <span class="meta muted">{{ t.date.slice(8, 10) }}/{{ t.date.slice(5, 7) }}@if (t.installment) { · cuota {{ t.installment.number }}/{{ t.installment.total }} }</span>
+              </div>
+              <mat-select class="row-category" [value]="t.category" (selectionChange)="recategorize(t, $event.value)" [aria-label]="'Categoría de ' + t.description">
+                @for (c of categories; track c) {
+                  <mat-option [value]="c">{{ c | categoryLabel }}</mat-option>
+                }
+              </mat-select>
+              <span class="amount">{{ t.amount | money: t.currency }}</span>
+              <button mat-icon-button type="button" (click)="confirm([t.id])" [attr.aria-label]="'Confirmar ' + t.description" data-testid="confirm-one">
+                <mat-icon>check</mat-icon>
+              </button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  `,
+  styles: `
+    .intro { margin: 0 0 16px; max-width: 70ch; }
+    .loading { display: flex; justify-content: center; padding: 48px 0; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; position: sticky; top: 64px; z-index: 2; }
+    .spacer { flex: 1; }
+    .bulk-category { width: 220px; }
+    .totals { font: var(--mat-sys-body-small); margin-bottom: 8px; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li {
+      display: grid;
+      grid-template-columns: auto 1fr minmax(140px, 200px) auto auto;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+      @media (max-width: 600px) {
+        grid-template-columns: auto 1fr auto;
+        .row-category { grid-column: 2 / 4; grid-row: 2; }
+      }
+    }
+    .what { display: flex; flex-direction: column; min-width: 0; }
+    .desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .meta { font: var(--mat-sys-body-small); }
+    .amount { font-variant-numeric: tabular-nums; text-align: right; }
+  `,
+})
+export class ReviewPage {
+  private readonly api = inject(TransactionsApi);
+  private readonly notifications = inject(NotificationService);
+
+  protected readonly categories = CATEGORIES;
+
+  readonly pending = rxResource({ stream: () => this.api.list({ reviewed: false }), defaultValue: [] as Transaction[] });
+  readonly list = computed(() => (this.pending.hasValue() ? this.pending.value() : []));
+  readonly total = computed(() => this.list().reduce((s, t) => s + (t.currency === 'BRL' ? t.amount : 0), 0));
+
+  readonly selected = signal<ReadonlySet<number>>(new Set());
+  readonly allSelected = computed(() => this.list().length > 0 && this.selected().size === this.list().length);
+  readonly someSelected = computed(() => this.selected().size > 0 && !this.allSelected());
+  readonly saving = signal(false);
+
+  bulkCategory: Category | null = null;
+  learn = true;
+
+  toggle(id: number, on: boolean): void {
+    const next = new Set(this.selected());
+    if (on) next.add(id);
+    else next.delete(id);
+    this.selected.set(next);
+  }
+
+  toggleAll(on: boolean): void {
+    this.selected.set(on ? new Set(this.list().map((t) => t.id)) : new Set());
+  }
+
+  confirmSelected(): void {
+    this.confirm([...this.selected()], this.bulkCategory, this.bulkCategory ? this.learn : false);
+  }
+
+  confirm(ids: number[], category: Category | null = null, createRule = false): void {
+    if (!ids.length) return;
+    this.saving.set(true);
+    this.api.review({ ids, category, createRule }).subscribe({
+      next: (done) => {
+        this.saving.set(false);
+        this.removeFromList(done.map((t) => t.id));
+        this.bulkCategory = null;
+        const n = done.length;
+        this.notifications.success(
+          createRule
+            ? $localize`:@@review.doneRule:${n}:n: confirmados y regla guardada`
+            : $localize`:@@review.done:${n}:n: confirmados`,
+        );
+      },
+      error: () => this.saving.set(false),
+    });
+  }
+
+  /** Changing one row's category confirms it and learns a rule for that description. */
+  recategorize(t: Transaction, category: Category): void {
+    this.confirm([t.id], category, true);
+  }
+
+  private removeFromList(ids: number[]): void {
+    const gone = new Set(ids);
+    this.pending.set(this.list().filter((t) => !gone.has(t.id)));
+    const next = new Set([...this.selected()].filter((id) => !gone.has(id)));
+    this.selected.set(next);
+  }
+}

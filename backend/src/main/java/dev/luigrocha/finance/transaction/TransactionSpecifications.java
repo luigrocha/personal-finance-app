@@ -30,4 +30,8 @@ final class TransactionSpecifications {
     static Specification<Transaction> categoryIs(Category category) {
         return category == null ? null : (root, q, cb) -> cb.equal(root.get("category"), category);
     }
+
+    static Specification<Transaction> reviewedIs(Boolean reviewed) {
+        return reviewed == null ? null : (root, query, cb) -> cb.equal(root.get("reviewed"), reviewed);
+    }
 }

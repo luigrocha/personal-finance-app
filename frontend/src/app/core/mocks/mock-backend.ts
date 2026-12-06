@@ -19,6 +19,7 @@ import {
   Projection,
   ProjectionEvent,
   ProblemDetail,
+  ReviewInput,
   ScheduledPayment,
   ScheduledPaymentType,
   StatementSummary,
@@ -174,6 +175,8 @@ export class MockBackend {
           return ok(this.projection(Number(req.params['days'] ?? 90)));
         case '/goals':
           return ok(this.goals.map((g) => this.goalDto(g)));
+        case '/transactions/review/count':
+          return ok({ pending: this.transactions.filter((t) => !t.reviewed).length });
       }
     }
     if (method === 'POST' && path === '/statements/import') {
@@ -196,6 +199,9 @@ export class MockBackend {
       const asset: Asset = { ...(req.body as AssetInput), id: this.nextId++, updatedAt: toIso(this.today) };
       this.assets.push(asset);
       return { status: 201, body: asset };
+    }
+    if (method === 'POST' && path === '/transactions/review') {
+      return this.review(req.body as ReviewInput);
     }
     if (method === 'POST' && path === '/goals') {
       const goal = this.storeGoal(this.nextId++, req.body as GoalInput, 0);
@@ -222,6 +228,7 @@ export class MockBackend {
         const tx = this.transactions.find((t) => t.id === id);
         if (!tx) return notFound(path);
         tx.category = (req.body as { category: Category }).category;
+        tx.reviewed = true;
         return ok({ ...tx });
       }
       if (resource === 'assets') {
@@ -266,6 +273,30 @@ export class MockBackend {
       }
     }
     return notFound(path);
+  }
+
+  private review(body: ReviewInput): MockResponse {
+    const ids = [...new Set(body.ids ?? [])];
+    if (!ids.length) {
+      const problem: ProblemDetail = { type: 'about:blank', title: 'Bad Request', status: 400, detail: 'ids: no debe estar vacío' };
+      return { status: 400, body: problem };
+    }
+    const found = ids.map((id) => this.transactions.find((t) => t.id === id));
+    const missing = ids.find((_, i) => !found[i]);
+    if (missing !== undefined) return notFound(`/transactions/${missing}`);
+    const learned = new Set<string>();
+    for (const tx of found as Transaction[]) {
+      if (body.category) {
+        tx.category = body.category;
+        const description = tx.description.trim();
+        if (body.createRule && !learned.has(description)) {
+          learned.add(description);
+          this.rules.push({ id: this.nextId++, pattern: description.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), category: body.category, priority: 200 });
+        }
+      }
+      tx.reviewed = true;
+    }
+    return ok((found as Transaction[]).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).map((t) => ({ ...t })));
   }
 
   private storeGoal(id: number, body: GoalInput, saved: number): DemoGoal {
@@ -447,14 +478,15 @@ export class MockBackend {
   }
 
   private listTransactions(params: Record<string, string | null>): Transaction[] {
-    const { from, to, accountId, category } = params;
+    const { from, to, accountId, category, reviewed } = params;
     return this.transactions
       .filter(
         (t) =>
           (!from || t.date >= from) &&
           (!to || t.date <= to) &&
           (!accountId || t.accountId === Number(accountId)) &&
-          (!category || t.category === category),
+          (!category || t.category === category) &&
+          (reviewed == null || reviewed === '' || String(t.reviewed) === reviewed),
       )
       .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
       .map((t) => ({ ...t }));
@@ -670,6 +702,7 @@ export class MockBackend {
             category,
             installment: null,
             kind: 'PURCHASE',
+            reviewed: offset !== 0,
           });
         }
       }
@@ -688,14 +721,15 @@ export class MockBackend {
           category: plan.category,
           installment: { number, total: plan.parts },
           kind: number === 1 ? 'NEW_INSTALLMENT_PURCHASE' : 'INSTALLMENT',
+          reviewed: offset !== 0,
         });
       }
 
-      txs.push({ id: id++, accountId: 1, statementId, date: date(2), description: 'ANUIDADE DIFERENCIADA', amount: 39.9, currency: 'BRL', category: 'FEES_INTEREST', installment: null, kind: 'FEE' });
+      txs.push({ id: id++, accountId: 1, statementId, date: date(2), description: 'ANUIDADE DIFERENCIADA', amount: 39.9, currency: 'BRL', category: 'FEES_INTEREST', installment: null, kind: 'FEE', reviewed: offset !== 0 });
       if (offset % 4 === 0) {
-        txs.push({ id: id++, accountId: 2, statementId, date: date(9), description: 'ESTORNO LOJA ONLINE ACME', amount: 59.9, currency: 'BRL', category: 'ONLINE_SHOPPING', installment: null, kind: 'REFUND' });
+        txs.push({ id: id++, accountId: 2, statementId, date: date(9), description: 'ESTORNO LOJA ONLINE ACME', amount: 59.9, currency: 'BRL', category: 'ONLINE_SHOPPING', installment: null, kind: 'REFUND', reviewed: offset !== 0 });
       }
-      txs.push({ id: id++, accountId: 1, statementId, date: date(7), description: 'PAGAMENTO DE FATURA', amount: 5200, currency: 'BRL', category: 'OTHER', installment: null, kind: 'PAYMENT' });
+      txs.push({ id: id++, accountId: 1, statementId, date: date(7), description: 'PAGAMENTO DE FATURA', amount: 5200, currency: 'BRL', category: 'OTHER', installment: null, kind: 'PAYMENT', reviewed: true });
     }
     return txs;
   }

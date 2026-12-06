@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,11 +40,11 @@ class TransactionControllerTest {
 
     private static final TransactionDto AMAZON = new TransactionDto(100L, 1L, 10L, LocalDate.of(2026, 11, 12),
             "AMAZON MARKETPLACE", new BigDecimal("129.90"), CurrencyCode.BRL, Category.ONLINE_SHOPPING,
-            new TransactionDto.Installment(2, 6), TransactionKind.INSTALLMENT);
+            new TransactionDto.Installment(2, 6), TransactionKind.INSTALLMENT, false);
 
     @Test
     void searchReturnsContractShape() throws Exception {
-        when(service.search(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), 1L, Category.ONLINE_SHOPPING))
+        when(service.search(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), 1L, Category.ONLINE_SHOPPING, null))
                 .thenReturn(List.of(AMAZON));
 
         mvc.perform(get("/api/v1/transactions")
@@ -71,7 +72,7 @@ class TransactionControllerTest {
     @Test
     void patchRecategorizes() throws Exception {
         TransactionDto updated = new TransactionDto(100L, 1L, 10L, AMAZON.date(), AMAZON.description(),
-                AMAZON.amount(), AMAZON.currency(), Category.GROCERIES, AMAZON.installment(), AMAZON.kind());
+                AMAZON.amount(), AMAZON.currency(), Category.GROCERIES, AMAZON.installment(), AMAZON.kind(), true);
         when(service.recategorize(eq(100L), any())).thenReturn(updated);
 
         mvc.perform(patch("/api/v1/transactions/100")
@@ -98,5 +99,39 @@ class TransactionControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.detail").value("Transaction 999 not found"));
+    }
+
+    @Test
+    void listsTheReviewInbox() throws Exception {
+        when(service.search(null, null, null, null, false)).thenReturn(List.of(AMAZON));
+
+        mvc.perform(get("/api/v1/transactions").param("reviewed", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].reviewed").value(false));
+    }
+
+    @Test
+    void countsPendingReview() throws Exception {
+        when(service.pendingReview()).thenReturn(new ReviewCount(7));
+
+        mvc.perform(get("/api/v1/transactions/review/count"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pending").value(7));
+    }
+
+    @Test
+    void reviewsInBulk() throws Exception {
+        when(service.review(any())).thenReturn(List.of(AMAZON));
+
+        mvc.perform(post("/api/v1/transactions/review").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ids\":[100,101],\"category\":\"GROCERIES\",\"createRule\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(100));
+    }
+
+    @Test
+    void reviewWithoutIdsIs400() throws Exception {
+        mvc.perform(post("/api/v1/transactions/review").contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[]}"))
+                .andExpect(status().isBadRequest());
     }
 }

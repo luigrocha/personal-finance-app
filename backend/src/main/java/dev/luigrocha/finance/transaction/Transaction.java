@@ -58,6 +58,10 @@ public class Transaction {
     @Column(name = "installment_total")
     private Integer installmentTotal;
 
+    /** False while the transaction waits in the "Por revisar" inbox. */
+    @Column(nullable = false)
+    private boolean reviewed = true;
+
     protected Transaction() {
     }
 
@@ -72,14 +76,25 @@ public class Transaction {
         this.kind = b.kind;
         this.installmentNumber = b.installmentNumber;
         this.installmentTotal = b.installmentTotal;
+        this.reviewed = b.reviewed;
     }
 
     public static Builder builder() {
         return new Builder();
     }
 
+    /** Changing the category is a review: the transaction leaves the inbox. */
     public void recategorize(Category newCategory) {
         this.category = newCategory;
+        this.reviewed = true;
+    }
+
+    public void markReviewed() {
+        this.reviewed = true;
+    }
+
+    public boolean isReviewed() {
+        return reviewed;
     }
 
     /** Installments still to be billed after this one ({@code total - number}), 0 if not an installment. */
@@ -145,7 +160,9 @@ public class Transaction {
         private TransactionKind kind = TransactionKind.PURCHASE;
         private Integer installmentNumber;
         private Integer installmentTotal;
+        private boolean reviewed = true;
 
+        public Builder reviewed(boolean v) { this.reviewed = v; return this; }
         public Builder accountId(Long v) { this.accountId = v; return this; }
         public Builder statementId(Long v) { this.statementId = v; return this; }
         public Builder date(LocalDate v) { this.date = v; return this; }

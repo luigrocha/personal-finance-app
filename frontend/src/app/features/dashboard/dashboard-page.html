@@ -45,6 +45,12 @@
       <a routerLink="/payments" i18n="@@dashboard.paidLine">Pagos de este mes: {{ pc.paid }} de {{ pc.total }} pagados</a>
     </span>
   }
+  @if (toReview(); as n) {
+    <span class="paid-line-inner" data-testid="review-line">
+      <mat-icon aria-hidden="true">inbox</mat-icon>
+      <a routerLink="/revisar" i18n="@@dashboard.reviewLine">{{ n }} movimientos por revisar</a>
+    </span>
+  }
 </p>
 
 @if (mode() === 'normal') {

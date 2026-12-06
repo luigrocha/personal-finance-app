@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,8 +31,21 @@ public class TransactionController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long accountId,
-            @RequestParam(required = false) Category category) {
-        return service.search(from, to, accountId, category);
+            @RequestParam(required = false) Category category,
+            @RequestParam(required = false) Boolean reviewed) {
+        return service.search(from, to, accountId, category, reviewed);
+    }
+
+    /** How many transactions wait in the "Por revisar" inbox. */
+    @GetMapping("/review/count")
+    public ReviewCount pendingReview() {
+        return service.pendingReview();
+    }
+
+    /** Confirms transactions in bulk (optionally setting a category and learning a rule). */
+    @PostMapping("/review")
+    public List<TransactionDto> review(@Valid @RequestBody ReviewRequest request) {
+        return service.review(request);
     }
 
     @PatchMapping("/{id}")

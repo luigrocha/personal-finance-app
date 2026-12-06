@@ -90,6 +90,8 @@ export interface Transaction {
   category: Category;
   installment: Installment | null;
   kind: TransactionKind;
+  /** False while it waits in the "Por revisar" inbox (v1.4). */
+  reviewed: boolean;
 }
 
 export interface TransactionFilter {
@@ -97,6 +99,18 @@ export interface TransactionFilter {
   to?: IsoDate | null;
   accountId?: number | null;
   category?: Category | null;
+  reviewed?: boolean | null;
+}
+
+/** Body of `POST /transactions/review`: confirm in bulk, optionally setting a category and learning a rule. */
+export interface ReviewInput {
+  ids: number[];
+  category?: Category | null;
+  createRule?: boolean;
+}
+
+export interface ReviewCount {
+  pending: number;
 }
 
 export interface CategoryRule {

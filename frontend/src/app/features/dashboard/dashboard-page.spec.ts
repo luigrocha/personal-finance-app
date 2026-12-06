@@ -68,6 +68,7 @@ describe('DashboardPage', () => {
     http.expectOne('/api/assets').flush(someAssets());
     http.expectOne('/api/scheduled-payments').flush(SCHEDULED);
     http.expectOne('/api/dashboard/projection?days=90').flush(PROJECTION);
+    http.expectOne('/api/transactions/review/count').flush({ pending: 7 });
     http.expectOne('/api/dashboard/trend?months=12').flush([
       { month, total: 100, installmentsPrevious: 50, installmentsNew: 20, upfront: 30 },
     ]);
@@ -226,12 +227,20 @@ describe('DashboardPage', () => {
     http.expectOne('/api/assets').flush([]);
     http.expectOne('/api/scheduled-payments').flush([]);
     http.expectOne('/api/dashboard/projection?days=90').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/transactions/review/count').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
     http.expectOne('/api/dashboard/trend?months=12').flush([]);
     await fixture.whenStable();
     const alerts = Array.from(el.querySelectorAll('[role="alert"]')).map((a) => a.textContent);
     expect(alerts.some((t) => t?.includes('No se pudo cargar el mes normal'))).toBe(true);
     expect(alerts.some((t) => t?.includes('No se pudo cargar el resumen del mes'))).toBe(true);
     expect(el.querySelector('[data-testid="paid-line"]')).toBeNull();
+  });
+
+  it('links to the review inbox when there are pending movements', async () => {
+    await flushInitial();
+    const line = el.querySelector('[data-testid="review-line"] a')!;
+    expect(line.textContent).toContain('7 movimientos por revisar');
+    expect(line.getAttribute('href')).toBe('/revisar');
   });
 
   it('summarises the 90-day projection with the lowest point and next movements', async () => {
@@ -254,11 +263,13 @@ describe('DashboardPage', () => {
       firstNegative: '2026-12-07',
       lowest: { date: '2026-12-07', balance: -50 },
     });
+    http.expectOne('/api/transactions/review/count').flush({ pending: 0 });
     http.expectOne('/api/dashboard/trend?months=12').flush([]);
     await fixture.whenStable();
     const lead = el.querySelector('[data-testid="projection-lead"]')!;
     expect(lead.classList).toContain('is-negative');
     expect(lead.textContent).toContain('queda en negativo');
+    expect(el.querySelector('[data-testid="review-line"]')).toBeNull(); // 0 pending
   });
 });
 

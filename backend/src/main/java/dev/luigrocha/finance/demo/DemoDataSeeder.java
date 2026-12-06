@@ -163,7 +163,13 @@ public class DemoDataSeeder implements ApplicationRunner {
                         month.plusMonths(1).atDay(dueDays[card]), month.atEndOfMonth(), total, BigDecimal.ZERO,
                         account.getCurrency(), true, lines.size(), List.of("Synthetic demo statement"),
                         clock.instant()));
-                transactions.saveAll(lines.stream().map(b -> b.statementId(statement.getId()).build()).toList());
+                // The current month's purchases start in the "Por revisar" inbox, like a fresh import.
+                boolean currentMonth = offset == 0;
+                transactions.saveAll(lines.stream()
+                        .map(b -> b.statementId(statement.getId())
+                                .reviewed(!currentMonth || b.build().getKind() == TransactionKind.PAYMENT)
+                                .build())
+                        .toList());
             }
         }
         log.info("Seeded synthetic demo data for {} months", MONTHS);

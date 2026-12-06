@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Asset, DashboardOverview, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
+import { Asset, CategoryRule, DashboardOverview, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
 import { MockBackend } from './mock-backend';
 
 describe('MockBackend', () => {
@@ -188,5 +188,21 @@ describe('MockBackend', () => {
     const net = p.events.reduce((s, e) => s + e.amountBase, 0);
     expect(p.endBalance).toBeCloseTo(p.startBalance + net, 1);
     expect(p.lowest.balance).toBe(Math.min(...p.points.map((pt) => pt.balance)));
+  });
+
+  it('keeps the current month in the review inbox and confirms in bulk', () => {
+    const count = () => (get('/transactions/review/count').body as { pending: number }).pending;
+    const pending = get('/transactions', { reviewed: 'false' }).body as Transaction[];
+    expect(pending.length).toBeGreaterThan(0);
+    expect(count()).toBe(pending.length);
+    expect(pending.every((t) => t.date.startsWith('2026-12') && t.kind !== 'PAYMENT')).toBe(true);
+    const [first, second] = pending;
+    const done = backend.handle({ method: 'POST', path: '/transactions/review', params: {}, body: { ids: [first.id, second.id], category: 'GROCERIES', createRule: true } });
+    expect((done.body as Transaction[]).every((t) => t.reviewed && t.category === 'GROCERIES')).toBe(true);
+    expect(count()).toBe(pending.length - 2);
+    const rules = get('/category-rules').body as CategoryRule[];
+    expect(rules.some((r) => r.category === 'GROCERIES' && r.priority === 200)).toBe(true);
+    expect(backend.handle({ method: 'POST', path: '/transactions/review', params: {}, body: { ids: [] } }).status).toBe(400);
+    expect(backend.handle({ method: 'POST', path: '/transactions/review', params: {}, body: { ids: [999999] } }).status).toBe(404);
   });
 });

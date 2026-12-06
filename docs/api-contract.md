@@ -163,3 +163,15 @@ A payment record says that a scheduled payment was paid (or an income received) 
 - `startBalance` = HIGH-liquidity assets. Every scheduled payment adds one event per month in the window (day clamped to the month length): INCOME positive, everything else negative.
 - Current month: payments already marked as paid are skipped (the cash balance already reflects them); unpaid ones due before today are counted today with `overdue: true`.
 - `points` = balance at the end of each day; `lowest` = minimum point; `firstNegative` = first day below zero or null.
+
+---
+
+# v1.4 additions — "Por revisar" inbox
+
+- Transactions gain `"reviewed": true | false`. Imported transactions start with `reviewed: false` (card payments: `true`); rows that existed before v1.4 count as reviewed.
+- `GET /transactions?reviewed=false` → the inbox (same filters and order as before).
+- `GET /transactions/review/count` → `{ "pending": 7 }`.
+- `POST /transactions/review` body `{ "ids": [100, 101], "category": "GROCERIES", "createRule": true }` → the confirmed `Transaction[]` (newest first).
+  `ids` 1..500 (duplicates ignored). Without `category` they are only confirmed. With `category` it is set on all of them first; with `createRule: true` one high-priority rule is stored per distinct description so future imports learn it.
+  Any id that is unknown or belongs to another user → `404` and nothing changes.
+- `PATCH /transactions/{id}` (recategorize) also confirms the transaction.

@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-base-url';
-import { Category, Transaction, TransactionFilter } from '../models';
+import { Category, ReviewCount, ReviewInput, Transaction, TransactionFilter } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class TransactionsApi {
@@ -21,5 +21,15 @@ export class TransactionsApi {
 
   updateCategory(id: number, category: Category): Observable<Transaction> {
     return this.http.patch<Transaction>(`${this.baseUrl}/transactions/${id}`, { category });
+  }
+
+  /** How many transactions wait in the "Por revisar" inbox. */
+  reviewCount(): Observable<ReviewCount> {
+    return this.http.get<ReviewCount>(`${this.baseUrl}/transactions/review/count`);
+  }
+
+  /** Confirms transactions in bulk; with a category, sets it first (and learns a rule when asked). */
+  review(input: ReviewInput): Observable<Transaction[]> {
+    return this.http.post<Transaction[]>(`${this.baseUrl}/transactions/review`, input);
   }
 }

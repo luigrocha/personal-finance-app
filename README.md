@@ -28,6 +28,8 @@ against the bank total, and rolled into budgets and forecasts.
   **reconciliation** (previous balance + movements = statement total) and per-line warnings.
 - **Rules engine**: regex-based categorization with priorities; recategorizing a transaction can
   create a new rule.
+- **"Por revisar" inbox**: imported purchases wait to be confirmed, in bulk or one by one; a corrected
+  category becomes a rule, so the next statement is categorized right.
 - **Monthly budget caps** per category, with an **expected pace** line for the current month
   (day of month / days in month) so you know if you are overspending *before* the month ends.
 - **Installment burden**: previous vs. new installments, future committed amount per month.

@@ -153,6 +153,10 @@
 
 .paid-line {
   height: 28px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 24px;
+  overflow: hidden;
   margin: 0 0 16px;
   font: var(--mat-sys-body-medium);
 }

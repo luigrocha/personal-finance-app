@@ -5,6 +5,7 @@ import static dev.luigrocha.finance.transaction.TransactionSpecifications.accoun
 import static dev.luigrocha.finance.transaction.TransactionSpecifications.categoryIs;
 import static dev.luigrocha.finance.transaction.TransactionSpecifications.dateFrom;
 import static dev.luigrocha.finance.transaction.TransactionSpecifications.dateTo;
+import static dev.luigrocha.finance.transaction.TransactionSpecifications.reviewedIs;
 
 import dev.luigrocha.finance.account.Account;
 import dev.luigrocha.finance.account.AccountService;
@@ -40,6 +41,12 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public List<TransactionDto> search(LocalDate from, LocalDate to, Long accountId, Category category) {
+        return search(from, to, accountId, category, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TransactionDto> search(LocalDate from, LocalDate to, Long accountId, Category category,
+                                       Boolean reviewed) {
         if (from != null && to != null && from.isAfter(to)) {
             throw new BadRequestException("'from' must not be after 'to'");
         }
@@ -48,7 +55,8 @@ public class TransactionService {
             return List.of();
         }
         Specification<Transaction> spec = Specification.allOf(
-                accountIn(ownAccountIds), accountIs(accountId), dateFrom(from), dateTo(to), categoryIs(category));
+                accountIn(ownAccountIds), accountIs(accountId), dateFrom(from), dateTo(to), categoryIs(category),
+                reviewedIs(reviewed));
         return repository.findAll(spec, Sort.by(Sort.Order.desc("date"), Sort.Order.desc("id"))).stream()
                 .map(TransactionDto::from)
                 .toList();
@@ -65,6 +73,49 @@ public class TransactionService {
             rules.create(new CreateCategoryRuleRequest(pattern, request.category(), USER_RULE_PRIORITY));
         }
         return TransactionDto.from(tx);
+    }
+
+    /** Transactions waiting in the "Por revisar" inbox. */
+    @Transactional(readOnly = true)
+    public ReviewCount pendingReview() {
+        Set<Long> own = ownAccountIds();
+        return new ReviewCount(own.isEmpty() ? 0 : repository.count(Specification.allOf(accountIn(own), reviewedIs(false))));
+    }
+
+    /**
+     * Confirms transactions in bulk, optionally setting a category first (and learning a rule per description).
+     * Ids that are unknown or belong to another user → 404 and nothing changes.
+     */
+    @Transactional
+    public List<TransactionDto> review(ReviewRequest request) {
+        Set<Long> own = ownAccountIds();
+        List<Long> ids = request.ids().stream().distinct().toList();
+        List<Transaction> found = repository.findAllById(ids).stream()
+                .filter(t -> own.contains(t.getAccountId()))
+                .toList();
+        if (found.size() != ids.size()) {
+            Set<Long> ok = found.stream().map(Transaction::getId).collect(Collectors.toSet());
+            Long missing = ids.stream().filter(id -> !ok.contains(id)).findFirst().orElse(null);
+            throw new NotFoundException("Transaction", missing);
+        }
+        Set<String> learned = new java.util.HashSet<>();
+        for (Transaction tx : found) {
+            if (request.category() != null) {
+                tx.recategorize(request.category());
+                String description = tx.getDescription().trim();
+                if (request.shouldCreateRule() && learned.add(description)) {
+                    rules.create(new CreateCategoryRuleRequest(Pattern.quote(description), request.category(),
+                            USER_RULE_PRIORITY));
+                }
+            } else {
+                tx.markReviewed();
+            }
+        }
+        return found.stream()
+                .sorted(java.util.Comparator.comparing(Transaction::getDate).reversed()
+                        .thenComparing(Transaction::getId, java.util.Comparator.reverseOrder()))
+                .map(TransactionDto::from)
+                .toList();
     }
 
     private Set<Long> ownAccountIds() {

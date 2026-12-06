@@ -12,6 +12,7 @@ import dev.luigrocha.finance.statement.parser.ParsedStatement;
 import dev.luigrocha.finance.statement.parser.ParsedTransaction;
 import dev.luigrocha.finance.statement.parser.StatementParser;
 import dev.luigrocha.finance.transaction.Transaction;
+import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionRepository;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -111,6 +112,8 @@ public class StatementImportService {
                 .category(categoryFor(t))
                 .kind(t.kind())
                 .installment(t.installmentNumber(), t.installmentTotal())
+                // Card payments need no review; everything else lands in the "Por revisar" inbox.
+                .reviewed(t.kind() == TransactionKind.PAYMENT)
                 .build();
     }
 

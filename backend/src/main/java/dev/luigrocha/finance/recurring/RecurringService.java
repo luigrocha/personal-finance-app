@@ -2,6 +2,8 @@ package dev.luigrocha.finance.recurring;
 
 import dev.luigrocha.finance.account.Account;
 import dev.luigrocha.finance.account.AccountService;
+import dev.luigrocha.finance.budget.BudgetRepository;
+import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import dev.luigrocha.finance.common.money.FxConverter;
@@ -9,6 +11,7 @@ import dev.luigrocha.finance.recurring.RecurringCharge.MonthAmount;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionRepository;
+import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.Normalizer;
@@ -46,15 +49,42 @@ public class RecurringService {
 
     private final TransactionRepository transactions;
     private final AccountService accounts;
+    private final RecurringDecisionRepository decisions;
+    private final BudgetRepository budgets;
+    private final CurrentUser currentUser;
     private final FxConverter fx;
     private final Clock clock;
 
-    public RecurringService(TransactionRepository transactions, AccountService accounts, FxConverter fx,
-                            Clock clock) {
+    @SuppressWarnings("java:S107")
+    public RecurringService(TransactionRepository transactions, AccountService accounts,
+                            RecurringDecisionRepository decisions, BudgetRepository budgets, CurrentUser currentUser,
+                            FxConverter fx, Clock clock) {
         this.transactions = transactions;
         this.accounts = accounts;
+        this.decisions = decisions;
+        this.budgets = budgets;
+        this.currentUser = currentUser;
         this.fx = fx;
         this.clock = clock;
+    }
+
+    /** Stores (or replaces) what the user decided for one recurring charge. */
+    @Transactional
+    public DecisionDto decide(DecisionRequest r) {
+        Long userId = currentUser.id();
+        String key = r.key().trim().toUpperCase(Locale.ROOT);
+        RecurringDecision d = decisions.findByUserIdAndChargeKeyAndCurrency(userId, key, r.currency())
+                .orElseGet(() -> new RecurringDecision(userId, key, r.currency()));
+        d.decide(r.decision(), r.newAmount(), r.note() == null || r.note().isBlank() ? null : r.note().trim(),
+                java.time.LocalDate.now(clock));
+        return DecisionDto.from(decisions.save(d));
+    }
+
+    /** Removes the decision (back to "not decided"); missing decisions are ignored. */
+    @Transactional
+    public void undecide(String key, CurrencyCode currency) {
+        decisions.findByUserIdAndChargeKeyAndCurrency(currentUser.id(), key.trim().toUpperCase(Locale.ROOT), currency)
+                .ifPresent(decisions::delete);
     }
 
     @Transactional(readOnly = true)
@@ -73,9 +103,12 @@ public class RecurringService {
                 .filter(t -> t.getKind() == TransactionKind.PURCHASE || t.getKind() == TransactionKind.REFUND)
                 .collect(Collectors.groupingBy(t -> normalize(t.getDescription()) + "|" + t.getCurrency()));
 
+        Map<String, RecurringDecision> decided = decisions.findByUserId(currentUser.id()).stream()
+                .collect(Collectors.toMap(d -> d.getChargeKey() + "|" + d.getCurrency(), d -> d, (a, b) -> a));
         List<RecurringCharge> charges = new ArrayList<>();
         java.time.LocalDate today = java.time.LocalDate.now(clock);
-        byKey.forEach((key, txs) -> toCharge(key.substring(0, key.indexOf('|')), txs, today).ifPresent(charges::add));
+        byKey.forEach((key, txs) -> toCharge(key.substring(0, key.indexOf('|')), txs, today, decided.get(key))
+                .ifPresent(charges::add));
         charges.sort(Comparator.comparing(RecurringCharge::missing)
                 .thenComparing(RecurringCharge::amountBase, Comparator.reverseOrder()));
 
@@ -84,11 +117,17 @@ public class RecurringService {
                 .setScale(2, RoundingMode.HALF_UP);
         int increases = (int) active.stream()
                 .filter(c -> c.priceChange() != null && c.priceChange().signum() > 0).count();
+        BigDecimal planned = active.stream().map(RecurringCharge::plannedBase).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal limit = budgets.findByUserIdAndCategory(currentUser.id(), Category.SUBSCRIPTIONS)
+                .map(b -> fx.toBase(b.getMonthlyLimit(), b.getCurrency())).orElse(null);
         return new RecurringReport(from, to, CurrencyCode.BRL, fx.usdRate(), monthly,
-                monthly.multiply(BigDecimal.valueOf(12)), increases, charges);
+                monthly.multiply(BigDecimal.valueOf(12)), increases, planned, monthly.subtract(planned), limit,
+                charges);
     }
 
-    private java.util.Optional<RecurringCharge> toCharge(String key, List<Transaction> txs, java.time.LocalDate today) {
+    private java.util.Optional<RecurringCharge> toCharge(String key, List<Transaction> txs, java.time.LocalDate today,
+                                                         RecurringDecision decision) {
         if (key.isBlank()) {
             return java.util.Optional.empty();
         }
@@ -116,10 +155,27 @@ public class RecurringService {
         BigDecimal base = fx.toBase(amount, latest.getCurrency());
         List<MonthAmount> history = perMonth.entrySet().stream()
                 .map(e -> new MonthAmount(e.getKey(), e.getValue().setScale(2, RoundingMode.HALF_UP))).toList();
+        boolean missing = isMissing(latest.getDate(), today);
+        Decision decided = decision == null ? null : decision.getDecision();
+        BigDecimal planned = switch (decided) {
+            case null -> base;
+            case KEEP -> base;
+            case CANCEL -> BigDecimal.ZERO.setScale(2);
+            case DOWNGRADE -> fx.toBase(decision.getNewAmount(), latest.getCurrency());
+        };
+        String hint = null;
+        if (decided == Decision.CANCEL && !missing && !latest.getDate().isBefore(decision.getDecidedOn())) {
+            hint = "CANCEL_PENDING";
+        } else if (missing) {
+            hint = "STOPPED";
+        } else if (priceChange != null && priceChange.signum() > 0 && decided == null) {
+            hint = "PRICE_UP";
+        }
         return java.util.Optional.of(new RecurringCharge(key, latest.getDescription().trim(), latest.getCategory(),
                 latest.getCurrency(), perMonth.size(), latest.getDate(), amount.setScale(2, RoundingMode.HALF_UP),
-                previous.setScale(2, RoundingMode.HALF_UP), priceChange, isMissing(latest.getDate(), today), base,
-                base.multiply(BigDecimal.valueOf(12)), history));
+                previous.setScale(2, RoundingMode.HALF_UP), priceChange, missing, base,
+                base.multiply(BigDecimal.valueOf(12)), history, decision == null ? null : DecisionDto.from(decision),
+                hint, planned));
     }
 
     /**

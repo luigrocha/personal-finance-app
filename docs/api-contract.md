@@ -193,3 +193,31 @@ A payment record says that a scheduled payment was paid (or an income received) 
 - Grouping: description upper-cased, accents and digits removed, noise words (`COM`, `BR`, `PENDING`, `MEMBERSHIP`, …) dropped, first 3 distinct words. Several charges of the same month are added up; refunds subtract.
 - A group is recurring when it appears in **3+ months** and the monthly amounts before its latest month stay within **15% of their median**. `priceChange` is set when the latest month moved **5% or more** against the previous one.
 - `missing`: not charged last month or this month, or this month is more than 3 days past the day it used to be charged. Missing charges are not counted in the totals and are listed last.
+
+---
+
+# v1.6 additions — decisions on recurring charges, trips
+
+## Decisions on recurring charges
+- Each `RecurringCharge` gains `decision` (`{ "decision": "KEEP"|"CANCEL"|"DOWNGRADE", "newAmount", "note", "decidedOn" }` or null),
+  `hint` (`PRICE_UP` | `STOPPED` | `CANCEL_PENDING` = decided CANCEL but charged again on/after that day; null otherwise) and
+  `plannedBase` (monthly cost in BRL after the decision: CANCEL = 0, DOWNGRADE = `newAmount` converted).
+- `RecurringReport` gains `plannedMonthly`, `plannedSavings` (= monthlyTotal − plannedMonthly) and `budgetLimit` (the SUBSCRIPTIONS budget in BRL, or null).
+- `PUT /recurring/decisions` body `{ "key": "NETFLIX", "currency": "BRL", "decision": "DOWNGRADE", "newAmount": 20.90, "note": "plan con anuncios" }` → the decision. DOWNGRADE without `newAmount` → `400`. Replaces an earlier decision for the same key and currency.
+- `DELETE /recurring/decisions?key=NETFLIX&currency=BRL` → `204` (back to "not decided").
+
+## Trips
+```json
+{ "id": 9, "name": "Beach trip", "startDate": "2026-12-16", "endDate": "2027-01-14", "currency": "USD",
+  "status": "ONGOING", "day": 6, "totalDays": 30, "expectedShare": 0.2000, "limit": 1200.00, "spent": 240.00,
+  "remaining": 960.00, "baseLimit": 6060.00, "baseSpent": 1212.00,
+  "lines": [ { "id": 2, "name": "Gifts", "limit": 200.00, "spent": 90.00, "remaining": 110.00, "share": 0.4500, "overPace": true } ] }
+```
+- `status`: UPCOMING / ONGOING / FINISHED against today; `day` = 0 before the trip; `expectedShare` = day / totalDays.
+- A line is `overPace` when `share` > `expectedShare` + 0.10, or over its limit.
+- `GET /trips`, `POST /trips` (`201`), `PUT /trips/{id}`, `DELETE /trips/{id}` (`204`, expenses included).
+  Body: `{ "name", "startDate", "endDate", "currency", "lines": [ { "id"?, "name", "limit" } ] }` (1..20 lines; end before start → `400`).
+  On PUT, lines with `id` are updated, lines without one are added, existing lines left out are removed with their expenses.
+- `GET /trips/{id}/expenses` → `[ { "id", "lineId", "lineName", "date", "description", "amount" } ]`, newest first.
+- `POST /trips/{id}/expenses` body `{ "lineId", "date", "description", "amount" }` → the updated `Trip`. A line of another trip → `400`.
+- `DELETE /trips/{id}/expenses/{expenseId}` → the updated `Trip`.

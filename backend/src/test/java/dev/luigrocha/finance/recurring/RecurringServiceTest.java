@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 
 import dev.luigrocha.finance.account.Account;
 import dev.luigrocha.finance.account.AccountService;
+import dev.luigrocha.finance.budget.Budget;
+import dev.luigrocha.finance.budget.BudgetRepository;
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
@@ -16,6 +18,7 @@ import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionRepository;
+import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -23,6 +26,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,7 +38,11 @@ class RecurringServiceTest {
 
     private final TransactionRepository repository = mock(TransactionRepository.class);
     private final AccountService accounts = mock(AccountService.class);
+    private final RecurringDecisionRepository decisions = mock(RecurringDecisionRepository.class);
+    private final BudgetRepository budgets = mock(BudgetRepository.class);
+    private final CurrentUser currentUser = mock(CurrentUser.class);
     private final List<Transaction> rows = new ArrayList<>();
+    private final List<RecurringDecision> stored = new ArrayList<>();
     private RecurringService service;
 
     @BeforeEach
@@ -44,7 +52,13 @@ class RecurringServiceTest {
         when(accounts.currentUserAccounts()).thenReturn(List.of(own));
         when(repository.findByAccountIdInAndDateBetweenAndKindNot(anyCollection(), any(), any(), any()))
                 .thenReturn(rows);
-        service = new RecurringService(repository, accounts, new FxConverter(new BigDecimal("5.00")), DEC_10_2026);
+        when(currentUser.id()).thenReturn(1L);
+        when(decisions.findByUserId(1L)).thenReturn(stored);
+        when(decisions.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(budgets.findByUserIdAndCategory(1L, Category.SUBSCRIPTIONS)).thenReturn(Optional.of(
+                new Budget(1L, Category.SUBSCRIPTIONS, new BigDecimal("50.00"), CurrencyCode.BRL)));
+        service = new RecurringService(repository, accounts, decisions, budgets, currentUser,
+                new FxConverter(new BigDecimal("5.00")), DEC_10_2026);
     }
 
     @Test
@@ -114,6 +128,46 @@ class RecurringServiceTest {
     }
 
     @Test
+    void decisionsChangeThePlannedMonthAndTheHints() {
+        for (int m = 7; m <= 12; m++) {
+            rows.add(purchase("STREAMING", LocalDate.of(2026, m, 6), m == 12 ? "44.90" : "39.90"));
+            rows.add(purchase("GYM", LocalDate.of(2026, m, 2), "100.00"));
+            rows.add(purchase("MUSIC", LocalDate.of(2026, m, 3), "20.00"));
+        }
+        RecurringReport before = service.detect(6);
+        assertThat(before.charges()).filteredOn(c -> c.key().equals("STREAMING"))
+                .singleElement().extracting(RecurringCharge::hint).isEqualTo("PRICE_UP");
+        assertThat(before.plannedSavings()).isEqualByComparingTo("0");
+        assertThat(before.budgetLimit()).isEqualByComparingTo("50.00");
+
+        stored.add(decided("GYM", Decision.DOWNGRADE, "40.00", LocalDate.of(2026, 12, 1)));
+        stored.add(decided("MUSIC", Decision.CANCEL, null, LocalDate.of(2026, 12, 1)));
+        stored.add(decided("STREAMING", Decision.KEEP, null, LocalDate.of(2026, 12, 1)));
+
+        RecurringReport after = service.detect(6);
+        assertThat(after.monthlyTotal()).isEqualByComparingTo("164.90");
+        assertThat(after.plannedMonthly()).isEqualByComparingTo("84.90"); // 44.90 + 40 + 0
+        assertThat(after.plannedSavings()).isEqualByComparingTo("80.00");
+        RecurringCharge music = after.charges().stream().filter(c -> c.key().equals("MUSIC")).findFirst().orElseThrow();
+        assertThat(music.decision().decision()).isEqualTo(Decision.CANCEL);
+        assertThat(music.hint()).isEqualTo("CANCEL_PENDING"); // decided on Dec 1, charged again on Dec 3
+        assertThat(after.charges()).filteredOn(c -> c.key().equals("STREAMING"))
+                .singleElement().extracting(RecurringCharge::hint).isNull();
+    }
+
+    @Test
+    void storesADecisionByNormalizedKey() {
+        when(decisions.findByUserIdAndChargeKeyAndCurrency(1L, "NETFLIX", CurrencyCode.BRL)).thenReturn(Optional.empty());
+
+        DecisionDto dto = service.decide(new DecisionRequest(" netflix ", CurrencyCode.BRL, Decision.DOWNGRADE,
+                new BigDecimal("20.90"), "plan con anuncios"));
+
+        assertThat(dto.decision()).isEqualTo(Decision.DOWNGRADE);
+        assertThat(dto.newAmount()).isEqualByComparingTo("20.90");
+        assertThat(dto.decidedOn()).isEqualTo(LocalDate.of(2026, 12, 10));
+    }
+
+    @Test
     void rejectsOutOfRangeMonths() {
         assertThatThrownBy(() -> service.detect(2)).isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> service.detect(25)).isInstanceOf(BadRequestException.class);
@@ -130,6 +184,12 @@ class RecurringServiceTest {
     })
     void normalizesDescriptions(String raw, String expected) {
         assertThat(RecurringService.normalize(raw)).isEqualTo(expected);
+    }
+
+    private static RecurringDecision decided(String key, Decision decision, String newAmount, LocalDate on) {
+        RecurringDecision d = new RecurringDecision(1L, key, CurrencyCode.BRL);
+        d.decide(decision, newAmount == null ? null : new BigDecimal(newAmount), null, on);
+        return d;
     }
 
     private static Transaction purchase(String description, LocalDate date, String amount) {

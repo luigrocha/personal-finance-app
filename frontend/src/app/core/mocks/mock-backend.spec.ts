@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Asset, CategoryRule, DashboardOverview, RecurringReport, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
+import { Asset, CategoryRule, DashboardOverview, RecurringReport, Trip, TripExpense, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
 import { MockBackend } from './mock-backend';
 
 describe('MockBackend', () => {
@@ -218,5 +218,41 @@ describe('MockBackend', () => {
     expect(r.priceIncreases).toBeGreaterThanOrEqual(1);
     const active = r.charges.filter((c) => !c.missing);
     expect(r.monthlyTotal).toBeCloseTo(active.reduce((s, c) => s + c.amountBase, 0), 2);
+  });
+
+  it('applies recurring decisions to the planned month', () => {
+    const before = get('/recurring').body as RecurringReport;
+    expect(before.plannedSavings).toBe(0);
+    expect(before.budgetLimit).toBe(250);
+    const streaming = before.charges.find((c) => c.key === 'STREAMING FICTICIO')!;
+    expect(streaming.hint).toBe('PRICE_UP');
+    backend.handle({ method: 'PUT', path: '/recurring/decisions', params: {}, body: { key: 'STREAMING FICTICIO', currency: 'BRL', decision: 'DOWNGRADE', newAmount: 19.9 } });
+    backend.handle({ method: 'PUT', path: '/recurring/decisions', params: {}, body: { key: 'ACADEMIA EXEMPLO', currency: 'BRL', decision: 'CANCEL' } });
+    const after = get('/recurring').body as RecurringReport;
+    expect(after.plannedSavings).toBeCloseTo(44.9 - 19.9 + 119.9, 2);
+    // Charged on day 2, decided on the 15th: not "still charged after cancelling" yet.
+    expect(after.charges.find((c) => c.key === 'ACADEMIA EXEMPLO')!.hint).toBeNull();
+    expect(after.charges.find((c) => c.key === 'ACADEMIA EXEMPLO')!.decision?.decision).toBe('CANCEL');
+    expect(backend.handle({ method: 'PUT', path: '/recurring/decisions', params: {}, body: { key: 'X', currency: 'BRL', decision: 'DOWNGRADE' } }).status).toBe(400);
+    backend.handle({ method: 'DELETE', path: '/recurring/decisions', params: { key: 'ACADEMIA EXEMPLO', currency: 'BRL' }, body: null });
+    expect((get('/recurring').body as RecurringReport).charges.find((c) => c.key === 'ACADEMIA EXEMPLO')!.decision).toBeNull();
+  });
+
+  it('tracks a trip, its pace and its expenses', () => {
+    const [trip] = get('/trips').body as Trip[];
+    expect(trip.status).toBe('ONGOING');
+    expect(trip.day).toBe(6);
+    expect(trip.totalDays).toBe(16);
+    expect(trip.lines.find((l) => l.name === 'Regalos')!.overPace).toBe(true);
+    const updated = backend.handle({ method: 'POST', path: `/trips/${trip.id}/expenses`, params: {}, body: { lineId: trip.lines[1].id, date: '2026-12-15', description: 'Taxi', amount: 20 } }).body as Trip;
+    expect(updated.spent).toBeCloseTo(trip.spent + 20, 2);
+    const list = get(`/trips/${trip.id}/expenses`).body as TripExpense[];
+    expect(list[0].description).toBe('Taxi');
+    expect(list[0].lineName).toBe('Transporte');
+    const back = backend.handle({ method: 'DELETE', path: `/trips/${trip.id}/expenses/${list[0].id}`, params: {}, body: null }).body as Trip;
+    expect(back.spent).toBeCloseTo(trip.spent, 2);
+    const created = backend.handle({ method: 'POST', path: '/trips', params: {}, body: { name: 'Otro', startDate: '2027-02-01', endDate: '2027-02-03', currency: 'BRL', lines: [{ name: 'A', limit: 100 }] } });
+    expect(created.status).toBe(201);
+    expect((created.body as Trip).status).toBe('UPCOMING');
   });
 });

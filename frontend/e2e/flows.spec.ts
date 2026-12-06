@@ -72,3 +72,26 @@ test('recurring charges: shows the monthly total, a price increase and a cancell
   await expect(page.locator('[data-rec="STREAMING FICTICIO"]').getByTestId('badge-up')).toContainText('Subió');
   await expect(page.locator('[data-rec="NUVEM DEMO"]').getByTestId('badge-missing')).toBeVisible();
 });
+
+test('recurring charges: decide to cancel and see the planned savings', async ({ page }) => {
+  await page.goto('/recurrentes');
+  const row = page.locator('[data-rec="ACADEMIA EXEMPLO"]');
+  await row.getByTestId('decide').click();
+  await page.getByTestId('decide-cancel').click();
+  await expect(page.getByTestId('rec-plan')).toContainText('ahorras');
+  await expect(row.getByTestId('decide')).toContainText('Cancelar');
+});
+
+test('trips: log an expense and see the trip update', async ({ page }) => {
+  await page.goto('/viajes');
+  await expect(page.getByTestId('trip-summary')).toBeVisible();
+  await expect(page.locator('[data-line="Regalos"]').getByTestId('over-pace')).toBeVisible();
+  await expect(page.locator('[data-expense]')).toHaveCount(4); // invented demo expenses
+  await page.getByTestId('expense-line').click();
+  await page.getByRole('option', { name: 'Transporte' }).click();
+  await page.getByTestId('expense-amount').fill('20');
+  await page.getByTestId('expense-description').fill('Taxi E2E');
+  await page.getByTestId('expense-save').click();
+  await expect(page.locator('[data-expense]')).toHaveCount(5);
+  await expect(page.locator('[data-expense]').first()).toContainText('Taxi E2E');
+});

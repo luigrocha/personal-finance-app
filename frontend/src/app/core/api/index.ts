@@ -5,6 +5,7 @@ export * from './category-rules.api';
 export * from './dashboard.api';
 export * from './goals.api';
 export * from './recurring.api';
+export * from './trips.api';
 export * from './payment-records.api';
 export * from './scheduled-payments.api';
 export * from './statements.api';

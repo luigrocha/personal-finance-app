@@ -1,6 +1,12 @@
 package dev.luigrocha.finance.recurring;
 
+import dev.luigrocha.finance.common.money.CurrencyCode;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,5 +27,17 @@ public class RecurringController {
     @GetMapping
     public RecurringReport detect(@RequestParam(defaultValue = "6") int months) {
         return service.detect(months);
+    }
+
+    /** Keep, cancel or downgrade a recurring charge (identified by its {@code key} and currency). */
+    @PutMapping("/decisions")
+    public DecisionDto decide(@Valid @RequestBody DecisionRequest request) {
+        return service.decide(request);
+    }
+
+    @DeleteMapping("/decisions")
+    public ResponseEntity<Void> undecide(@RequestParam String key, @RequestParam CurrencyCode currency) {
+        service.undecide(key, currency);
+        return ResponseEntity.noContent().build();
     }
 }

@@ -29,7 +29,10 @@ against the bank total, and rolled into budgets and forecasts.
 - **Rules engine**: regex-based categorization with priorities; recategorizing a transaction can
   create a new rule.
 - **Recurring charges**: subscriptions and memberships detected from the statements, with the monthly and
-  yearly cost, price increases and the ones that stopped being charged.
+  yearly cost, price increases and the ones that stopped being charged. Mark each one keep / cancel /
+  downgrade and see the planned savings against your subscriptions budget.
+- **Trips**: a budget per line (food, transport, gifts…), quick expense logging and a pace check that flags
+  the lines spending faster than the days of the trip.
 - **"Por revisar" inbox**: imported purchases wait to be confirmed, in bulk or one by one; a corrected
   category becomes a rule, so the next statement is categorized right.
 - **Monthly budget caps** per category, with an **expected pace** line for the current month

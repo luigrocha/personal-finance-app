@@ -396,6 +396,30 @@ export interface RecurringCharge {
   amountBase: number;
   annualBase: number;
   history: RecurringMonthAmount[];
+  /** What the user decided; null = not decided yet (v1.6). */
+  decision: RecurringDecision | null;
+  /** PRICE_UP, STOPPED or CANCEL_PENDING (decided CANCEL but still charged). */
+  hint: RecurringHint | null;
+  /** Monthly cost in BRL after the decision (CANCEL = 0, DOWNGRADE = new price). */
+  plannedBase: number;
+}
+
+export type DecisionKind = 'KEEP' | 'CANCEL' | 'DOWNGRADE';
+export type RecurringHint = 'PRICE_UP' | 'STOPPED' | 'CANCEL_PENDING';
+
+export interface RecurringDecision {
+  decision: DecisionKind;
+  newAmount: number | null;
+  note: string | null;
+  decidedOn: IsoDate;
+}
+
+export interface DecisionInput {
+  key: string;
+  currency: CurrencyCode;
+  decision: DecisionKind;
+  newAmount?: number | null;
+  note?: string | null;
 }
 
 export interface RecurringReport {
@@ -406,5 +430,72 @@ export interface RecurringReport {
   monthlyTotal: number;
   annualTotal: number;
   priceIncreases: number;
+  /** Monthly total of the active charges after the user's decisions. */
+  plannedMonthly: number;
+  plannedSavings: number;
+  /** Monthly limit of the SUBSCRIPTIONS budget in BRL; null when there is none. */
+  budgetLimit: number | null;
   charges: RecurringCharge[];
+}
+
+// ---------------------------------------------------------------------------
+// v1.6: trips
+// ---------------------------------------------------------------------------
+
+export type TripStatus = 'UPCOMING' | 'ONGOING' | 'FINISHED';
+
+export interface TripLine {
+  id: number;
+  name: string;
+  limit: number;
+  spent: number;
+  remaining: number;
+  /** spent / limit */
+  share: number;
+  /** Above the elapsed share of the trip + 10 points, or over the limit. */
+  overPace: boolean;
+}
+
+export interface Trip {
+  id: number;
+  name: string;
+  startDate: IsoDate;
+  endDate: IsoDate;
+  currency: CurrencyCode;
+  status: TripStatus;
+  /** Day of the trip today: 0 before it starts. */
+  day: number;
+  totalDays: number;
+  /** day / totalDays */
+  expectedShare: number;
+  limit: number;
+  spent: number;
+  remaining: number;
+  baseLimit: number;
+  baseSpent: number;
+  lines: TripLine[];
+}
+
+export interface TripInput {
+  name: string;
+  startDate: IsoDate;
+  endDate: IsoDate;
+  currency: CurrencyCode;
+  lines: { id?: number | null; name: string; limit: number }[];
+}
+
+export interface TripExpense {
+  id: number;
+  lineId: number;
+  lineName: string;
+  date: IsoDate;
+  description: string;
+  amount: number;
+}
+
+export interface TripExpenseInput {
+  lineId: number;
+  date: IsoDate;
+  description: string;
+  amount: number;
 }

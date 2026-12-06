@@ -17,11 +17,15 @@ import java.util.List;
  * @param priceChange   (amount - previous) / previous when it moved by 5% or more, else null
  * @param missing       true when it did not appear in the latest analysed month (cancelled or late)
  * @param history       amount per month, oldest first
+ * @param decision      what the user decided (null = not decided yet)
+ * @param hint          PRICE_UP, STOPPED or CANCEL_PENDING (decided CANCEL but still charged); null otherwise
+ * @param plannedBase   monthly cost in the base currency after the decision (CANCEL = 0, DOWNGRADE = new price)
  */
 public record RecurringCharge(String key, String name, Category category, CurrencyCode currency, int months,
                               LocalDate lastDate, BigDecimal amount, BigDecimal previousAmount,
                               BigDecimal priceChange, boolean missing, BigDecimal amountBase,
-                              BigDecimal annualBase, List<MonthAmount> history) {
+                              BigDecimal annualBase, List<MonthAmount> history, DecisionDto decision,
+                              String hint, BigDecimal plannedBase) {
 
     public record MonthAmount(YearMonth month, BigDecimal amount) {
     }

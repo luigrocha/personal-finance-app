@@ -43,6 +43,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/recurring/recurring-page').then((m) => m.RecurringPage),
   },
   {
+    path: 'viajes',
+    title: $localize`:@@title.trips:Viajes`,
+    loadComponent: () => import('./features/trips/trips-page').then((m) => m.TripsPage),
+  },
+  {
     path: 'metas',
     title: $localize`:@@title.goals:Metas de ahorro`,
     loadComponent: () => import('./features/goals/goals-page').then((m) => m.GoalsPage),

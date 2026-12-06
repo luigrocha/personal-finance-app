@@ -1,4 +1,4 @@
-import { RecurringCharge, RecurringReport, Transaction } from '../models';
+import { RecurringCharge, RecurringDecision, RecurringHint, RecurringReport, Transaction } from '../models';
 
 /**
  * Same rules as the API's RecurringService: group purchases by normalized description, keep the ones seen in 3+
@@ -28,7 +28,15 @@ export function isStable(amounts: number[]): boolean {
   return sorted.every((a) => Math.abs(a - median) <= median * 0.15 + 1e-9);
 }
 
-export function detectRecurring(txs: Transaction[], today: Date, months: number, fxUsd: number): RecurringReport {
+/** Decisions keyed by `${key}|${currency}`. */
+export function detectRecurring(
+  txs: Transaction[],
+  today: Date,
+  months: number,
+  fxUsd: number,
+  decisions: ReadonlyMap<string, RecurringDecision> = new Map(),
+  budgetLimit: number | null = null,
+): RecurringReport {
   const n = Math.max(3, Math.min(24, Math.floor(months) || 6));
   const toYm = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`;
   const fromDate = new Date(today.getFullYear(), today.getMonth() - (n - 1), 1);
@@ -68,6 +76,13 @@ export function detectRecurring(txs: Transaction[], today: Date, months: number,
     })();
     const missing = lastYm < toYm && (lastYm < prevYm || today.getDate() > lastDay + 3);
     const base = round2(latest.currency === 'USD' ? amount * fxUsd : amount);
+    const decision = decisions.get(k) ?? null;
+    const planned =
+      decision?.decision === 'CANCEL' ? 0 : decision?.decision === 'DOWNGRADE' ? round2((decision.newAmount ?? 0) * (latest.currency === 'USD' ? fxUsd : 1)) : base;
+    let hint: RecurringHint | null = null;
+    if (decision?.decision === 'CANCEL' && !missing && latest.date >= decision.decidedOn) hint = 'CANCEL_PENDING';
+    else if (missing) hint = 'STOPPED';
+    else if (Math.abs(change) >= 0.05 && change > 0 && !decision) hint = 'PRICE_UP';
     charges.push({
       key: k.split('|')[0],
       name: latest.description.trim(),
@@ -82,11 +97,15 @@ export function detectRecurring(txs: Transaction[], today: Date, months: number,
       amountBase: base,
       annualBase: round2(base * 12),
       history: months.map(([month, v]) => ({ month, amount: round2(v) })),
+      decision,
+      hint,
+      plannedBase: planned,
     });
   }
   charges.sort((a, b) => Number(a.missing) - Number(b.missing) || b.amountBase - a.amountBase);
   const active = charges.filter((c) => !c.missing);
   const monthlyTotal = round2(active.reduce((s, c) => s + c.amountBase, 0));
+  const plannedMonthly = round2(active.reduce((s, c) => s + c.plannedBase, 0));
   return {
     from: fromYm,
     to: toYm,
@@ -95,6 +114,9 @@ export function detectRecurring(txs: Transaction[], today: Date, months: number,
     monthlyTotal,
     annualTotal: round2(monthlyTotal * 12),
     priceIncreases: active.filter((c) => (c.priceChange ?? 0) > 0).length,
+    plannedMonthly,
+    plannedSavings: round2(monthlyTotal - plannedMonthly),
+    budgetLimit,
     charges,
   };
 }

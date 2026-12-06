@@ -16,6 +16,10 @@ import dev.luigrocha.finance.common.money.CurrencyCode;
 import dev.luigrocha.finance.goal.GoalKind;
 import dev.luigrocha.finance.goal.SavingsGoal;
 import dev.luigrocha.finance.goal.SavingsGoalRepository;
+import dev.luigrocha.finance.trip.Trip;
+import dev.luigrocha.finance.trip.TripExpense;
+import dev.luigrocha.finance.trip.TripExpenseRepository;
+import dev.luigrocha.finance.trip.TripRepository;
 import dev.luigrocha.finance.payment.PaymentRecord;
 import dev.luigrocha.finance.payment.PaymentRecordRepository;
 import dev.luigrocha.finance.schedule.PaymentType;
@@ -61,6 +65,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final AssetRepository assets;
     private final PaymentRecordRepository paymentRecords;
     private final SavingsGoalRepository goals;
+    private final TripRepository trips;
+    private final TripExpenseRepository tripExpenses;
     private final CategorizationService categorization;
     private final AppProperties props;
     private final Clock clock;
@@ -69,7 +75,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     public DemoDataSeeder(AccountRepository accounts, ScheduledPaymentRepository scheduled,
                           StatementRepository statements, TransactionRepository transactions,
                           AssetRepository assets, PaymentRecordRepository paymentRecords,
-                          SavingsGoalRepository goals,
+                          SavingsGoalRepository goals, TripRepository trips, TripExpenseRepository tripExpenses,
                           CategorizationService categorization, AppProperties props, Clock clock) {
         this.accounts = accounts;
         this.scheduled = scheduled;
@@ -78,6 +84,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.assets = assets;
         this.paymentRecords = paymentRecords;
         this.goals = goals;
+        this.trips = trips;
+        this.tripExpenses = tripExpenses;
         this.categorization = categorization;
         this.props = props;
         this.clock = clock;
@@ -158,6 +166,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         LocalDate today = LocalDate.now(clock);
         seedAssets(userId, today);
         seedGoals(userId, today);
+        seedTrip(userId, today);
         seedPaymentRecords(userId, payments, today);
         YearMonth current = YearMonth.from(today);
         int[] dueDays = {7, 20, 4};
@@ -246,6 +255,26 @@ public class DemoDataSeeder implements ApplicationRunner {
                         new BigDecimal("12000.00"), Liquidity.MEDIUM, today),
                 new Asset(userId, "Card balance carried (demo)", AssetType.DEBT, CurrencyCode.BRL,
                         new BigDecimal("-3200.00"), Liquidity.DEBT, today)));
+    }
+
+    /** A synthetic trip that started 5 days ago, with a few expenses (gifts already over pace). */
+    private void seedTrip(Long userId, LocalDate today) {
+        Trip trip = new Trip(userId, "Beach holidays (demo)", today.minusDays(5), today.plusDays(10), CurrencyCode.USD);
+        trip.addLine("Food and outings", new BigDecimal("600.00"));
+        trip.addLine("Transport", new BigDecimal("200.00"));
+        trip.addLine("Gifts", new BigDecimal("150.00"));
+        trip.addLine("Unexpected", new BigDecimal("100.00"));
+        trips.saveAndFlush(trip);
+        Long food = trip.getLines().get(0).getId();
+        Long transport = trip.getLines().get(1).getId();
+        Long gifts = trip.getLines().get(2).getId();
+        tripExpenses.saveAll(List.of(
+                new TripExpense(trip.getId(), food, today.minusDays(5), "Dinner (demo)", new BigDecimal("48.00")),
+                new TripExpense(trip.getId(), food, today.minusDays(3), "Market (demo)", new BigDecimal("62.50")),
+                new TripExpense(trip.getId(), transport, today.minusDays(4), "Bus ticket (demo)",
+                        new BigDecimal("35.00")),
+                new TripExpense(trip.getId(), gifts, today.minusDays(1), "Souvenirs (demo)",
+                        new BigDecimal("95.00"))));
     }
 
     /** Three synthetic goals: an emergency fund on liquid assets, a trip (manual) and a laptop (dated). */

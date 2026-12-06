@@ -2,10 +2,15 @@ import { DecimalPipe, PercentPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RecurringApi } from '../../core/api/recurring.api';
-import { RecurringCharge } from '../../core/models';
+import { DecisionKind, RecurringCharge, RecurringReport } from '../../core/models';
+import { NotificationService } from '../../core/services/notification.service';
+import { DowngradeDialog } from './downgrade-dialog';
+import { filter } from 'rxjs';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { formatMoney } from '../../shared/utils/format';
@@ -19,9 +24,27 @@ export function recurringLead(monthly: number, annual: number, active: number, i
   return increases > 0 ? `${base} ${$localize`:@@rec.leadUp:${increases}:n: subieron de precio este mes.`}` : base;
 }
 
+/** "Con tus decisiones pagarías R$ 695/mes: ahorras R$ 266 (R$ 3.192 al año). Quedas dentro del tope de R$ 700." */
+export function planSentence(r: RecurringReport): string | null {
+  if (!r.charges.some((c) => c.decision)) return null;
+  const planned = formatMoney(r.plannedMonthly);
+  const save = formatMoney(r.plannedSavings);
+  const year = formatMoney(r.plannedSavings * 12);
+  let text = $localize`:@@rec.plan:Con tus decisiones pagarías ${planned}:planned: al mes: ahorras ${save}:save: (${year}:year: al año).`;
+  if (r.budgetLimit != null) {
+    const limit = formatMoney(r.budgetLimit);
+    const over = r.plannedMonthly - r.budgetLimit;
+    text +=
+      over > 0.005
+        ? ' ' + $localize`:@@rec.planOver:Todavía te pasas del tope de ${limit}:limit: por ${formatMoney(over)}:over:.`
+        : ' ' + $localize`:@@rec.planOk:Quedas dentro del tope de ${limit}:limit:.`;
+  }
+  return text;
+}
+
 @Component({
   selector: 'app-recurring-page',
-  imports: [DecimalPipe, PercentPipe, MatButtonModule, MatIconModule, MatProgressSpinnerModule, CategoryLabelPipe, MoneyPipe],
+  imports: [DecimalPipe, PercentPipe, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, CategoryLabelPipe, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header">
@@ -45,6 +68,14 @@ export function recurringLead(monthly: number, annual: number, active: number, i
         </div>
       } @else {
         <p class="card lead" data-testid="rec-lead">{{ lead() }}</p>
+        @if (plan(); as p) {
+          <p class="card plan" data-testid="rec-plan" [class.over]="overBudget()">
+            <mat-icon aria-hidden="true">{{ overBudget() ? 'warning' : 'savings' }}</mat-icon>
+            <span>{{ p }}</span>
+          </p>
+        } @else {
+          <p class="muted hint-line" i18n="@@rec.decideHint">Marca qué hacer con cada cobro (mantener, cancelar o bajar de plan) y te digo cuánto ahorras.</p>
+        }
         <section class="card">
           <ul class="list">
             @for (c of r.charges; track c.key + c.currency) {
@@ -58,7 +89,11 @@ export function recurringLead(monthly: number, annual: number, active: number, i
                   </span>
                 </div>
                 <div class="badges">
-                  @if (c.missing) {
+                  @if (c.hint === 'CANCEL_PENDING') {
+                    <span class="badge up" data-testid="badge-cancel-pending" i18n="@@rec.cancelPending">Marcaste cancelar, pero se volvió a cobrar</span>
+                  } @else if (c.missing && c.decision?.decision === 'CANCEL') {
+                    <span class="badge down" data-testid="badge-cancelled" i18n="@@rec.cancelled">✓ Cancelada</span>
+                  } @else if (c.missing) {
                     <span class="badge quiet" data-testid="badge-missing" i18n="@@rec.missing">No apareció este mes</span>
                   } @else if (c.priceChange !== null && c.priceChange > 0) {
                     <span class="badge up" data-testid="badge-up">
@@ -76,6 +111,20 @@ export function recurringLead(monthly: number, annual: number, active: number, i
                   } @else {
                     <span class="muted small">≈ {{ c.amountBase / r.fxUsd | money: 'USD' }}</span>
                   }
+                </div>
+                <div class="decide">
+                  <button mat-stroked-button type="button" [matMenuTriggerFor]="menu" [class.decided]="!!c.decision" data-testid="decide">
+                    {{ decisionLabel(c) }}
+                    <mat-icon iconPositionEnd>expand_more</mat-icon>
+                  </button>
+                  <mat-menu #menu="matMenu">
+                    <button mat-menu-item type="button" (click)="decide(c, 'KEEP')" data-testid="decide-keep"><mat-icon>check</mat-icon><span i18n="@@rec.keep">Mantener</span></button>
+                    <button mat-menu-item type="button" (click)="decide(c, 'CANCEL')" data-testid="decide-cancel"><mat-icon>block</mat-icon><span i18n="@@rec.cancel">Cancelar</span></button>
+                    <button mat-menu-item type="button" (click)="downgrade(c)" data-testid="decide-downgrade"><mat-icon>trending_down</mat-icon><span i18n="@@rec.downgrade">Bajar de plan…</span></button>
+                    @if (c.decision) {
+                      <button mat-menu-item type="button" (click)="undecide(c)"><mat-icon>undo</mat-icon><span i18n="@@rec.undecide">Quitar decisión</span></button>
+                    }
+                  </mat-menu>
                 </div>
                 <div class="spark" aria-hidden="true">
                   @for (h of c.history; track h.month) {
@@ -98,7 +147,7 @@ export function recurringLead(monthly: number, annual: number, active: number, i
     .list { list-style: none; margin: 0; padding: 0; }
     li {
       display: grid;
-      grid-template-columns: 1fr auto auto 72px;
+      grid-template-columns: 1fr auto auto auto 72px;
       align-items: center;
       gap: 8px 16px;
       padding: 10px 0;
@@ -120,10 +169,18 @@ export function recurringLead(monthly: number, annual: number, active: number, i
     .badge.quiet { color: var(--mat-sys-on-surface-variant); background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent); }
     .spark { display: flex; align-items: flex-end; gap: 2px; height: 28px; i { flex: 1; background: var(--mat-sys-primary); opacity: 0.5; border-radius: 1px; min-height: 2px; } }
     .note { margin: 12px 0 0; }
+    .plan { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; mat-icon { color: var(--pf-positive); } }
+    .plan.over mat-icon { color: var(--pf-negative); }
+    .hint-line { margin: 0 0 16px; }
+    .decide button { white-space: nowrap; }
+    .decide button.decided { border-color: var(--mat-sys-primary); color: var(--mat-sys-primary); }
+    @media (max-width: 600px) { .decide { grid-column: 1 / -1; } }
   `,
 })
 export class RecurringPage {
   private readonly api = inject(RecurringApi);
+  private readonly dialog = inject(MatDialog);
+  private readonly notifications = inject(NotificationService);
 
   readonly report = rxResource({ stream: () => this.api.report(6) });
   readonly lead = computed(() => {
@@ -131,6 +188,48 @@ export class RecurringPage {
     const r = this.report.value();
     return recurringLead(r.monthlyTotal, r.annualTotal, r.charges.filter((c) => !c.missing).length, r.priceIncreases, r.fxUsd);
   });
+
+  readonly plan = computed(() => (this.report.hasValue() ? planSentence(this.report.value()) : null));
+  readonly overBudget = computed(() => {
+    if (!this.report.hasValue()) return false;
+    const r = this.report.value();
+    return r.budgetLimit != null && r.plannedMonthly > r.budgetLimit + 0.005;
+  });
+
+  protected decisionLabel(c: RecurringCharge): string {
+    switch (c.decision?.decision) {
+      case 'KEEP':
+        return $localize`:@@rec.labelKeep:Mantener`;
+      case 'CANCEL':
+        return $localize`:@@rec.labelCancel:Cancelar`;
+      case 'DOWNGRADE':
+        return $localize`:@@rec.labelDowngrade:Bajar a ${formatMoney(c.decision.newAmount ?? 0, c.currency)}:amount:`;
+      default:
+        return $localize`:@@rec.labelDecide:Decidir`;
+    }
+  }
+
+  decide(c: RecurringCharge, decision: DecisionKind, newAmount: number | null = null, note: string | null = null): void {
+    this.api.decide({ key: c.key, currency: c.currency, decision, newAmount, note }).subscribe({
+      next: () => {
+        this.notifications.success($localize`:@@rec.saved:Decisión guardada`);
+        this.report.reload();
+      },
+      error: () => undefined,
+    });
+  }
+
+  downgrade(c: RecurringCharge): void {
+    this.dialog
+      .open<DowngradeDialog, RecurringCharge, { newAmount: number; note: string | null }>(DowngradeDialog, { data: c, width: '420px', maxWidth: '96vw' })
+      .afterClosed()
+      .pipe(filter((v): v is { newAmount: number; note: string | null } => !!v))
+      .subscribe((v) => this.decide(c, 'DOWNGRADE', v.newAmount, v.note));
+  }
+
+  undecide(c: RecurringCharge): void {
+    this.api.undecide(c.key, c.currency).subscribe({ next: () => this.report.reload(), error: () => undefined });
+  }
 
   protected bar(c: RecurringCharge, amount: number): number {
     const max = Math.max(...c.history.map((h) => h.amount));

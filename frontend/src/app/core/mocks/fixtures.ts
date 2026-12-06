@@ -2,6 +2,7 @@
  * SYNTHETIC demo data for mock mode. Every name, merchant and number here is
  * invented ("Demo User", card 4000 XXXX XXXX 0000) — never put real data here.
  */
+import type { TripExpense } from '../models';
 import {
   Account,
   Asset,
@@ -161,3 +162,43 @@ export const DEMO_SUBSCRIPTIONS: { day: number; description: string; amount: num
   { day: 12, description: 'TELEFONIA DEMO MOVEL', amount: 59.9, currentAmount: 59.9, accountId: 2, cancelledLastMonth: false },
   { day: 1, description: 'NUVEM DEMO', amount: 9.9, currentAmount: 9.9, accountId: 1, cancelledLastMonth: true },
 ];
+
+export interface DemoTrip {
+  id: number;
+  name: string;
+  startDate: string;
+  endDate: string;
+  currency: 'BRL' | 'USD';
+  lines: { id: number; name: string; limit: number }[];
+}
+
+/** An invented trip that started 5 days ago, with a few expenses (gifts already over pace). */
+export function demoTrip(today: Date): { trips: DemoTrip[]; expenses: (TripExpense & { tripId: number })[] } {
+  const iso = (offset: number) => {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const trip: DemoTrip = {
+    id: 9001,
+    name: 'Vacaciones en la playa (demo)',
+    startDate: iso(-5),
+    endDate: iso(10),
+    currency: 'USD',
+    lines: [
+      { id: 9101, name: 'Comida y salidas', limit: 600 },
+      { id: 9102, name: 'Transporte', limit: 200 },
+      { id: 9103, name: 'Regalos', limit: 150 },
+      { id: 9104, name: 'Imprevistos', limit: 100 },
+    ],
+  };
+  const e = (id: number, lineId: number, offset: number, description: string, amount: number) => ({ id, tripId: 9001, lineId, lineName: '', date: iso(offset), description, amount });
+  return {
+    trips: [trip],
+    expenses: [
+      e(9201, 9101, -5, 'Cena (demo)', 48),
+      e(9202, 9101, -3, 'Mercado (demo)', 62.5),
+      e(9203, 9102, -4, 'Bus (demo)', 35),
+      e(9204, 9103, -1, 'Recuerdos (demo)', 95),
+    ],
+  };
+}

@@ -17,6 +17,12 @@ import {
   PayInput,
   PaymentRecord,
   Projection,
+  RecurringDecision,
+  DecisionInput,
+  Trip,
+  TripExpense,
+  TripExpenseInput,
+  TripInput,
   ProjectionEvent,
   ProblemDetail,
   ReviewInput,
@@ -40,6 +46,8 @@ import {
   DEMO_STATEMENTS,
   DEMO_USER,
   DemoGoal,
+  DemoTrip,
+  demoTrip,
   demoPaymentRecords,
 } from './fixtures';
 import { detectRecurring } from './recurring-detect';
@@ -79,6 +87,11 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** Local calendar date as YYYY-MM-DD. */
+function isoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -111,6 +124,9 @@ export class MockBackend {
   private assets: Asset[] = structuredClone(DEMO_ASSETS);
   private records: PaymentRecord[] = [];
   private goals: DemoGoal[] = structuredClone(DEMO_GOALS);
+  private decisions = new Map<string, RecurringDecision>();
+  private trips: DemoTrip[] = [];
+  private tripExpenses: (TripExpense & { tripId: number })[] = [];
   /** Explicit target dates set through the API (goal id -> ISO date). */
   private goalDates = new Map<number, string | null>();
   /** Asset adjustment made by each record, so DELETE can revert it. */
@@ -133,15 +149,19 @@ export class MockBackend {
     this.records = demoPaymentRecords(today, this.payments);
     this.goals = structuredClone(DEMO_GOALS);
     this.goalDates.clear();
+    this.decisions.clear();
+    ({ trips: this.trips, expenses: this.tripExpenses } = demoTrip(today));
     this.adjustments.clear();
   }
 
   handle(req: MockRequest): MockResponse {
     const { method, path } = req;
-    const idMatch = /^\/(transactions|scheduled-payments|assets|payment-records|goals)\/(\d+)$/.exec(path);
+    const idMatch = /^\/(transactions|scheduled-payments|assets|payment-records|goals|trips)\/(\d+)$/.exec(path);
     const payMatch = /^\/scheduled-payments\/(\d+)\/pay$/.exec(path);
     const budgetMatch = /^\/budgets\/([A-Z_]+)$/.exec(path);
     const contributionMatch = /^\/goals\/(\d+)\/contributions$/.exec(path);
+    const tripExpensesMatch = /^\/trips\/(\d+)\/expenses$/.exec(path);
+    const tripExpenseMatch = /^\/trips\/(\d+)\/expenses\/(\d+)$/.exec(path);
 
     if (method === 'GET') {
       switch (path) {
@@ -177,8 +197,12 @@ export class MockBackend {
           return ok(this.projection(Number(req.params['days'] ?? 90)));
         case '/goals':
           return ok(this.goals.map((g) => this.goalDto(g)));
-        case '/recurring':
-          return ok(detectRecurring(this.transactions, this.today, Number(req.params['months'] ?? 6), DEMO_FX_USD));
+        case '/recurring': {
+          const limit = this.budgets.find((b) => b.category === 'SUBSCRIPTIONS')?.monthlyLimit ?? null;
+          return ok(detectRecurring(this.transactions, this.today, Number(req.params['months'] ?? 6), DEMO_FX_USD, this.decisions, limit));
+        }
+        case '/trips':
+          return ok(this.trips.map((t) => this.tripDto(t)));
         case '/transactions/review/count':
           return ok({ pending: this.transactions.filter((t) => !t.reviewed).length });
       }
@@ -203,6 +227,58 @@ export class MockBackend {
       const asset: Asset = { ...(req.body as AssetInput), id: this.nextId++, updatedAt: toIso(this.today) };
       this.assets.push(asset);
       return { status: 201, body: asset };
+    }
+    if (method === 'PUT' && path === '/recurring/decisions') {
+      const body = req.body as DecisionInput;
+      if (body.decision === 'DOWNGRADE' && body.newAmount == null) {
+        const problem: ProblemDetail = { type: 'about:blank', title: 'Bad Request', status: 400, detail: 'DOWNGRADE needs newAmount' };
+        return { status: 400, body: problem };
+      }
+      const decision: RecurringDecision = {
+        decision: body.decision,
+        newAmount: body.decision === 'DOWNGRADE' ? (body.newAmount ?? null) : null,
+        note: body.note?.trim() || null,
+        decidedOn: isoDate(this.today),
+      };
+      this.decisions.set(`${body.key.trim().toUpperCase()}|${body.currency}`, decision);
+      return ok(decision);
+    }
+    if (method === 'DELETE' && path === '/recurring/decisions') {
+      this.decisions.delete(`${String(req.params['key']).toUpperCase()}|${req.params['currency']}`);
+      return { status: 204, body: null };
+    }
+    if (method === 'POST' && path === '/trips') {
+      const trip = this.storeTrip(this.nextId++, req.body as TripInput, null);
+      this.trips.push(trip);
+      return { status: 201, body: this.tripDto(trip) };
+    }
+    if (tripExpensesMatch) {
+      const trip = this.trips.find((t) => t.id === Number(tripExpensesMatch[1]));
+      if (!trip) return notFound(path);
+      if (method === 'GET') {
+        return ok(
+          this.tripExpenses
+            .filter((e) => e.tripId === trip.id)
+            .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+            .map((e) => ({ id: e.id, lineId: e.lineId, date: e.date, description: e.description, amount: e.amount, lineName: trip.lines.find((l) => l.id === e.lineId)?.name ?? '' })),
+        );
+      }
+      if (method === 'POST') {
+        const body = req.body as TripExpenseInput;
+        if (!trip.lines.some((l) => l.id === body.lineId)) {
+          const problem: ProblemDetail = { type: 'about:blank', title: 'Bad Request', status: 400, detail: "'lineId' is not a line of this trip" };
+          return { status: 400, body: problem };
+        }
+        this.tripExpenses.push({ id: this.nextId++, tripId: trip.id, lineId: body.lineId, lineName: '', date: body.date, description: body.description.trim(), amount: round2(body.amount) });
+        return ok(this.tripDto(trip));
+      }
+    }
+    if (method === 'DELETE' && tripExpenseMatch) {
+      const trip = this.trips.find((t) => t.id === Number(tripExpenseMatch[1]));
+      const index = this.tripExpenses.findIndex((e) => e.id === Number(tripExpenseMatch[2]) && e.tripId === trip?.id);
+      if (!trip || index < 0) return notFound(path);
+      this.tripExpenses.splice(index, 1);
+      return ok(this.tripDto(trip));
     }
     if (method === 'POST' && path === '/transactions/review') {
       return this.review(req.body as ReviewInput);
@@ -244,6 +320,21 @@ export class MockBackend {
         }
         if (method === 'DELETE') {
           this.assets.splice(index, 1);
+          return { status: 204, body: null };
+        }
+      }
+      if (resource === 'trips') {
+        const index = this.trips.findIndex((t) => t.id === id);
+        if (index < 0) return notFound(path);
+        if (method === 'PUT') {
+          this.trips[index] = this.storeTrip(id, req.body as TripInput, this.trips[index]);
+          const lineIds = new Set(this.trips[index].lines.map((l) => l.id));
+          this.tripExpenses = this.tripExpenses.filter((e) => e.tripId !== id || lineIds.has(e.lineId));
+          return ok(this.tripDto(this.trips[index]));
+        }
+        if (method === 'DELETE') {
+          this.trips.splice(index, 1);
+          this.tripExpenses = this.tripExpenses.filter((e) => e.tripId !== id);
           return { status: 204, body: null };
         }
       }
@@ -301,6 +392,42 @@ export class MockBackend {
       tx.reviewed = true;
     }
     return ok((found as Transaction[]).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).map((t) => ({ ...t })));
+  }
+
+  private storeTrip(id: number, body: TripInput, previous: DemoTrip | null): DemoTrip {
+    return {
+      id,
+      name: body.name.trim(),
+      startDate: body.startDate,
+      endDate: body.endDate,
+      currency: body.currency,
+      lines: body.lines.map((l) => ({
+        id: l.id && previous?.lines.some((p) => p.id === l.id) ? l.id : this.nextId++,
+        name: l.name.trim(),
+        limit: round2(l.limit),
+      })),
+    };
+  }
+
+  /** Same rules as the API's TripService: pace = day / totalDays, a line is over pace 10 points above it. */
+  private tripDto(t: DemoTrip): Trip {
+    const dayMs = 864e5;
+    const start = Date.parse(`${t.startDate}T12:00:00`);
+    const end = Date.parse(`${t.endDate}T12:00:00`);
+    const now = Date.parse(`${isoDate(this.today)}T12:00:00`);
+    const totalDays = Math.round((end - start) / dayMs) + 1;
+    const status = now < start ? 'UPCOMING' : now > end ? 'FINISHED' : 'ONGOING';
+    const day = status === 'UPCOMING' ? 0 : status === 'FINISHED' ? totalDays : Math.round((now - start) / dayMs) + 1;
+    const expectedShare = Math.round((day / totalDays) * 10000) / 10000;
+    const lines = t.lines.map((l) => {
+      const spent = round2(this.tripExpenses.filter((e) => e.tripId === t.id && e.lineId === l.id).reduce((s, e) => s + e.amount, 0));
+      const share = l.limit ? Math.round((spent / l.limit) * 10000) / 10000 : 0;
+      return { id: l.id, name: l.name, limit: l.limit, spent, remaining: round2(l.limit - spent), share, overPace: share > 1 || (day > 0 && share > expectedShare + 0.1) };
+    });
+    const limit = round2(lines.reduce((s, l) => s + l.limit, 0));
+    const spent = round2(lines.reduce((s, l) => s + l.spent, 0));
+    const toBase = (v: number) => round2(t.currency === 'USD' ? v * DEMO_FX_USD : v);
+    return { id: t.id, name: t.name, startDate: t.startDate, endDate: t.endDate, currency: t.currency, status, day, totalDays, expectedShare, limit, spent, remaining: round2(limit - spent), baseLimit: toBase(limit), baseSpent: toBase(spent), lines };
   }
 
   private storeGoal(id: number, body: GoalInput, saved: number): DemoGoal {

@@ -366,3 +366,45 @@ export interface Projection {
   points: ProjectionPoint[];
   events: ProjectionEvent[];
 }
+
+// ---------------------------------------------------------------------------
+// v1.5: recurring charges
+// ---------------------------------------------------------------------------
+
+export interface RecurringMonthAmount {
+  month: YearMonth;
+  amount: number;
+}
+
+/** A charge that repeats every month (subscription, membership, phone bill). */
+export interface RecurringCharge {
+  /** Normalized description used to group charges, e.g. "NETFLIX". */
+  key: string;
+  name: string;
+  category: Category;
+  currency: CurrencyCode;
+  /** Months it appeared in. */
+  months: number;
+  lastDate: IsoDate;
+  /** Latest month's amount (several charges in a month are added up). */
+  amount: number;
+  previousAmount: number;
+  /** (amount - previous) / previous when it moved 5% or more; null otherwise. */
+  priceChange: number | null;
+  /** Not charged when expected: cancelled or late. */
+  missing: boolean;
+  amountBase: number;
+  annualBase: number;
+  history: RecurringMonthAmount[];
+}
+
+export interface RecurringReport {
+  from: YearMonth;
+  to: YearMonth;
+  currency: CurrencyCode;
+  fxUsd: number;
+  monthlyTotal: number;
+  annualTotal: number;
+  priceIncreases: number;
+  charges: RecurringCharge[];
+}

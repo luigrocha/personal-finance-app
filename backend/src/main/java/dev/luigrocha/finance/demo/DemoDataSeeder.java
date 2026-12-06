@@ -99,8 +99,6 @@ public class DemoDataSeeder implements ApplicationRunner {
             new Spend(2, "SUPERMERCADO ZONA NORTE", "386.40", SANTANDER),
             new Spend(3, "UBER *TRIP", "27.90", SANTANDER),
             new Spend(5, "IFOOD *RESTAURANTE DEMO", "74.50", SANTANDER),
-            new Spend(6, "NETFLIX.COM", "55.90", SANTANDER),
-            new Spend(8, "SPOTIFY", "21.90", NUBANK),
             new Spend(9, "HORTIFRUTI CENTRO", "112.35", NUBANK),
             new Spend(11, "DROGASIL 0001", "64.80", SANTANDER),
             new Spend(12, "AMAZON MARKETPLACE", "149.90", SANTANDER),
@@ -117,6 +115,20 @@ public class DemoDataSeeder implements ApplicationRunner {
             new Spend(26, "LIGHT SERVICOS DE ELETRICIDADE", "214.37", SANTANDER),
             new Spend(27, "SACOLAO DAS FRUTAS", "71.60", SANTANDER),
             new Spend(28, "UDEMY ONLINE COURSE", "12.99", DINERS));
+
+    /**
+     * Subscriptions with a fixed price, so the recurring-charge detector has something to find: the streaming
+     * price goes up this month (charged on day 1) and the cloud storage was cancelled last month.
+     */
+    private record Subscription(int day, String description, String amount, String currentAmount, int card,
+                                boolean cancelledLastMonth) {
+    }
+
+    private static final List<Subscription> SUBSCRIPTIONS = List.of(
+            new Subscription(1, "NETFLIX.COM", "39.90", "44.90", SANTANDER, false),
+            new Subscription(8, "SPOTIFY", "21.90", "21.90", NUBANK, false),
+            new Subscription(1, "SMART FIT DEMO", "119.90", "119.90", SANTANDER, false),
+            new Subscription(1, "ICLOUD DEMO", "9.90", "9.90", SANTANDER, true));
 
     private static final List<Plan> PLANS = List.of(
             new Plan(10, "MAGAZINE EXEMPLO TV 50", "249.90", 10, 4, SANTANDER),
@@ -188,6 +200,15 @@ public class DemoDataSeeder implements ApplicationRunner {
             BigDecimal amount = new BigDecimal(s.amount()).multiply(factor).setScale(2, RoundingMode.HALF_UP);
             lines.add(base(account, date, s.description(), amount).kind(TransactionKind.PURCHASE)
                     .category(categorization.categorize(s.description())));
+        }
+        for (Subscription sub : SUBSCRIPTIONS) {
+            LocalDate date = month.atDay(Math.min(sub.day(), month.lengthOfMonth()));
+            if (sub.card() != card || date.isAfter(today) || (offset <= 1 && sub.cancelledLastMonth())) {
+                continue;
+            }
+            String amount = offset == 0 ? sub.currentAmount() : sub.amount();
+            lines.add(base(account, date, sub.description(), new BigDecimal(amount)).kind(TransactionKind.PURCHASE)
+                    .category(categorization.categorize(sub.description())));
         }
         for (Plan p : PLANS) {
             int number = p.startOffset() - offset + 1;

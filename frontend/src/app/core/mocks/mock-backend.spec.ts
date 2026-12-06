@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Asset, CategoryRule, DashboardOverview, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
+import { Asset, CategoryRule, DashboardOverview, RecurringReport, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
 import { MockBackend } from './mock-backend';
 
 describe('MockBackend', () => {
@@ -204,5 +204,19 @@ describe('MockBackend', () => {
     expect(rules.some((r) => r.category === 'GROCERIES' && r.priority === 200)).toBe(true);
     expect(backend.handle({ method: 'POST', path: '/transactions/review', params: {}, body: { ids: [] } }).status).toBe(400);
     expect(backend.handle({ method: 'POST', path: '/transactions/review', params: {}, body: { ids: [999999] } }).status).toBe(404);
+  });
+
+  it('detects the demo subscriptions, the price increase and the cancelled one', () => {
+    const r = get('/recurring', { months: '6' }).body as RecurringReport;
+    expect(r.charges.map((c) => c.key)).toEqual(expect.arrayContaining(['ACADEMIA EXEMPLO', 'TELEFONIA DEMO MOVEL', 'STREAMING FICTICIO', 'MUSICA EXEMPLO', 'NUVEM DEMO']));
+    expect(r.charges.at(-1)?.key).toBe('NUVEM DEMO'); // missing ones go last
+    const byKey = new Map(r.charges.map((c) => [c.key, c]));
+    expect(byKey.get('STREAMING FICTICIO')?.priceChange).toBeCloseTo(0.1253, 4);
+    expect(byKey.get('STREAMING FICTICIO')?.missing).toBe(false);
+    expect(byKey.get('NUVEM DEMO')?.missing).toBe(true);
+    expect(byKey.get('ACADEMIA EXEMPLO')?.amount).toBe(119.9);
+    expect(r.priceIncreases).toBeGreaterThanOrEqual(1);
+    const active = r.charges.filter((c) => !c.missing);
+    expect(r.monthlyTotal).toBeCloseTo(active.reduce((s, c) => s + c.amountBase, 0), 2);
   });
 });

@@ -13,6 +13,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/budgets', label: $localize`:@@nav.budgets:Presupuestos`, icon: 'savings', primary: true },
   { path: '/payments', label: $localize`:@@nav.payments:Pagos`, icon: 'calendar_month', primary: true },
   { path: '/revisar', label: $localize`:@@nav.review:Por revisar`, icon: 'inbox', primary: false },
+  { path: '/recurrentes', label: $localize`:@@nav.recurring:Recurrentes`, icon: 'autorenew', primary: false },
   { path: '/metas', label: $localize`:@@nav.goals:Metas`, icon: 'flag', primary: false },
   { path: '/patrimonio', label: $localize`:@@nav.patrimonio:Patrimonio`, icon: 'account_balance', primary: false },
   { path: '/rules', label: $localize`:@@nav.rules:Reglas`, icon: 'rule', primary: false },

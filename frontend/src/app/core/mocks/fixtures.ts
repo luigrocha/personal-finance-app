@@ -32,7 +32,6 @@ export const DEMO_MERCHANTS: Partial<Record<Category, { names: string[]; range: 
   CLOTHING: { names: ['MODA FICTICIA LTDA', 'CALCADOS EXEMPLO'], range: [80, 350], perMonth: 1 },
   DINING_OUT: { names: ['CAFE DO DEMO', 'PIZZARIA FICTICIA', 'BAR EXEMPLO'], range: [25, 210], perMonth: 5 },
   TRANSPORT: { names: ['APP CORRIDA*VIAGEM', 'POSTO COMBUSTIVEL DEMO'], range: [12, 95], perMonth: 6 },
-  SUBSCRIPTIONS: { names: ['STREAMING FICTICIO', 'TELEFONIA DEMO MOVEL', 'MUSICA EXEMPLO'], range: [22, 120], perMonth: 3 },
   UTILITIES: { names: ['ENERGIA EXEMPLO S.A.', 'GAS ENCANADO DEMO'], range: [90, 310], perMonth: 2 },
   HEALTH: { names: ['FARMACIA EXEMPLO', 'DROGARIA DEMO'], range: [20, 160], perMonth: 2 },
   PERSONAL_CARE: { names: ['SALAO DEMO', 'BARBEARIA FICTICIA'], range: [40, 150], perMonth: 1 },
@@ -148,4 +147,17 @@ export const DEMO_GOALS: DemoGoal[] = [
   { id: 1, name: 'Reserva de emergencia', kind: 'EMERGENCY', currency: 'BRL', targetAmount: null, targetMonths: 3, targetInMonths: null, assetId: null, savedAmount: 0 },
   { id: 2, name: 'Viaje de vacaciones Demo', kind: 'SAVINGS', currency: 'USD', targetAmount: 1800, targetMonths: null, targetInMonths: 5, assetId: null, savedAmount: 540 },
   { id: 3, name: 'Notebook nuevo Demo', kind: 'SAVINGS', currency: 'BRL', targetAmount: 7000, targetMonths: null, targetInMonths: 9, assetId: null, savedAmount: 1500 },
+];
+
+/**
+ * Fixed-price subscriptions charged every month, so the recurring-charge detector has something to find:
+ * the streaming price goes up this month (charged on day 1, so it always shows) and the cloud storage was
+ * cancelled last month (no charge last month or this one, so it shows as missing on any day).
+ */
+export const DEMO_SUBSCRIPTIONS: { day: number; description: string; amount: number; currentAmount: number; accountId: number; cancelledLastMonth: boolean }[] = [
+  { day: 1, description: 'STREAMING FICTICIO', amount: 39.9, currentAmount: 44.9, accountId: 1, cancelledLastMonth: false },
+  { day: 8, description: 'MUSICA EXEMPLO', amount: 21.9, currentAmount: 21.9, accountId: 2, cancelledLastMonth: false },
+  { day: 2, description: 'ACADEMIA EXEMPLO', amount: 119.9, currentAmount: 119.9, accountId: 1, cancelledLastMonth: false },
+  { day: 12, description: 'TELEFONIA DEMO MOVEL', amount: 59.9, currentAmount: 59.9, accountId: 2, cancelledLastMonth: false },
+  { day: 1, description: 'NUVEM DEMO', amount: 9.9, currentAmount: 9.9, accountId: 1, cancelledLastMonth: true },
 ];

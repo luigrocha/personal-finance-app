@@ -175,3 +175,21 @@ A payment record says that a scheduled payment was paid (or an income received) 
   `ids` 1..500 (duplicates ignored). Without `category` they are only confirmed. With `category` it is set on all of them first; with `createRule: true` one high-priority rule is stored per distinct description so future imports learn it.
   Any id that is unknown or belongs to another user → `404` and nothing changes.
 - `PATCH /transactions/{id}` (recategorize) also confirms the transaction.
+
+---
+
+# v1.5 additions — recurring charges
+
+- `GET /recurring?months=6` (3..24) → charges that repeat every month on the cards, detected from purchases
+  (installments excluded) dated in the last `months` calendar months:
+```json
+{ "from": "2026-07", "to": "2026-12", "currency": "BRL", "fxUsd": 5.05, "monthlyTotal": 44.90, "annualTotal": 538.80,
+  "priceIncreases": 1,
+  "charges": [ { "key": "NETFLIX", "name": "NETFLIX COM", "category": "SUBSCRIPTIONS", "currency": "BRL", "months": 6,
+                 "lastDate": "2026-12-06", "amount": 44.90, "previousAmount": 39.90, "priceChange": 0.1253,
+                 "missing": false, "amountBase": 44.90, "annualBase": 538.80,
+                 "history": [ { "month": "2026-12", "amount": 44.90 } ] } ] }
+```
+- Grouping: description upper-cased, accents and digits removed, noise words (`COM`, `BR`, `PENDING`, `MEMBERSHIP`, …) dropped, first 3 distinct words. Several charges of the same month are added up; refunds subtract.
+- A group is recurring when it appears in **3+ months** and the monthly amounts before its latest month stay within **15% of their median**. `priceChange` is set when the latest month moved **5% or more** against the previous one.
+- `missing`: not charged last month or this month, or this month is more than 3 days past the day it used to be charged. Missing charges are not counted in the totals and are listed last.

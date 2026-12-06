@@ -3,7 +3,7 @@
     "collect": {
       "staticDistDir": "./dist/frontend/browser",
       "isSinglePageApplication": true,
-      "url": ["/", "/metas", "/revisar"],
+      "url": ["/", "/metas", "/revisar", "/recurrentes"],
       "numberOfRuns": 3,
       "settings": { "chromeFlags": "--no-sandbox --headless=new" }
     },

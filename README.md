@@ -28,6 +28,8 @@ against the bank total, and rolled into budgets and forecasts.
   **reconciliation** (previous balance + movements = statement total) and per-line warnings.
 - **Rules engine**: regex-based categorization with priorities; recategorizing a transaction can
   create a new rule.
+- **Recurring charges**: subscriptions and memberships detected from the statements, with the monthly and
+  yearly cost, price increases and the ones that stopped being charged.
 - **"Por revisar" inbox**: imported purchases wait to be confirmed, in bulk or one by one; a corrected
   category becomes a rule, so the next statement is categorized right.
 - **Monthly budget caps** per category, with an **expected pace** line for the current month

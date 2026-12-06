@@ -65,3 +65,10 @@ test('goals: create a dated goal and register a contribution', async ({ page }) 
   await expect(card.getByTestId('goal-saved')).toContainText('2.500');
   await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
 });
+
+test('recurring charges: shows the monthly total, a price increase and a cancelled subscription', async ({ page }) => {
+  await page.goto('/recurrentes');
+  await expect(page.getByTestId('rec-lead')).toContainText('al mes');
+  await expect(page.locator('[data-rec="STREAMING FICTICIO"]').getByTestId('badge-up')).toContainText('Subió');
+  await expect(page.locator('[data-rec="NUVEM DEMO"]').getByTestId('badge-missing')).toBeVisible();
+});

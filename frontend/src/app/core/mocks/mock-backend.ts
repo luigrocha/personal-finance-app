@@ -32,6 +32,7 @@ import {
   DEMO_BUDGETS,
   DEMO_FX_USD,
   DEMO_GOALS,
+  DEMO_SUBSCRIPTIONS,
   DEMO_INSTALLMENT_PLANS,
   DEMO_MERCHANTS,
   DEMO_RULES,
@@ -41,6 +42,7 @@ import {
   DemoGoal,
   demoPaymentRecords,
 } from './fixtures';
+import { detectRecurring } from './recurring-detect';
 
 export interface MockRequest {
   method: string;
@@ -175,6 +177,8 @@ export class MockBackend {
           return ok(this.projection(Number(req.params['days'] ?? 90)));
         case '/goals':
           return ok(this.goals.map((g) => this.goalDto(g)));
+        case '/recurring':
+          return ok(detectRecurring(this.transactions, this.today, Number(req.params['months'] ?? 6), DEMO_FX_USD));
         case '/transactions/review/count':
           return ok({ pending: this.transactions.filter((t) => !t.reviewed).length });
       }
@@ -705,6 +709,23 @@ export class MockBackend {
             reviewed: offset !== 0,
           });
         }
+      }
+
+      for (const sub of DEMO_SUBSCRIPTIONS) {
+        if (sub.day > lastDay || (offset >= -1 && sub.cancelledLastMonth)) continue;
+        txs.push({
+          id: id++,
+          accountId: sub.accountId,
+          statementId,
+          date: date(sub.day),
+          description: sub.description,
+          amount: offset === 0 ? sub.currentAmount : sub.amount,
+          currency: 'BRL',
+          category: 'SUBSCRIPTIONS',
+          installment: null,
+          kind: 'PURCHASE',
+          reviewed: offset !== 0,
+        });
       }
 
       for (const plan of DEMO_INSTALLMENT_PLANS) {

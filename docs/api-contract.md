@@ -124,6 +124,7 @@ A payment record says that a scheduled payment was paid (or an income received) 
   → `201 PaymentRecord`. All body fields optional: `paidOn` defaults to today, `amount` to the scheduled amount, `period` to the month of `paidOn`, `fromAssetId` to none.
   One record per scheduled payment and period: a second POST for the same pair → `409`.
   When `fromAssetId` is given, the asset value is adjusted in the asset's currency (converted with the FX rate if needed): decreased for outflows, increased for INCOME. Debts are not touched automatically.
+  Implementation notes: if `fromAssetId` is a DEBT the link is stored but the value is not changed; a non-debt asset may go negative after a payment (allowed, no error). Unknown scheduled payment or asset → `404`.
 - `DELETE /payment-records/{id}` → `204` and reverts the asset adjustment if one was made.
 - `GET /scheduled-payments` items gain `"paidThisMonth": { "recordId": 7, "paidOn": "2026-12-06" } | null` (current month).
 

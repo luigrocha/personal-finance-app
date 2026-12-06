@@ -2,6 +2,7 @@ package dev.luigrocha.finance.asset;
 
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.user.CurrentUser;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -51,7 +52,26 @@ public class AssetService {
         repository.delete(require(id));
     }
 
-    private Asset require(Long id) {
+    /**
+     * Adds {@code delta} (already in the asset's currency) to an asset of the current user.
+     * No sign validation here: paying from a CASH/SAVINGS asset may leave it negative (an overdraft is a fact,
+     * not an invalid request); {@link AssetRequest} still enforces the sign rule on explicit create/update.
+     */
+    @Transactional
+    public Asset adjustValue(Long id, BigDecimal delta) {
+        Asset asset = require(id);
+        asset.adjustValue(delta, LocalDate.now(clock));
+        return asset;
+    }
+
+    /** Like {@link #adjustValue} but silently skips assets that no longer exist (used to revert adjustments). */
+    @Transactional
+    public void adjustValueIfPresent(Long id, BigDecimal delta) {
+        repository.findByIdAndUserId(id, currentUser.id())
+                .ifPresent(asset -> asset.adjustValue(delta, LocalDate.now(clock)));
+    }
+
+    public Asset require(Long id) {
         return repository.findByIdAndUserId(id, currentUser.id())
                 .orElseThrow(() -> new NotFoundException("Asset", id));
     }

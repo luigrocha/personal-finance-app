@@ -7,6 +7,14 @@
 </header>
 
 <section class="card">
+  <div class="month-bar">
+    <app-month-picker [(month)]="month" data-testid="month-picker" />
+    <a class="csv-link" mat-button [href]="exportUrl" download="registro_pagos.csv" (click)="downloadCsv($event)" data-testid="export-csv">
+      <mat-icon>download</mat-icon>
+      <span i18n="@@payments.exportCsv">Descargar registro (CSV)</span>
+    </a>
+  </div>
+
   <div class="totals">
     <div>
       <span class="muted" i18n="@@payments.monthOut">Pagos del mes</span>
@@ -18,6 +26,31 @@
     </div>
   </div>
 
+  @let t = totals();
+  <div class="status-totals" data-testid="status-totals">
+    <div class="paid" data-testid="total-paid">
+      <span class="muted" i18n="@@payments.totalPaid">Pagado ({{ t.paidCount }} de {{ t.outgoingCount }})</span>
+      <strong class="num">{{ t.paid | money }}</strong>
+      @if (fxUsd()) {
+        <span class="num muted small">≈ {{ t.paid | convert: 'BRL' : 'USD' : fxUsd() }}</span>
+      }
+    </div>
+    <div class="pending" data-testid="total-pending">
+      <span class="muted" i18n="@@payments.totalPending">Pendiente</span>
+      <strong class="num">{{ t.pending | money }}</strong>
+      @if (fxUsd()) {
+        <span class="num muted small">≈ {{ t.pending | convert: 'BRL' : 'USD' : fxUsd() }}</span>
+      }
+    </div>
+    <div class="received" data-testid="total-received">
+      <span class="muted" i18n="@@payments.totalReceived">Recibido / por recibir</span>
+      <strong class="num">{{ t.received | money }} <span class="muted">/ {{ t.toReceive | money }}</span></strong>
+    </div>
+  </div>
+  @if (records.error()) {
+    <p class="negative small" role="alert" i18n="@@payments.recordsError">No se pudo cargar el estado de pagos del mes.</p>
+  }
+
   <div class="calendar" role="grid" aria-label="Días del mes" i18n-aria-label="@@payments.calendar">
     @for (day of days; track day) {
       @let info = byDay().get(day);
@@ -27,6 +60,7 @@
         role="gridcell"
         [class.has-out]="info?.outgoing"
         [class.has-in]="info?.income"
+        [class.all-paid]="info && info.paid === info.count"
         [class.today]="day === today"
         [class.selected]="selectedDay() === day"
         [attr.aria-pressed]="selectedDay() === day"
@@ -51,14 +85,29 @@
     </h2>
     @for (p of g.payments; track p.id) {
       @if (selectedDay() === null || selectedDay() === p.dayOfMonth) {
-        <div class="payment">
+        @let st = statuses().get(p.id);
+        <div class="payment" data-testid="payment-row" [class.is-paid]="st?.tone === 'paid'">
           <div class="day-badge" [class.income]="p.type === 'INCOME'">{{ p.dayOfMonth }}</div>
           <mat-icon aria-hidden="true" class="type-icon">{{ typeIcons[p.type] }}</mat-icon>
           <div class="info">
             <div class="name">{{ p.name }}</div>
             <div class="muted small">{{ typeLabels[p.type] }}</div>
           </div>
+          @if (st) {
+            <span class="status-chip" [class.paid]="st.tone === 'paid'" data-testid="status-chip" [attr.title]="st.record?.note ?? null">{{ st.label }}</span>
+          }
           <span class="num amount" [class.positive]="p.type === 'INCOME'">{{ p.amount | money: p.currency }}</span>
+          @if (st?.record; as record) {
+            <button mat-button type="button" (click)="undo(p, record)" data-testid="undo" i18n="@@payments.undo">Deshacer</button>
+          } @else {
+            <button mat-stroked-button type="button" (click)="markPaid(p)" data-testid="mark-paid" [disabled]="records.isLoading()">
+              @if (isIncome(p)) {
+                <span i18n="@@pay.confirmIncome">Marcar como recibido</span>
+              } @else {
+                <span i18n="@@pay.confirm">Marcar como pagado</span>
+              }
+            </button>
+          }
           <button mat-icon-button type="button" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name">
             <mat-icon>edit</mat-icon>
           </button>

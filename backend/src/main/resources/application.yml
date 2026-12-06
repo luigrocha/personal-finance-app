@@ -54,6 +54,9 @@ app:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:4200}
   security:
     permit-all: ${APP_SECURITY_PERMIT_ALL:false}
+  export:
+    # When set, the payment register is also written to <dir>/registro_pagos.csv after every create/delete.
+    dir: ${APP_EXPORT_DIR:}
 
 ---
 # Local development: in-memory H2 (PostgreSQL mode) unless SPRING_DATASOURCE_URL points to Postgres.

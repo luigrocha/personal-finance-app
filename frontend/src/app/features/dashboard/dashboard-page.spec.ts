@@ -7,7 +7,20 @@ import { aMonthSummary, anOverview, someAssets } from '../../../testing/fixtures
 import { API_BASE_URL } from '../../core/config/api-base-url';
 import { Chart } from '../../shared/components/chart/chart';
 import { currentYearMonth, shiftYearMonth } from '../../shared/utils/format';
+import { ScheduledPayment } from '../../core/models';
 import { DashboardPage } from './dashboard-page';
+
+const scheduled = (id: number, type: ScheduledPayment['type'], paid: boolean): ScheduledPayment => ({
+  id,
+  name: `P${id}`,
+  dayOfMonth: id,
+  amount: 100,
+  currency: 'BRL',
+  accountId: null,
+  type,
+  paidThisMonth: paid ? { recordId: id, paidOn: '2026-12-01' } : null,
+});
+const SCHEDULED = [scheduled(1, 'INCOME', true), scheduled(2, 'RENT', true), scheduled(3, 'UTILITY', false), scheduled(4, 'CARD_BILL', false)];
 
 /** Canvas-free stand-in for the ECharts wrapper (jsdom has no canvas). */
 @Component({ selector: 'app-chart', template: '', changeDetection: ChangeDetectionStrategy.OnPush })
@@ -41,6 +54,7 @@ describe('DashboardPage', () => {
     http.expectOne(`/api/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
     http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
     http.expectOne('/api/assets').flush(someAssets());
+    http.expectOne('/api/scheduled-payments').flush(SCHEDULED);
     http.expectOne('/api/dashboard/trend?months=12').flush([
       { month, total: 100, installmentsPrevious: 50, installmentsNew: 20, upfront: 30 },
     ]);
@@ -155,6 +169,13 @@ describe('DashboardPage', () => {
     expect(rows[0].querySelector('app-progress-bar')?.getAttribute('data-status')).toBe('over-limit');
   });
 
+  it('shows "Pagos de este mes: X de Y pagados" (outgoing only) linking to /payments', async () => {
+    await flushInitial();
+    const line = el.querySelector('[data-testid="paid-line"]')!;
+    expect(line.textContent).toContain('Pagos de este mes: 1 de 3 pagados');
+    expect(line.querySelector('a')?.getAttribute('href')).toBe('/payments');
+  });
+
   it('builds a stacked trend chart with three series', async () => {
     await flushInitial();
     const options = fixture.componentInstance.trendOptions() as { series: { name: string; stack: string; data: number[] }[] };
@@ -180,10 +201,12 @@ describe('DashboardPage', () => {
     http.expectOne(`/api/dashboard/month?month=${month}`).flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
     http.expectOne('/api/dashboard/overview?months=4').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
     http.expectOne('/api/assets').flush([]);
+    http.expectOne('/api/scheduled-payments').flush([]);
     http.expectOne('/api/dashboard/trend?months=12').flush([]);
     await fixture.whenStable();
     const alerts = Array.from(el.querySelectorAll('[role="alert"]')).map((a) => a.textContent);
     expect(alerts.some((t) => t?.includes('No se pudo cargar el mes normal'))).toBe(true);
     expect(alerts.some((t) => t?.includes('No se pudo cargar el resumen del mes'))).toBe(true);
+    expect(el.querySelector('[data-testid="paid-line"]')).toBeNull();
   });
 });

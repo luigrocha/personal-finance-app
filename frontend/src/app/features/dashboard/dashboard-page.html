@@ -37,6 +37,13 @@
   }
 </div>
 
+@if (paidCount(); as pc) {
+  <p class="paid-line" data-testid="paid-line">
+    <mat-icon aria-hidden="true">{{ pc.paid === pc.total ? 'task_alt' : 'event_upcoming' }}</mat-icon>
+    <a routerLink="/payments" i18n="@@dashboard.paidLine">Pagos de este mes: {{ pc.paid }} de {{ pc.total }} pagados</a>
+  </p>
+}
+
 @if (mode() === 'normal') {
   @if (overview.error()) {
     <div class="card empty-state" role="alert">

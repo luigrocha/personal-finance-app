@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
 /** An asset or a debt (stored with a negative value) used for net worth. */
@@ -64,6 +65,12 @@ public class Asset {
         this.value = value;
         this.liquidity = liquidity;
         this.updatedAt = updatedAt;
+    }
+
+    /** Adds {@code delta} (in the asset's currency, may be negative) to the value and stamps {@code updatedAt}. */
+    public void adjustValue(BigDecimal delta, LocalDate on) {
+        this.value = value.add(delta).setScale(2, RoundingMode.HALF_UP);
+        this.updatedAt = on;
     }
 
     public Long getId() {

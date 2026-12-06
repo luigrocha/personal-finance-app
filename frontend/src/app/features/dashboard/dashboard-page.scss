@@ -150,3 +150,14 @@
     font: var(--mat-sys-title-medium);
   }
 }
+
+.paid-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font: var(--mat-sys-body-medium);
+
+  mat-icon { color: var(--mat-sys-primary); }
+  a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+}

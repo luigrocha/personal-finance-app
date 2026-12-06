@@ -162,8 +162,39 @@ export interface ScheduledPayment {
   currency: CurrencyCode;
   accountId: number | null;
   type: ScheduledPaymentType;
+  /** v1.2: payment record of the current month, `null` while pending. */
+  paidThisMonth?: PaidThisMonth | null;
 }
-export type ScheduledPaymentInput = Omit<ScheduledPayment, 'id'>;
+export type ScheduledPaymentInput = Omit<ScheduledPayment, 'id' | 'paidThisMonth'>;
+
+// ---- v1.2: "mark as paid" and payment register ------------------------------
+
+export interface PaidThisMonth {
+  recordId: number;
+  paidOn: IsoDate;
+}
+
+/** Says that a scheduled payment was paid (or an income received) for a month. */
+export interface PaymentRecord {
+  id: number;
+  scheduledPaymentId: number;
+  name: string;
+  period: YearMonth;
+  paidOn: IsoDate;
+  amount: number;
+  currency: CurrencyCode;
+  fromAssetId: number | null;
+  note: string | null;
+}
+
+/** Body of `POST /scheduled-payments/{id}/pay`; every field is optional. */
+export interface PayInput {
+  paidOn?: IsoDate;
+  amount?: number;
+  period?: YearMonth;
+  fromAssetId?: number | null;
+  note?: string | null;
+}
 
 // ---- v1.1: net worth and "normal month" overview ---------------------------
 

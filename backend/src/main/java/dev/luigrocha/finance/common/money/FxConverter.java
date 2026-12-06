@@ -6,7 +6,7 @@ import java.math.RoundingMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-/** Converts amounts into the base currency (BRL) using the configured rate {@code app.fx.usd}. */
+/** Converts amounts between currencies (base: BRL) using the configured rate {@code app.fx.usd}. */
 @Component
 public class FxConverter {
 
@@ -30,6 +30,19 @@ public class FxConverter {
             return BigDecimal.ZERO;
         }
         BigDecimal converted = currency == CurrencyCode.USD ? amount.multiply(usdRate) : amount;
+        return converted.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** Converts {@code amount} between any two supported currencies through the base currency (2 decimals). */
+    public BigDecimal convert(BigDecimal amount, CurrencyCode from, CurrencyCode to) {
+        if (amount == null) {
+            return BigDecimal.ZERO;
+        }
+        if (from == to) {
+            return amount.setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal base = from == CurrencyCode.USD ? amount.multiply(usdRate) : amount;
+        BigDecimal converted = to == CurrencyCode.USD ? base.divide(usdRate, 2, RoundingMode.HALF_UP) : base;
         return converted.setScale(2, RoundingMode.HALF_UP);
     }
 }

@@ -6,13 +6,29 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { filter, switchMap } from 'rxjs';
 import { AccountsApi } from '../../core/api/accounts.api';
+import { AssetsApi } from '../../core/api/assets.api';
+import { DashboardApi } from '../../core/api/dashboard.api';
+import { PaymentRecordsApi } from '../../core/api/payment-records.api';
 import { ScheduledPaymentsApi } from '../../core/api/scheduled-payments.api';
-import { Account, PAYMENT_TYPE_LABELS, ScheduledPayment, ScheduledPaymentInput } from '../../core/models';
+import {
+  Account,
+  Asset,
+  PAYMENT_TYPE_LABELS,
+  PayInput,
+  PaymentRecord,
+  ScheduledPayment,
+  ScheduledPaymentInput,
+} from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
+import { MonthPicker } from '../../shared/components/month-picker/month-picker';
+import { ConvertPipe } from '../../shared/pipes/convert.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { currentYearMonth } from '../../shared/utils/format';
 import { groupPayments } from './payment-groups';
 import { PaymentDialog, PaymentDialogData } from './payment-dialog';
+import { PayDialog, PayDialogData } from './pay-dialog';
+import { PaymentStatus, isIncome, monthTotals, paymentStatus } from './payment-status';
 
 const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
   CARD_BILL: 'credit_card',
@@ -25,7 +41,7 @@ const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
 
 @Component({
   selector: 'app-payments-page',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, MoneyPipe],
+  imports: [MatButtonModule, MatIconModule, MatTooltipModule, MonthPicker, MoneyPipe, ConvertPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './payments-page.html',
   styleUrl: './payments-page.scss',
@@ -33,6 +49,9 @@ const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
 export class PaymentsPage {
   private readonly api = inject(ScheduledPaymentsApi);
   private readonly accountsApi = inject(AccountsApi);
+  private readonly recordsApi = inject(PaymentRecordsApi);
+  private readonly assetsApi = inject(AssetsApi);
+  private readonly dashboardApi = inject(DashboardApi);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
 
@@ -40,9 +59,35 @@ export class PaymentsPage {
   protected readonly typeIcons = TYPE_ICONS;
   protected readonly days = Array.from({ length: 31 }, (_, i) => i + 1);
   protected readonly today = new Date().getDate();
+  protected readonly exportUrl = this.recordsApi.exportUrl;
+  protected readonly isIncome = isIncome;
 
   readonly payments = rxResource({ stream: () => this.api.list(), defaultValue: [] as ScheduledPayment[] });
   readonly accounts = rxResource({ stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
+  readonly assets = rxResource({ stream: () => this.assetsApi.list(), defaultValue: [] as Asset[] });
+
+  /** Month whose paid / pending status is shown (`YYYY-MM`), current month by default. */
+  readonly month = signal(currentYearMonth());
+  readonly isCurrentMonth = computed(() => this.month() === currentYearMonth());
+
+  readonly records = rxResource({
+    params: () => this.month(),
+    stream: ({ params }) => this.recordsApi.list(params),
+    defaultValue: [] as PaymentRecord[],
+  });
+
+  /** BRL per 1 USD, taken from the current month summary. */
+  private readonly summary = rxResource({ stream: () => this.dashboardApi.month(currentYearMonth()) });
+  readonly fxUsd = computed(() => (this.summary.hasValue() ? this.summary.value().fxUsd : 0));
+
+  private readonly recordList = computed(() => (this.records.hasValue() ? this.records.value() : []));
+
+  readonly statuses = computed(() => {
+    const records = this.recordList();
+    return new Map<number, PaymentStatus>(this.payments.value().map((p) => [p.id, paymentStatus(p, records)]));
+  });
+
+  readonly totals = computed(() => monthTotals(this.payments.value(), this.recordList(), this.fxUsd() || 1));
 
   readonly selectedDay = signal<number | null>(null);
 
@@ -52,12 +97,14 @@ export class PaymentsPage {
 
   /** Outgoing amount per day of month, for the calendar heat strip. */
   readonly byDay = computed(() => {
-    const map = new Map<number, { outgoing: number; income: number; count: number }>();
+    const map = new Map<number, { outgoing: number; income: number; count: number; paid: number }>();
+    const statuses = this.statuses();
     for (const p of this.payments.value()) {
-      const entry = map.get(p.dayOfMonth) ?? { outgoing: 0, income: 0, count: 0 };
+      const entry = map.get(p.dayOfMonth) ?? { outgoing: 0, income: 0, count: 0, paid: 0 };
       if (p.type === 'INCOME') entry.income += p.amount;
       else entry.outgoing += p.amount;
       entry.count++;
+      if (statuses.get(p.id)?.tone === 'paid') entry.paid++;
       map.set(p.dayOfMonth, entry);
     }
     return map;
@@ -110,5 +157,79 @@ export class PaymentsPage {
         },
         error: () => undefined,
       });
+  }
+
+  /** "Marcar como pagado / recibido" for the selected month. */
+  markPaid(payment: ScheduledPayment): void {
+    this.dialog
+      .open<PayDialog, PayDialogData, PayInput>(PayDialog, {
+        data: { payment, assets: this.assets.value(), period: this.month() },
+        width: '480px',
+        maxWidth: '96vw',
+        autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .pipe(
+        filter((value): value is PayInput => !!value),
+        switchMap((value) => this.recordsApi.pay(payment.id, value)),
+      )
+      .subscribe({
+        next: (record) => {
+          this.notifications.success(
+            isIncome(payment)
+              ? $localize`:@@payments.markedReceived:"${payment.name}:name:" marcado como recibido`
+              : $localize`:@@payments.markedPaid:"${payment.name}:name:" marcado como pagado`,
+          );
+          this.afterRecordChange(record.fromAssetId !== null);
+        },
+        error: () => undefined,
+      });
+  }
+
+  /** Undoes the payment record after confirmation (the backend reverts the asset adjustment). */
+  undo(payment: ScheduledPayment, record: PaymentRecord): void {
+    this.dialog
+      .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+        data: {
+          title: $localize`:@@payments.undoTitle:Deshacer registro`,
+          message: isIncome(payment)
+            ? $localize`:@@payments.undoMsgIncome:¿Volver a marcar "${payment.name}:name:" como pendiente de recibir?`
+            : $localize`:@@payments.undoMsg:¿Volver a marcar "${payment.name}:name:" como pendiente de pago?`,
+          confirmLabel: $localize`:@@payments.undo:Deshacer`,
+        },
+      })
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.recordsApi.delete(record.id)),
+      )
+      .subscribe({
+        next: () => {
+          this.notifications.success($localize`:@@payments.undone:Registro deshecho`);
+          this.afterRecordChange(record.fromAssetId !== null);
+        },
+        error: () => undefined,
+      });
+  }
+
+  /** Downloads the CSV register through HttpClient (works with the mock backend and auth too). */
+  downloadCsv(event: Event): void {
+    event.preventDefault();
+    this.recordsApi.exportCsv().subscribe({
+      next: (csv) => {
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'registro_pagos.csv';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url));
+      },
+      error: () => undefined,
+    });
+  }
+
+  private afterRecordChange(assetTouched: boolean): void {
+    this.records.reload();
+    if (assetTouched) this.assets.reload();
   }
 }

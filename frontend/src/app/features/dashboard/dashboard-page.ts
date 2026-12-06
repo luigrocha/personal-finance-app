@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { AssetsApi } from '../../core/api/assets.api';
 import { DashboardApi } from '../../core/api/dashboard.api';
+import { ScheduledPaymentsApi } from '../../core/api/scheduled-payments.api';
 import { Asset, DashboardOverview, MonthSummary } from '../../core/models';
 import { ThemeService } from '../../core/services/theme.service';
 import { AssetsTable } from '../../shared/components/assets-table/assets-table';
@@ -21,6 +22,7 @@ import { DualMoneyPipe } from '../../shared/pipes/dual-money.pipe';
 import { ConvertPipe } from '../../shared/pipes/convert.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { currentYearMonth } from '../../shared/utils/format';
+import { paidThisMonthCount } from '../payments/payment-status';
 import { buildCategoryOptions, buildTrendOptions, monthAxisLabel } from './dashboard-charts';
 import {
   OVERVIEW_MONTH_OPTIONS,
@@ -61,6 +63,7 @@ export class DashboardPage {
   private readonly api = inject(DashboardApi);
   private readonly assetsApi = inject(AssetsApi);
   private readonly theme = inject(ThemeService);
+  private readonly paymentsApi = inject(ScheduledPaymentsApi);
 
   protected readonly monthOptions = OVERVIEW_MONTH_OPTIONS;
 
@@ -86,6 +89,16 @@ export class DashboardPage {
   readonly assets = rxResource({
     params: () => (this.mode() === 'normal' ? true : undefined),
     stream: () => this.assetsApi.list(),
+  });
+
+  /** Scheduled payments with their `paidThisMonth` status (v1.2). */
+  readonly scheduled = rxResource({ stream: () => this.paymentsApi.list() });
+
+  /** "Pagos de este mes: X de Y pagados"; null until loaded or when there are no outgoing payments. */
+  readonly paidCount = computed(() => {
+    if (!this.scheduled.hasValue()) return null;
+    const count = paidThisMonthCount(this.scheduled.value());
+    return count.total ? count : null;
   });
 
   readonly trend = rxResource({

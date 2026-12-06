@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Asset, DashboardOverview, MonthSummary, ProblemDetail, Transaction, TrendPoint } from '../models';
+import { Asset, DashboardOverview, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
 import { MockBackend } from './mock-backend';
 
 describe('MockBackend', () => {
@@ -92,6 +92,59 @@ describe('MockBackend', () => {
     const assets = get('/assets').body as Asset[];
     expect(assets.some((a) => a.id === id)).toBe(false);
     expect(assets.filter((a) => a.type === 'DEBT').every((a) => a.value < 0)).toBe(true);
+  });
+
+  it('exposes a synthetic payment register and paidThisMonth', () => {
+    const dec = get('/payment-records').body as PaymentRecord[];
+    expect(dec.length).toBeGreaterThan(0);
+    expect(dec.every((r) => r.period === '2026-12' && r.paidOn <= '2026-12-15')).toBe(true);
+    expect((get('/payment-records', { month: '2026-11' }).body as PaymentRecord[]).length).toBe(9);
+    const payments = get('/scheduled-payments').body as ScheduledPayment[];
+    const salary = payments.find((p) => p.id === 1)!;
+    expect(salary.paidThisMonth).toEqual({ recordId: dec.find((r) => r.scheduledPaymentId === 1)!.id, paidOn: '2026-12-05' });
+    expect(payments.find((p) => p.name === 'Condominio')!.paidThisMonth).toBeNull();
+    expect(payments.find((p) => p.id === 6)!.paidThisMonth).toBeNull(); // due on the 18th
+  });
+
+  it('marks as paid, adjusts the asset, rejects duplicates and reverts on DELETE', () => {
+    const asset = () => (get('/assets').body as Asset[]).find((a) => a.id === 2)!; // USD savings
+    const before = asset().value;
+    const res = backend.handle({
+      method: 'POST',
+      path: '/scheduled-payments/6/pay',
+      params: {},
+      body: { paidOn: '2026-12-14', amount: 252.5, fromAssetId: 2, note: ' ok ' },
+    });
+    expect(res.status).toBe(201);
+    const rec = res.body as PaymentRecord;
+    expect(rec).toMatchObject({ scheduledPaymentId: 6, name: 'Luz', period: '2026-12', amount: 252.5, currency: 'BRL', fromAssetId: 2, note: 'ok' });
+    expect(asset().value).toBeCloseTo(before - 50, 2); // 252.5 BRL / 5.05
+    expect((get('/scheduled-payments').body as ScheduledPayment[]).find((p) => p.id === 6)!.paidThisMonth?.recordId).toBe(rec.id);
+
+    const dup = backend.handle({ method: 'POST', path: '/scheduled-payments/6/pay', params: {}, body: {} });
+    expect(dup.status).toBe(409);
+
+    expect(backend.handle({ method: 'DELETE', path: `/payment-records/${rec.id}`, params: {}, body: null }).status).toBe(204);
+    expect(asset().value).toBeCloseTo(before, 2);
+    expect(backend.handle({ method: 'DELETE', path: `/payment-records/${rec.id}`, params: {}, body: null }).status).toBe(404);
+  });
+
+  it('defaults the pay body and increases the asset for income', () => {
+    const before = (get('/assets').body as Asset[]).find((a) => a.id === 1)!.value;
+    const res = backend.handle({ method: 'POST', path: '/scheduled-payments/9/pay', params: {}, body: { fromAssetId: 1 } });
+    expect(res.body).toMatchObject({ paidOn: '2026-12-15', period: '2026-12', amount: 250, currency: 'USD', note: null });
+    expect((get('/assets').body as Asset[]).find((a) => a.id === 1)!.value).toBeCloseTo(before + 250 * 5.05, 2);
+    expect(backend.handle({ method: 'POST', path: '/scheduled-payments/999/pay', params: {}, body: {} }).status).toBe(404);
+  });
+
+  it('exports the register as CSV, newest first', () => {
+    const csv = get('/payment-records/export.csv').body as string;
+    const lines = csv.trim().split('\n');
+    expect(lines[0]).toBe('period,paid_on,name,type,amount,currency');
+    expect(lines[1]).toMatch(/^2026-12,2026-12-\d\d,/);
+    expect(lines).toContain('2026-11,2026-11-28,Freelance Demo (Ecuador),INCOME,250.00,USD');
+    const dates = lines.slice(1).map((l) => l.split(',')[1]);
+    expect([...dates].sort().reverse()).toEqual(dates);
   });
 
   it('returns 404 for unknown routes', () => {

@@ -7,6 +7,7 @@ import { AssetsApi } from './assets.api';
 import { BudgetsApi } from './budgets.api';
 import { CategoryRulesApi } from './category-rules.api';
 import { DashboardApi } from './dashboard.api';
+import { PaymentRecordsApi } from './payment-records.api';
 import { ScheduledPaymentsApi } from './scheduled-payments.api';
 import { StatementsApi } from './statements.api';
 import { TransactionsApi } from './transactions.api';
@@ -161,6 +162,43 @@ describe('API services', () => {
       http.expectOne({ method: 'PUT', url: `${BASE}/scheduled-payments/9` }).flush({ id: 9, ...input });
       api.delete(9).subscribe();
       http.expectOne({ method: 'DELETE', url: `${BASE}/scheduled-payments/9` }).flush(null);
+    });
+  });
+
+  describe('PaymentRecordsApi (v1.2)', () => {
+    const record = { id: 7, scheduledPaymentId: 3, name: 'Rent', period: '2026-12', paidOn: '2026-12-06', amount: 2300, currency: 'BRL' as const, fromAssetId: 1, note: null };
+
+    it('lists the records of a month, or lets the backend default it', () => {
+      const api = TestBed.inject(PaymentRecordsApi);
+      api.list('2026-12').subscribe((list) => expect(list[0].paidOn).toBe('2026-12-06'));
+      const req = http.expectOne((r) => r.url === `${BASE}/payment-records`);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.get('month')).toBe('2026-12');
+      req.flush([record]);
+      api.list().subscribe();
+      http.expectOne(`${BASE}/payment-records`).flush([]);
+    });
+
+    it('POSTs /scheduled-payments/{id}/pay with the body (empty by default)', () => {
+      const api = TestBed.inject(PaymentRecordsApi);
+      const body = { paidOn: '2026-12-06', amount: 2300, period: '2026-12', fromAssetId: 1, note: 'ok' };
+      api.pay(3, body).subscribe((r) => expect(r.id).toBe(7));
+      const post = http.expectOne({ method: 'POST', url: `${BASE}/scheduled-payments/3/pay` });
+      expect(post.request.body).toEqual(body);
+      post.flush(record, { status: 201, statusText: 'Created' });
+      api.pay(4).subscribe();
+      expect(http.expectOne({ method: 'POST', url: `${BASE}/scheduled-payments/4/pay` }).request.body).toEqual({});
+    });
+
+    it('DELETEs a record and downloads the CSV as text', () => {
+      const api = TestBed.inject(PaymentRecordsApi);
+      api.delete(7).subscribe();
+      http.expectOne({ method: 'DELETE', url: `${BASE}/payment-records/7` }).flush(null, { status: 204, statusText: 'No Content' });
+      expect(api.exportUrl).toBe(`${BASE}/payment-records/export.csv`);
+      api.exportCsv().subscribe((csv) => expect(csv.startsWith('period,paid_on')).toBe(true));
+      const req = http.expectOne(`${BASE}/payment-records/export.csv`);
+      expect(req.request.responseType).toBe('text');
+      req.flush('period,paid_on,name,type,amount,currency\n');
     });
   });
 });

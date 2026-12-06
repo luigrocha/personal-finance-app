@@ -13,6 +13,8 @@ import dev.luigrocha.finance.category.CategorizationService;
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.config.AppProperties;
 import dev.luigrocha.finance.common.money.CurrencyCode;
+import dev.luigrocha.finance.payment.PaymentRecord;
+import dev.luigrocha.finance.payment.PaymentRecordRepository;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
 import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
@@ -54,6 +56,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final StatementRepository statements;
     private final TransactionRepository transactions;
     private final AssetRepository assets;
+    private final PaymentRecordRepository paymentRecords;
     private final CategorizationService categorization;
     private final AppProperties props;
     private final Clock clock;
@@ -61,13 +64,14 @@ public class DemoDataSeeder implements ApplicationRunner {
     @SuppressWarnings("java:S107")
     public DemoDataSeeder(AccountRepository accounts, ScheduledPaymentRepository scheduled,
                           StatementRepository statements, TransactionRepository transactions,
-                          AssetRepository assets, CategorizationService categorization, AppProperties props,
-                          Clock clock) {
+                          AssetRepository assets, PaymentRecordRepository paymentRecords,
+                          CategorizationService categorization, AppProperties props, Clock clock) {
         this.accounts = accounts;
         this.scheduled = scheduled;
         this.statements = statements;
         this.transactions = transactions;
         this.assets = assets;
+        this.paymentRecords = paymentRecords;
         this.categorization = categorization;
         this.props = props;
         this.clock = clock;
@@ -131,10 +135,11 @@ public class DemoDataSeeder implements ApplicationRunner {
                 new Account(userId, "Diners Ecuador", AccountType.CREDIT_CARD, Institution.DINERS_EC,
                         CurrencyCode.USD, AccountOwner.SELF)));
 
-        seedScheduledPayments(userId, cards);
+        List<ScheduledPayment> payments = seedScheduledPayments(userId, cards);
 
         LocalDate today = LocalDate.now(clock);
         seedAssets(userId, today);
+        seedPaymentRecords(userId, payments, today);
         YearMonth current = YearMonth.from(today);
         int[] dueDays = {7, 20, 4};
         for (int offset = MONTHS - 1; offset >= 0; offset--) {
@@ -209,8 +214,22 @@ public class DemoDataSeeder implements ApplicationRunner {
                         new BigDecimal("-3200.00"), Liquidity.DEBT, today)));
     }
 
-    private void seedScheduledPayments(Long userId, List<Account> cards) {
-        scheduled.saveAll(List.of(
+    /**
+     * Marks two synthetic scheduled payments (rent and the freelance income) as paid this month. No asset is
+     * linked, so the seeded asset values stay as they are.
+     */
+    private void seedPaymentRecords(Long userId, List<ScheduledPayment> payments, LocalDate today) {
+        YearMonth month = YearMonth.from(today);
+        paymentRecords.saveAll(payments.stream()
+                .filter(p -> p.getName().equals("Aluguel") || p.getName().equals("Freelance"))
+                .map(p -> new PaymentRecord(userId, p.getId(), month,
+                        month.atDay(Math.min(p.getDayOfMonth(), today.getDayOfMonth())), p.getAmount(),
+                        p.getCurrency(), null, null, "Synthetic demo record"))
+                .toList());
+    }
+
+    private List<ScheduledPayment> seedScheduledPayments(Long userId, List<Account> cards) {
+        return scheduled.saveAll(List.of(
                 new ScheduledPayment(userId, "Salario", 30, new BigDecimal("8700.00"), CurrencyCode.BRL, null,
                         PaymentType.INCOME),
                 new ScheduledPayment(userId, "Freelance", 2, new BigDecimal("700.00"), CurrencyCode.USD, null,

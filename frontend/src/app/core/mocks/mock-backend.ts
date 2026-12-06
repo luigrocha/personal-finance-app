@@ -12,6 +12,8 @@ import {
   FlowLine,
   ImportableInstitution,
   MonthSummary,
+  PayInput,
+  PaymentRecord,
   ProblemDetail,
   ScheduledPayment,
   ScheduledPaymentType,
@@ -30,6 +32,7 @@ import {
   DEMO_SCHEDULED_PAYMENTS,
   DEMO_STATEMENTS,
   DEMO_USER,
+  demoPaymentRecords,
 } from './fixtures';
 
 export interface MockRequest {
@@ -97,6 +100,9 @@ export class MockBackend {
   private payments: ScheduledPayment[] = structuredClone(DEMO_SCHEDULED_PAYMENTS);
   private statements: StatementSummary[] = structuredClone(DEMO_STATEMENTS);
   private assets: Asset[] = structuredClone(DEMO_ASSETS);
+  private records: PaymentRecord[] = [];
+  /** Asset adjustment made by each record, so DELETE can revert it. */
+  private adjustments = new Map<number, { assetId: number; delta: number }>();
   private nextId = 10_000;
 
   constructor() {
@@ -112,11 +118,14 @@ export class MockBackend {
     this.payments = structuredClone(DEMO_SCHEDULED_PAYMENTS);
     this.statements = structuredClone(DEMO_STATEMENTS);
     this.assets = structuredClone(DEMO_ASSETS);
+    this.records = demoPaymentRecords(today, this.payments);
+    this.adjustments.clear();
   }
 
   handle(req: MockRequest): MockResponse {
     const { method, path } = req;
-    const idMatch = /^\/(transactions|scheduled-payments|assets)\/(\d+)$/.exec(path);
+    const idMatch = /^\/(transactions|scheduled-payments|assets|payment-records)\/(\d+)$/.exec(path);
+    const payMatch = /^\/scheduled-payments\/(\d+)\/pay$/.exec(path);
     const budgetMatch = /^\/budgets\/([A-Z_]+)$/.exec(path);
 
     if (method === 'GET') {
@@ -134,7 +143,13 @@ export class MockBackend {
         case '/budgets':
           return ok(this.budgets);
         case '/scheduled-payments':
-          return ok([...this.payments].sort((a, b) => a.dayOfMonth - b.dayOfMonth));
+          return ok(this.listPayments());
+        case '/payment-records': {
+          const month = req.params['month'] || ym(this.today.getFullYear(), this.today.getMonth());
+          return ok(this.records.filter((r) => r.period === month).map((r) => ({ ...r })));
+        }
+        case '/payment-records/export.csv':
+          return ok(this.exportCsv());
         case '/dashboard/month':
           return ok(this.monthSummary(req.params['month'] ?? ym(this.today.getFullYear(), this.today.getMonth())));
         case '/assets':
@@ -157,6 +172,9 @@ export class MockBackend {
       const payment = { ...(req.body as Omit<ScheduledPayment, 'id'>), id: this.nextId++ };
       this.payments.push(payment);
       return { status: 201, body: payment };
+    }
+    if (method === 'POST' && payMatch) {
+      return this.pay(Number(payMatch[1]), (req.body ?? {}) as PayInput);
     }
     if (method === 'POST' && path === '/assets') {
       const asset: Asset = { ...(req.body as AssetInput), id: this.nextId++, updatedAt: toIso(this.today) };
@@ -187,6 +205,9 @@ export class MockBackend {
           return { status: 204, body: null };
         }
       }
+      if (resource === 'payment-records' && method === 'DELETE') {
+        return this.deleteRecord(id, path);
+      }
       if (resource === 'scheduled-payments') {
         const index = this.payments.findIndex((p) => p.id === id);
         if (index < 0) return notFound(path);
@@ -201,6 +222,76 @@ export class MockBackend {
       }
     }
     return notFound(path);
+  }
+
+  private listPayments(): ScheduledPayment[] {
+    const month = ym(this.today.getFullYear(), this.today.getMonth());
+    return [...this.payments]
+      .sort((a, b) => a.dayOfMonth - b.dayOfMonth)
+      .map((p) => {
+        const record = this.records.find((r) => r.scheduledPaymentId === p.id && r.period === month);
+        return { ...p, paidThisMonth: record ? { recordId: record.id, paidOn: record.paidOn } : null };
+      });
+  }
+
+  private pay(id: number, body: PayInput): MockResponse {
+    const payment = this.payments.find((p) => p.id === id);
+    if (!payment) return notFound(`/scheduled-payments/${id}`);
+    const paidOn = body.paidOn || toIso(this.today);
+    const period = body.period || paidOn.slice(0, 7);
+    if (this.records.some((r) => r.scheduledPaymentId === id && r.period === period)) {
+      const problem: ProblemDetail = {
+        type: 'about:blank',
+        title: 'Conflict',
+        status: 409,
+        detail: `"${payment.name}" ya está marcado como pagado en ${period}.`,
+      };
+      return { status: 409, body: problem };
+    }
+    const record: PaymentRecord = {
+      id: this.nextId++,
+      scheduledPaymentId: id,
+      name: payment.name,
+      period,
+      paidOn,
+      amount: round2(body.amount ?? payment.amount),
+      currency: payment.currency,
+      fromAssetId: body.fromAssetId ?? null,
+      note: body.note?.trim() || null,
+    };
+    if (record.fromAssetId !== null) {
+      const asset = this.assets.find((a) => a.id === record.fromAssetId);
+      if (!asset) return notFound(`/assets/${record.fromAssetId}`);
+      const converted = record.currency === asset.currency ? record.amount : record.currency === 'USD' ? record.amount * DEMO_FX_USD : record.amount / DEMO_FX_USD;
+      const delta = round2(payment.type === 'INCOME' ? converted : -converted);
+      asset.value = round2(asset.value + delta);
+      asset.updatedAt = toIso(this.today);
+      this.adjustments.set(record.id, { assetId: asset.id, delta });
+    }
+    this.records.push(record);
+    return { status: 201, body: { ...record } };
+  }
+
+  private deleteRecord(id: number, path: string): MockResponse {
+    const index = this.records.findIndex((r) => r.id === id);
+    if (index < 0) return notFound(path);
+    const adjustment = this.adjustments.get(id);
+    const asset = adjustment && this.assets.find((a) => a.id === adjustment.assetId);
+    if (adjustment && asset) {
+      asset.value = round2(asset.value - adjustment.delta);
+      asset.updatedAt = toIso(this.today);
+    }
+    this.adjustments.delete(id);
+    this.records.splice(index, 1);
+    return { status: 204, body: null };
+  }
+
+  private exportCsv(): string {
+    const typeOf = (r: PaymentRecord) => this.payments.find((p) => p.id === r.scheduledPaymentId)?.type ?? 'OTHER';
+    const rows = [...this.records]
+      .sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.id - a.id)
+      .map((r) => [r.period, r.paidOn, csvCell(r.name), typeOf(r), r.amount.toFixed(2), r.currency].join(','));
+    return ['period,paid_on,name,type,amount,currency', ...rows].join('\n') + '\n';
   }
 
   private listStatements(accountId: string | null | undefined): StatementSummary[] {
@@ -470,6 +561,10 @@ function ok(body: unknown): MockResponse {
 function notFound(path: string): MockResponse {
   const problem: ProblemDetail = { type: 'about:blank', title: 'Not Found', status: 404, detail: `Mock: no handler for ${path}` };
   return { status: 404, body: problem };
+}
+
+function csvCell(value: string): string {
+  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
 function toIso(d: Date): string {

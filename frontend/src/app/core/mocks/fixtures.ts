@@ -9,6 +9,7 @@ import {
   Category,
   CategoryRule,
   CurrentUser,
+  PaymentRecord,
   ScheduledPayment,
   StatementSummary,
 } from '../models';
@@ -94,3 +95,36 @@ export const DEMO_ASSETS: Asset[] = [
   { id: 6, name: 'Préstamo estudiantil Demo', type: 'DEBT', currency: 'USD', value: -4200, liquidity: 'DEBT', updatedAt: '2026-12-01' },
   { id: 7, name: 'Préstamo personal Demo', type: 'DEBT', currency: 'BRL', value: -6500, liquidity: 'DEBT', updatedAt: '2026-12-01' },
 ];
+
+/**
+ * Synthetic payment register relative to `today`: the two previous months are
+ * fully paid and, in the current month, everything due up to today except the
+ * "Condominio" (left pending on purpose so the demo shows both states).
+ */
+export function demoPaymentRecords(today: Date, payments: ScheduledPayment[] = DEMO_SCHEDULED_PAYMENTS): PaymentRecord[] {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const records: PaymentRecord[] = [];
+  let id = 1;
+  for (let offset = -2; offset <= 0; offset++) {
+    const first = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    const year = first.getFullYear();
+    const month = first.getMonth() + 1;
+    const lastDay = new Date(year, month, 0).getDate();
+    for (const p of [...payments].sort((a, b) => a.dayOfMonth - b.dayOfMonth || a.id - b.id)) {
+      const day = Math.min(p.dayOfMonth, lastDay);
+      if (offset === 0 && (day > today.getDate() || p.name === 'Condominio')) continue;
+      records.push({
+        id: id++,
+        scheduledPaymentId: p.id,
+        name: p.name,
+        period: `${year}-${pad(month)}`,
+        paidOn: `${year}-${pad(month)}-${pad(day)}`,
+        amount: p.amount,
+        currency: p.currency,
+        fromAssetId: null,
+        note: p.type === 'CARD_BILL' && offset === -1 ? 'Pago total de la factura (dato sintético)' : null,
+      });
+    }
+  }
+  return records;
+}

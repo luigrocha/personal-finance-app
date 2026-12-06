@@ -1,5 +1,6 @@
 package dev.luigrocha.finance.schedule;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,7 +36,7 @@ class ScheduledPaymentControllerTest {
     @Test
     void createReturns201() throws Exception {
         when(service.create(any())).thenReturn(new ScheduledPaymentDto(5L, "Tarjeta Santander", 7,
-                new BigDecimal("5000.00"), CurrencyCode.BRL, 1L, PaymentType.CARD_BILL));
+                new BigDecimal("5000.00"), CurrencyCode.BRL, 1L, PaymentType.CARD_BILL, null));
 
         mvc.perform(post("/api/v1/scheduled-payments").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Tarjeta Santander","dayOfMonth":7,"amount":5000.00,
@@ -43,7 +44,8 @@ class ScheduledPaymentControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/v1/scheduled-payments/5"))
                 .andExpect(jsonPath("$.type").value("CARD_BILL"))
-                .andExpect(jsonPath("$.dayOfMonth").value(7));
+                .andExpect(jsonPath("$.dayOfMonth").value(7))
+                .andExpect(jsonPath("$.paidThisMonth").value(nullValue()));
     }
 
     @Test

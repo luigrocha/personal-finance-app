@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-base-url';
-import { MonthSummary, TrendPoint, YearMonth } from '../models';
+import { DashboardOverview, MonthSummary, TrendPoint, YearMonth } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardApi {
@@ -11,6 +11,11 @@ export class DashboardApi {
 
   month(month: YearMonth): Observable<MonthSummary> {
     return this.http.get<MonthSummary>(`${this.baseUrl}/dashboard/month`, { params: { month } });
+  }
+
+  /** "Normal month": averages over the last `months` billing months. */
+  overview(months = 4): Observable<DashboardOverview> {
+    return this.http.get<DashboardOverview>(`${this.baseUrl}/dashboard/overview`, { params: { months } });
   }
 
   trend(months = 12): Observable<TrendPoint[]> {

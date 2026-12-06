@@ -47,3 +47,31 @@ export function shiftYearMonth(month: string, delta: number): string {
 export function toIsoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/**
+ * Whole-currency amount for prose, with a true minus sign: `-2048.4` → `−R$ 2.048`.
+ */
+export function formatMoneyWhole(value: number | null | undefined, currency: CurrencyCode = 'BRL'): string {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '—';
+  }
+  const key = `${currency}|whole`;
+  let fmt = formatters.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(MONEY_LOCALE, { style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0 });
+    formatters.set(key, fmt);
+  }
+  const rounded = Math.round(value);
+  const text = fmt.format(Math.abs(rounded)).replace(/[\u00a0\u202f]/g, ' ');
+  return rounded < 0 ? `−${text}` : text;
+}
+
+/**
+ * Converts between BRL and USD with `fxUsd` = BRL per 1 USD.
+ * Returns NaN when a conversion is needed and the rate is unknown.
+ */
+export function convertAmount(value: number, from: CurrencyCode, to: CurrencyCode, fxUsd: number | null | undefined): number {
+  if (from === to) return value;
+  if (!fxUsd || fxUsd <= 0) return NaN;
+  return from === 'USD' ? value * fxUsd : value / fxUsd;
+}

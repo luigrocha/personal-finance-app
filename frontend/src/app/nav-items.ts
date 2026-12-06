@@ -12,5 +12,6 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/import', label: $localize`:@@nav.import:Importar`, icon: 'upload_file', primary: true },
   { path: '/budgets', label: $localize`:@@nav.budgets:Presupuestos`, icon: 'savings', primary: true },
   { path: '/payments', label: $localize`:@@nav.payments:Pagos`, icon: 'calendar_month', primary: true },
+  { path: '/patrimonio', label: $localize`:@@nav.patrimonio:Patrimonio`, icon: 'account_balance', primary: false },
   { path: '/rules', label: $localize`:@@nav.rules:Reglas`, icon: 'rule', primary: false },
 ];

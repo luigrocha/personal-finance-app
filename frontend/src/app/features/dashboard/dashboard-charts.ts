@@ -23,8 +23,8 @@ export function buildTrendOptions(points: TrendPoint[], dark: boolean): EChartsC
   const gridLine = dark ? '#3a3a3f' : '#e4e4e7';
   const surface = dark ? '#1b1b1f' : '#ffffff';
   const series = [
-    { name: $localize`:@@trend.previous:Cuotas anteriores`, key: 'installmentsPrevious' as const },
-    { name: $localize`:@@trend.new:Cuotas nuevas`, key: 'installmentsNew' as const },
+    { name: $localize`:@@trend.previous:Cuotas de compras anteriores`, key: 'installmentsPrevious' as const },
+    { name: $localize`:@@trend.new:1.ª cuota de compras nuevas`, key: 'installmentsNew' as const },
     { name: $localize`:@@trend.upfront:Al contado`, key: 'upfront' as const },
   ];
   return {

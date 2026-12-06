@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { aMonthSummary } from '../../../testing/fixtures';
+import { aMonthSummary, anOverview, someAssets } from '../../../testing/fixtures';
 import { API_BASE_URL } from '../../core/config/api-base-url';
 import { Chart } from '../../shared/components/chart/chart';
 import { currentYearMonth, shiftYearMonth } from '../../shared/utils/format';
@@ -39,14 +39,102 @@ describe('DashboardPage', () => {
 
   async function flushInitial() {
     http.expectOne(`/api/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
+    http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
+    http.expectOne('/api/assets').flush(someAssets());
     http.expectOne('/api/dashboard/trend?months=12').flush([
       { month, total: 100, installmentsPrevious: 50, installmentsNew: 20, upfront: 30 },
     ]);
     await fixture.whenStable();
   }
 
-  it('renders KPI cards with BRL and USD values', async () => {
+  /** Clicks a mode toggle. Switching to "normal" issues requests, so the caller flushes and awaits. */
+  async function selectMode(mode: 'normal' | 'month') {
+    el.querySelector<HTMLButtonElement>(`[data-testid="mode-${mode}"] button`)!.click();
+    fixture.detectChanges();
+    if (mode === 'month') await fixture.whenStable();
+  }
+
+  describe('"Mes normal" mode (default)', () => {
+    it('renders the six overview KPIs with ≈ US$ and goals', async () => {
+      await flushInitial();
+      expect(fixture.componentInstance.mode()).toBe('normal');
+      const kpis = Array.from(el.querySelectorAll<HTMLElement>('app-kpi-card[data-kpi]'));
+      expect(kpis.map((k) => k.dataset['kpi'])).toEqual([
+        'balance',
+        'savingsRate',
+        'onlineShopping',
+        'futureInstallments',
+        'reserveMonths',
+        'netWorth',
+      ]);
+      expect(kpis[0].textContent).toContain('Saldo mensual (Brasil + Ecuador)');
+      expect(kpis[0].textContent).toContain('-R$ 2.048,00');
+      expect(kpis[0].textContent).toContain('≈ -US$ 409,60');
+      expect(kpis[0].getAttribute('data-tone')).toBe('negative');
+      expect(kpis[2].textContent).toContain('Tope: R$ 300'); // cap from the ONLINE_SHOPPING budget
+      expect(kpis[5].getAttribute('data-tone')).toBe('positive');
+    });
+
+    it('shows the lead sentence, the cut-back table and the monthly flow', async () => {
+      await flushInitial();
+      expect(el.querySelector('[data-testid="lead"]')?.textContent).toContain(
+        'Un mes normal hoy cierra en −R$ 2.048: los gastos superan lo que entra.',
+      );
+      const cut = Array.from(el.querySelectorAll('[data-testid="cut-row"]')).map((r) => r.textContent);
+      expect(cut).toHaveLength(2);
+      expect(cut[0]).toContain('Compras online');
+      expect(cut[0]).toContain('US$ 300,00');
+      expect(el.querySelector('[data-testid="cut-back-text"]')?.textContent).toContain('liberas R$ 1.800 (US$ 360) al mes');
+
+      const flow = el.querySelector('[data-testid="flow"]')!;
+      expect(flow.querySelectorAll('[data-testid="flow-row"]')).toHaveLength(4);
+      expect(Array.from(flow.querySelectorAll('tbody')).map((b) => b.getAttribute('data-group'))).toEqual(['INCOME', 'FIXED', 'CARD']);
+      const freelance = flow.querySelectorAll('[data-testid="flow-row"]')[1].textContent ?? '';
+      expect(freelance).toContain('US$ 200,00');
+      expect(flow.querySelector('[data-testid="flow-total"]')?.textContent).toContain('-R$ 2.048,00');
+    });
+
+    it('keeps the budgets card and adds the net-worth table', async () => {
+      await flushInitial();
+      expect(el.textContent).toContain('Este mes: gasto vs. tope');
+      expect(el.querySelectorAll('[data-testid="budget-row"]')).toHaveLength(2);
+      const netWorth = el.querySelector('[data-testid="net-worth"]')!;
+      expect(netWorth.querySelectorAll('[data-testid="asset-row"]')).toHaveLength(3);
+      expect(netWorth.querySelector('[data-testid="net-worth-row"]')?.textContent).toContain('R$ 23.000,00');
+    });
+
+    it('requests a new average when N changes', async () => {
+      await flushInitial();
+      const options = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="months-toggle"] mat-button-toggle'));
+      expect(options.map((o) => o.textContent?.trim())).toEqual(['3', '4', '6', '12']);
+      options[3].querySelector('button')!.click();
+      fixture.detectChanges();
+      http.expectOne('/api/dashboard/overview?months=12').flush(anOverview({ period: { from: '2026-01', to: '2026-12', months: 12 } }));
+      await fixture.whenStable();
+      expect(fixture.componentInstance.months()).toBe(12);
+      expect(el.textContent).toContain('(promedio de 12 meses)');
+    });
+  });
+
+  it('switches between "Mes normal" and "Mes específico"', async () => {
     await flushInitial();
+    await selectMode('month');
+    expect(el.querySelector('[data-testid="lead"]')).toBeNull();
+    expect(el.querySelector('[data-testid="net-worth"]')).toBeNull();
+    expect(el.querySelector('app-month-picker')).not.toBeNull();
+    expect(el.querySelectorAll('app-kpi-card[data-kpi]')).toHaveLength(0);
+
+    await selectMode('normal');
+    http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
+    http.expectOne('/api/assets').flush(someAssets());
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="lead"]')).not.toBeNull();
+    expect(el.querySelector('app-month-picker')).toBeNull();
+  });
+
+  it('renders month KPI cards with BRL and USD values in "Mes específico"', async () => {
+    await flushInitial();
+    await selectMode('month');
     const values = Array.from(el.querySelectorAll('[data-testid="kpi-value"]')).map((v) => v.textContent?.trim());
     expect(values[0]).toBe('-R$ 2.000,00');
     expect(el.textContent).toContain('-US$ 400,00'); // balance / fxUsd 5
@@ -57,6 +145,7 @@ describe('DashboardPage', () => {
 
   it('lists budgets worst-first and marks the ones over pace', async () => {
     await flushInitial();
+    await selectMode('month');
     const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="budget-row"]'));
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain('Compras online');
@@ -68,14 +157,16 @@ describe('DashboardPage', () => {
 
   it('builds a stacked trend chart with three series', async () => {
     await flushInitial();
-    const options = fixture.componentInstance.trendOptions() as { series: { stack: string; data: number[] }[] };
+    const options = fixture.componentInstance.trendOptions() as { series: { name: string; stack: string; data: number[] }[] };
     expect(options.series).toHaveLength(3);
+    expect(options.series.map((s) => s.name)).toEqual(['Cuotas de compras anteriores', '1.ª cuota de compras nuevas', 'Al contado']);
     expect(options.series.every((s) => s.stack === 'total')).toBe(true);
     expect(options.series.map((s) => s.data[0])).toEqual([50, 20, 30]);
   });
 
   it('reloads the summary when the month changes', async () => {
     await flushInitial();
+    await selectMode('month');
     (el.querySelector('app-month-picker button') as HTMLButtonElement).click();
     fixture.detectChanges();
     const previous = shiftYearMonth(month, -1);
@@ -87,8 +178,12 @@ describe('DashboardPage', () => {
 
   it('shows a retry state on error', async () => {
     http.expectOne(`/api/dashboard/month?month=${month}`).flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/dashboard/overview?months=4').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/assets').flush([]);
     http.expectOne('/api/dashboard/trend?months=12').flush([]);
     await fixture.whenStable();
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('No se pudo cargar');
+    const alerts = Array.from(el.querySelectorAll('[role="alert"]')).map((a) => a.textContent);
+    expect(alerts.some((t) => t?.includes('No se pudo cargar el mes normal'))).toBe(true);
+    expect(alerts.some((t) => t?.includes('No se pudo cargar el resumen del mes'))).toBe(true);
   });
 });

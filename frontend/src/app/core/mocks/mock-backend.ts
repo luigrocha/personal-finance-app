@@ -1,20 +1,27 @@
 import { Injectable } from '@angular/core';
 import {
+  Asset,
+  AssetInput,
   Budget,
   BudgetStatus,
   Category,
   CategoryAmount,
   CategoryRule,
+  CutBackItem,
+  DashboardOverview,
+  FlowLine,
   ImportableInstitution,
   MonthSummary,
   ProblemDetail,
   ScheduledPayment,
+  ScheduledPaymentType,
   StatementSummary,
   Transaction,
   TrendPoint,
 } from '../models';
 import {
   DEMO_ACCOUNTS,
+  DEMO_ASSETS,
   DEMO_BUDGETS,
   DEMO_FX_USD,
   DEMO_INSTALLMENT_PLANS,
@@ -40,6 +47,13 @@ export interface MockResponse {
 
 const EXPENSE_KINDS = new Set(['PURCHASE', 'INSTALLMENT', 'NEW_INSTALLMENT_PURCHASE', 'FEE', 'INTEREST']);
 const MONTHLY_INCOME = 12000;
+
+/** Category a non-card scheduled payment counts against when comparing with budgets. */
+const FIXED_PAYMENT_CATEGORY: Partial<Record<ScheduledPaymentType, Category>> = {
+  RENT: 'RENT',
+  UTILITY: 'UTILITIES',
+  SUBSCRIPTION: 'SUBSCRIPTIONS',
+};
 
 /** Deterministic PRNG so the demo looks the same on every reload. */
 function mulberry32(seed: number): () => number {
@@ -82,6 +96,7 @@ export class MockBackend {
   private rules: CategoryRule[] = structuredClone(DEMO_RULES);
   private payments: ScheduledPayment[] = structuredClone(DEMO_SCHEDULED_PAYMENTS);
   private statements: StatementSummary[] = structuredClone(DEMO_STATEMENTS);
+  private assets: Asset[] = structuredClone(DEMO_ASSETS);
   private nextId = 10_000;
 
   constructor() {
@@ -96,11 +111,12 @@ export class MockBackend {
     this.rules = structuredClone(DEMO_RULES);
     this.payments = structuredClone(DEMO_SCHEDULED_PAYMENTS);
     this.statements = structuredClone(DEMO_STATEMENTS);
+    this.assets = structuredClone(DEMO_ASSETS);
   }
 
   handle(req: MockRequest): MockResponse {
     const { method, path } = req;
-    const idMatch = /^\/(transactions|scheduled-payments)\/(\d+)$/.exec(path);
+    const idMatch = /^\/(transactions|scheduled-payments|assets)\/(\d+)$/.exec(path);
     const budgetMatch = /^\/budgets\/([A-Z_]+)$/.exec(path);
 
     if (method === 'GET') {
@@ -121,6 +137,10 @@ export class MockBackend {
           return ok([...this.payments].sort((a, b) => a.dayOfMonth - b.dayOfMonth));
         case '/dashboard/month':
           return ok(this.monthSummary(req.params['month'] ?? ym(this.today.getFullYear(), this.today.getMonth())));
+        case '/assets':
+          return ok(this.assets.map((a) => ({ ...a })));
+        case '/dashboard/overview':
+          return ok(this.overview(Number(req.params['months'] ?? 4)));
         case '/dashboard/trend':
           return ok(this.trend(Number(req.params['months'] ?? 12)));
       }
@@ -138,6 +158,11 @@ export class MockBackend {
       this.payments.push(payment);
       return { status: 201, body: payment };
     }
+    if (method === 'POST' && path === '/assets') {
+      const asset: Asset = { ...(req.body as AssetInput), id: this.nextId++, updatedAt: toIso(this.today) };
+      this.assets.push(asset);
+      return { status: 201, body: asset };
+    }
     if (method === 'PUT' && budgetMatch) {
       return ok(this.upsertBudget(budgetMatch[1] as Category, (req.body as { monthlyLimit: number }).monthlyLimit));
     }
@@ -149,6 +174,18 @@ export class MockBackend {
         if (!tx) return notFound(path);
         tx.category = (req.body as { category: Category }).category;
         return ok({ ...tx });
+      }
+      if (resource === 'assets') {
+        const index = this.assets.findIndex((a) => a.id === id);
+        if (index < 0) return notFound(path);
+        if (method === 'PUT') {
+          this.assets[index] = { ...(req.body as AssetInput), id, updatedAt: toIso(this.today) };
+          return ok(this.assets[index]);
+        }
+        if (method === 'DELETE') {
+          this.assets.splice(index, 1);
+          return { status: 204, body: null };
+        }
       }
       if (resource === 'scheduled-payments') {
         const index = this.payments.findIndex((p) => p.id === id);
@@ -270,6 +307,87 @@ export class MockBackend {
       budgets,
       byCategory,
       futureInstallments: round2(futureInstallments),
+    };
+  }
+
+  /**
+   * "Normal month" over the last `months` closed months (the demo treats the
+   * transaction month as the statement due month), following the v1.1 rules.
+   */
+  private overview(months: number): DashboardOverview {
+    const n = Math.max(1, Math.min(24, Math.floor(months) || 4));
+    const periodMonths: string[] = [];
+    for (let i = n; i >= 1; i--) {
+      const { year, month0 } = addMonths(this.today.getFullYear(), this.today.getMonth(), -i);
+      periodMonths.push(ym(year, month0));
+    }
+    const inPeriod = new Set(periodMonths);
+    const toBrl = (amount: number, currency: string) => (currency === 'USD' ? amount * DEMO_FX_USD : amount);
+    const signed = (t: Transaction) => (EXPENSE_KINDS.has(t.kind) ? t.amount : t.kind === 'REFUND' ? -t.amount : 0);
+    const txs = this.transactions.filter((t) => inPeriod.has(t.date.slice(0, 7)) && t.kind !== 'PAYMENT');
+
+    const flow: FlowLine[] = [];
+    const fixedByCategory = new Map<Category, number>();
+    const sortedPayments = [...this.payments].sort((a, b) => a.dayOfMonth - b.dayOfMonth);
+    for (const p of sortedPayments.filter((p) => p.type === 'INCOME')) {
+      flow.push({ concept: p.name, kind: 'INCOME', currency: p.currency, amountOriginal: p.amount, amountBase: round2(toBrl(p.amount, p.currency)) });
+    }
+    for (const p of sortedPayments.filter((p) => p.type !== 'INCOME' && p.type !== 'CARD_BILL')) {
+      const base = round2(toBrl(p.amount, p.currency));
+      flow.push({ concept: p.name, kind: 'FIXED', currency: p.currency, amountOriginal: -p.amount, amountBase: -base });
+      const category = FIXED_PAYMENT_CATEGORY[p.type];
+      if (category) fixedByCategory.set(category, (fixedByCategory.get(category) ?? 0) + base);
+    }
+    for (const account of DEMO_ACCOUNTS.filter((a) => a.type === 'CREDIT_CARD')) {
+      const own = txs.filter((t) => t.accountId === account.id);
+      const statementMonths = new Set(own.map((t) => t.date.slice(0, 7))).size;
+      if (!statementMonths) continue;
+      const avg = round2(own.reduce((s, t) => s + signed(t), 0) / statementMonths);
+      flow.push({
+        concept: `${account.name} (promedio ${statementMonths} facturas)`,
+        kind: 'CARD',
+        currency: account.currency,
+        amountOriginal: account.currency === 'USD' ? -round2(avg / DEMO_FX_USD) : -avg,
+        amountBase: -avg,
+      });
+    }
+
+    const sumKind = (kind: FlowLine['kind']) => flow.filter((l) => l.kind === kind).reduce((s, l) => s + l.amountBase, 0);
+    const income = round2(sumKind('INCOME'));
+    const fixedExpenses = round2(-sumKind('FIXED'));
+    const cardSpending = round2(-sumKind('CARD'));
+    const expenses = round2(fixedExpenses + cardSpending);
+    const balance = round2(income - expenses);
+
+    const categoryAvg = (category: Category) =>
+      round2(txs.filter((t) => t.category === category).reduce((s, t) => s + signed(t), 0) / n + (fixedByCategory.get(category) ?? 0));
+    const items: CutBackItem[] = this.budgets
+      .map((b) => {
+        const avgSpent = categoryAvg(b.category);
+        return { category: b.category, avgSpent, limit: b.monthlyLimit, savings: round2(avgSpent - b.monthlyLimit) };
+      })
+      .filter((i) => i.savings > 0)
+      .sort((a, b) => b.savings - a.savings);
+    const totalSavings = round2(items.reduce((s, i) => s + i.savings, 0));
+
+    const netWorth = round2(this.assets.reduce((s, a) => s + toBrl(a.value, a.currency), 0));
+    const liquidAssets = round2(this.assets.filter((a) => a.liquidity === 'HIGH').reduce((s, a) => s + toBrl(a.value, a.currency), 0));
+    const latest = this.monthSummary(ym(this.today.getFullYear(), this.today.getMonth()));
+
+    return {
+      period: { from: periodMonths[0], to: periodMonths[periodMonths.length - 1], months: n },
+      currency: 'BRL',
+      fxUsd: DEMO_FX_USD,
+      normalMonth: { income, fixedExpenses, cardSpending, expenses, balance, savingsRate: income ? Math.round((balance / income) * 1000) / 1000 : 0 },
+      flow,
+      cutBack: { items, totalSavings, balanceWithCaps: round2(balance + totalSavings) },
+      kpis: {
+        onlineShoppingAvg: categoryAvg('ONLINE_SHOPPING'),
+        futureInstallments: latest.futureInstallments,
+        netWorth,
+        liquidAssets,
+        reserveMonths: expenses ? round2(liquidAssets / expenses) : 0,
+      },
     };
   }
 

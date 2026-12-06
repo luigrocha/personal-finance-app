@@ -1,4 +1,8 @@
+import { someAssets } from '../../../testing/fixtures';
+import { assetTotals, sortAssets } from '../utils/assets';
+import { formatMoneyWhole } from '../utils/format';
 import { CategoryLabelPipe } from './category-label.pipe';
+import { ConvertPipe } from './convert.pipe';
 import { DualMoneyPipe } from './dual-money.pipe';
 import { MoneyPipe } from './money.pipe';
 
@@ -56,5 +60,39 @@ describe('CategoryLabelPipe', () => {
   it('is tolerant to unknown or empty input', () => {
     expect(pipe.transform('NEW_THING')).toBe('NEW_THING');
     expect(pipe.transform(null)).toBe('');
+  });
+});
+
+describe('ConvertPipe', () => {
+  const pipe = new ConvertPipe();
+
+  it('converts between BRL and USD', () => {
+    expect(pipe.transform(100, 'USD', 'BRL', 5.05)).toBe('R$ 505,00');
+    expect(pipe.transform(505, 'BRL', 'USD', 5.05)).toBe('US$ 100,00');
+    expect(pipe.transform(-400, 'USD', 'USD', null)).toBe('-US$ 400,00');
+  });
+
+  it('renders a dash without a rate or value', () => {
+    expect(pipe.transform(100, 'USD', 'BRL', null)).toBe('—');
+    expect(pipe.transform(null, 'BRL', 'USD', 5)).toBe('—');
+  });
+});
+
+describe('formatMoneyWhole', () => {
+  it('rounds and uses a true minus sign', () => {
+    expect(formatMoneyWhole(-2048.4)).toBe('−R$ 2.048');
+    expect(formatMoneyWhole(1999.6, 'USD')).toBe('US$ 2.000');
+    expect(formatMoneyWhole(null)).toBe('—');
+  });
+});
+
+describe('assetTotals', () => {
+  it('sums net worth, liquid assets and debts in BRL', () => {
+    expect(assetTotals(someAssets(), 5)).toEqual({ netWorth: 23000, liquid: 25000, debts: -2000 });
+  });
+
+  it('sorts assets before debts', () => {
+    expect(sortAssets(someAssets()).map((a) => a.id)).toEqual([1, 2, 3]);
+    expect(sortAssets([...someAssets()].reverse()).at(-1)?.id).toBe(3);
   });
 });

@@ -1,0 +1,155 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { filter, switchMap } from 'rxjs';
+import { AssetsApi } from '../../core/api/assets.api';
+import { DashboardApi } from '../../core/api/dashboard.api';
+import { Asset, AssetInput } from '../../core/models';
+import { NotificationService } from '../../core/services/notification.service';
+import { AssetsTable } from '../../shared/components/assets-table/assets-table';
+import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
+import { KpiCard } from '../../shared/components/kpi-card/kpi-card';
+import { DualMoneyPipe } from '../../shared/pipes/dual-money.pipe';
+import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { assetTotals } from '../../shared/utils/assets';
+import { currentYearMonth } from '../../shared/utils/format';
+import { AssetDialog, AssetDialogData } from './asset-dialog';
+
+@Component({
+  selector: 'app-patrimonio-page',
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, AssetsTable, KpiCard, MoneyPipe, DualMoneyPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="page-header">
+      <h1 i18n="@@patrimonio.title">Patrimonio y deudas</h1>
+      <button mat-flat-button type="button" (click)="open()" data-testid="add-asset">
+        <mat-icon>add</mat-icon>
+        <span i18n="@@patrimonio.add">Agregar</span>
+      </button>
+    </header>
+
+    @if (assets.error()) {
+      <div class="card empty-state" role="alert">
+        <mat-icon>cloud_off</mat-icon>
+        <p i18n="@@patrimonio.loadError">No se pudo cargar el patrimonio.</p>
+        <button mat-stroked-button type="button" (click)="assets.reload()" i18n="@@common.retry">Reintentar</button>
+      </div>
+    } @else if (assets.isLoading() && !list().length) {
+      <div class="loading"><mat-spinner diameter="40" /></div>
+    } @else {
+      <section class="kpis" aria-label="Totales" i18n-aria-label="@@patrimonio.totals">
+        <app-kpi-card
+          label="Patrimonio neto"
+          i18n-label="@@patrimonio.netWorth"
+          icon="account_balance_wallet"
+          [value]="totals().netWorth | money"
+          [secondary]="'≈ ' + (totals().netWorth | dualMoney: fx() : 'usd')"
+          [tone]="totals().netWorth >= 0 ? 'positive' : 'negative'"
+        />
+        <app-kpi-card
+          label="Disponible (liquidez alta)"
+          i18n-label="@@patrimonio.liquid"
+          icon="water_drop"
+          [value]="totals().liquid | money"
+          [secondary]="'≈ ' + (totals().liquid | dualMoney: fx() : 'usd')"
+        />
+        <app-kpi-card
+          label="Deudas"
+          i18n-label="@@patrimonio.debts"
+          icon="money_off"
+          [value]="totals().debts | money"
+          [secondary]="'≈ ' + (totals().debts | dualMoney: fx() : 'usd')"
+          [tone]="totals().debts < 0 ? 'negative' : 'neutral'"
+        />
+      </section>
+
+      <section class="card">
+        @if (list().length) {
+          <app-assets-table [assets]="list()" [fxUsd]="fx()" [editable]="true" (edit)="open($event)" (remove)="remove($event)" />
+          @if (!fx()) {
+            <p class="muted small" i18n="@@patrimonio.noFx">Sin tipo de cambio: las conversiones no están disponibles.</p>
+          }
+        } @else {
+          <p class="empty-state" i18n="@@patrimonio.empty">Aún no registraste activos ni deudas.</p>
+        }
+      </section>
+    }
+  `,
+  styles: `
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--pf-gap);
+      margin-bottom: 16px;
+      > :first-child { grid-column: span 2; }
+      @media (min-width: 720px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        > :first-child { grid-column: auto; }
+      }
+    }
+    .loading { display: flex; justify-content: center; padding: 48px 0; }
+    .small { font: var(--mat-sys-body-small); margin: 8px 0 0; }
+  `,
+})
+export class PatrimonioPage {
+  private readonly api = inject(AssetsApi);
+  private readonly dashboardApi = inject(DashboardApi);
+  private readonly dialog = inject(MatDialog);
+  private readonly notifications = inject(NotificationService);
+
+  readonly assets = rxResource({ stream: () => this.api.list(), defaultValue: [] as Asset[] });
+  /** Only used for the BRL/USD rate. */
+  private readonly month = rxResource({ stream: () => this.dashboardApi.month(currentYearMonth()) });
+
+  readonly list = computed(() => (this.assets.hasValue() ? this.assets.value() : []));
+  readonly fx = computed(() => (this.month.hasValue() ? this.month.value().fxUsd : null));
+  readonly totals = computed(() => assetTotals(this.list(), this.fx()));
+
+  open(asset: Asset | null = null): void {
+    this.dialog
+      .open<AssetDialog, AssetDialogData, AssetInput>(AssetDialog, {
+        data: { asset },
+        width: '520px',
+        maxWidth: '96vw',
+        autoFocus: 'first-tabbable',
+      })
+      .afterClosed()
+      .pipe(
+        filter((value): value is AssetInput => !!value),
+        switchMap((value) => (asset ? this.api.update(asset.id, value) : this.api.create(value))),
+      )
+      .subscribe({
+        next: () => {
+          this.notifications.success($localize`:@@patrimonio.saved:Activo guardado`);
+          this.assets.reload();
+        },
+        error: () => undefined,
+      });
+  }
+
+  remove(asset: Asset): void {
+    this.dialog
+      .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
+        data: {
+          title: $localize`:@@patrimonio.deleteTitle:Eliminar activo`,
+          message: $localize`:@@patrimonio.deleteMsg:¿Eliminar "${asset.name}:name:" del patrimonio?`,
+          confirmLabel: $localize`:@@common.delete:Eliminar`,
+        },
+      })
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.api.delete(asset.id)),
+      )
+      .subscribe({
+        next: () => {
+          this.notifications.success($localize`:@@patrimonio.deleted:Activo eliminado`);
+          this.assets.reload();
+        },
+        error: () => undefined,
+      });
+  }
+}

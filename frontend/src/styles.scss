@@ -118,6 +118,55 @@ h1, h2, h3 { margin: 0; }
   -webkit-overflow-scrolling: touch;
 }
 
+// Compact read-only tables (dashboard, patrimonio).
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--mat-sys-body-medium);
+
+  th, td {
+    padding: 8px 6px;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  thead th {
+    font: var(--mat-sys-label-medium);
+    color: var(--mat-sys-on-surface-variant);
+    white-space: nowrap;
+  }
+
+  th[scope='row'] { font-weight: 400; }
+  .r { text-align: right; }
+
+  .group th {
+    padding-top: 14px;
+    font: var(--mat-sys-label-large);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .total th, .total td {
+    font-weight: 600;
+    border-top: 2px solid var(--mat-sys-outline);
+    border-bottom: none;
+  }
+
+  .sub th, .sub td {
+    color: var(--mat-sys-on-surface-variant);
+    border-bottom: none;
+  }
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 // Snackbar variants (NotificationService).
 .snack-error {
   --mat-snack-bar-container-color: var(--mat-sys-error-container);

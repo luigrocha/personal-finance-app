@@ -2,21 +2,36 @@ import { PercentPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
+import { AssetsApi } from '../../core/api/assets.api';
 import { DashboardApi } from '../../core/api/dashboard.api';
-import { MonthSummary } from '../../core/models';
+import { Asset, DashboardOverview, MonthSummary } from '../../core/models';
 import { ThemeService } from '../../core/services/theme.service';
+import { AssetsTable } from '../../shared/components/assets-table/assets-table';
 import { Chart } from '../../shared/components/chart/chart';
 import { KpiCard } from '../../shared/components/kpi-card/kpi-card';
 import { MonthPicker } from '../../shared/components/month-picker/month-picker';
 import { ProgressBar } from '../../shared/components/progress-bar/progress-bar';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { DualMoneyPipe } from '../../shared/pipes/dual-money.pipe';
+import { ConvertPipe } from '../../shared/pipes/convert.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { currentYearMonth } from '../../shared/utils/format';
-import { buildCategoryOptions, buildTrendOptions } from './dashboard-charts';
+import { buildCategoryOptions, buildTrendOptions, monthAxisLabel } from './dashboard-charts';
+import {
+  OVERVIEW_MONTH_OPTIONS,
+  buildOverviewKpis,
+  cutBackSentence,
+  flowGroups,
+  flowTotal,
+  leadSentence,
+} from './overview-view';
+
+export type DashboardMode = 'normal' | 'month';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -24,14 +39,18 @@ import { buildCategoryOptions, buildTrendOptions } from './dashboard-charts';
     PercentPipe,
     RouterLink,
     MatButtonModule,
+    MatButtonToggleModule,
     MatIconModule,
+    MatSelectModule,
     MatProgressSpinnerModule,
+    AssetsTable,
     Chart,
     KpiCard,
     MonthPicker,
     ProgressBar,
     MoneyPipe,
     DualMoneyPipe,
+    ConvertPipe,
     CategoryLabelPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,13 +59,33 @@ import { buildCategoryOptions, buildTrendOptions } from './dashboard-charts';
 })
 export class DashboardPage {
   private readonly api = inject(DashboardApi);
+  private readonly assetsApi = inject(AssetsApi);
   private readonly theme = inject(ThemeService);
 
+  protected readonly monthOptions = OVERVIEW_MONTH_OPTIONS;
+
+  /** "Mes normal" (averages, default) or "Mes específico" (one calendar month). */
+  readonly mode = signal<DashboardMode>('normal');
+  /** Number of billing months averaged in "normal" mode. */
+  readonly months = signal<number>(4);
   readonly month = signal(currentYearMonth());
 
+  /** In normal mode the budgets card always shows the current month. */
+  readonly summaryMonth = computed(() => (this.mode() === 'normal' ? currentYearMonth() : this.month()));
+
   readonly summary = rxResource({
-    params: () => this.month(),
+    params: () => this.summaryMonth(),
     stream: ({ params }) => this.api.month(params),
+  });
+
+  readonly overview = rxResource({
+    params: () => (this.mode() === 'normal' ? this.months() : undefined),
+    stream: ({ params }) => this.api.overview(params),
+  });
+
+  readonly assets = rxResource({
+    params: () => (this.mode() === 'normal' ? true : undefined),
+    stream: () => this.assetsApi.list(),
   });
 
   readonly trend = rxResource({
@@ -57,6 +96,43 @@ export class DashboardPage {
   /** Safe accessor: `resource.value()` throws while in error state. */
   readonly data = computed<MonthSummary | undefined>(() => (this.summary.hasValue() ? this.summary.value() : undefined));
 
+  readonly ov = computed<DashboardOverview | undefined>(() =>
+    this.mode() === 'normal' && this.overview.hasValue() ? this.overview.value() : undefined,
+  );
+  readonly assetList = computed<Asset[]>(() => (this.assets.hasValue() ? this.assets.value() : []));
+
+  /** ONLINE_SHOPPING cap, taken from the budgets of the current month. */
+  readonly onlineCap = computed(() => this.onlineShopping()?.limit ?? null);
+
+  readonly overviewKpis = computed(() => {
+    const o = this.ov();
+    return o ? buildOverviewKpis(o, this.onlineCap()) : [];
+  });
+  readonly lead = computed(() => {
+    const o = this.ov();
+    return o ? leadSentence(o) : '';
+  });
+  readonly cutBackText = computed(() => {
+    const o = this.ov();
+    return o ? cutBackSentence(o) : '';
+  });
+  readonly flow = computed(() => {
+    const o = this.ov();
+    return o ? flowGroups(o) : [];
+  });
+  readonly flowNet = computed(() => flowTotal(this.flow()));
+  readonly cutBackTotals = computed(() => {
+    const items = this.ov()?.cutBack.items ?? [];
+    return {
+      avgSpent: items.reduce((s, i) => s + i.avgSpent, 0),
+      limit: items.reduce((s, i) => s + i.limit, 0),
+    };
+  });
+
+  setMonths(value: number): void {
+    this.months.set(Number(value));
+  }
+
   readonly onlineShopping = computed(() => this.data()?.budgets.find((b) => b.category === 'ONLINE_SHOPPING'));
 
   /** Budgets sorted by how far ahead of pace they are (worst first). */
@@ -64,7 +140,9 @@ export class DashboardPage {
     [...(this.data()?.budgets ?? [])].sort((a, b) => b.pctUsed - b.expectedPct - (a.pctUsed - a.expectedPct)),
   );
 
-  readonly isCurrentMonth = computed(() => this.month() === currentYearMonth());
+  readonly isCurrentMonth = computed(() => this.summaryMonth() === currentYearMonth());
+
+  protected readonly periodLabel = monthAxisLabel;
 
   private readonly dark = computed(() => {
     this.theme.mode();

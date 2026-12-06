@@ -165,6 +165,80 @@ export interface ScheduledPayment {
 }
 export type ScheduledPaymentInput = Omit<ScheduledPayment, 'id'>;
 
+// ---- v1.1: net worth and "normal month" overview ---------------------------
+
+export const ASSET_TYPES = ['CASH', 'SAVINGS', 'RETIREMENT', 'INVESTMENT', 'DEBT'] as const;
+export type AssetType = (typeof ASSET_TYPES)[number];
+export const LIQUIDITIES = ['HIGH', 'MEDIUM', 'LOW', 'VESTING', 'DEBT'] as const;
+export type Liquidity = (typeof LIQUIDITIES)[number];
+
+/** Asset or debt. Debts are stored with a NEGATIVE `value`. */
+export interface Asset {
+  id: number;
+  name: string;
+  type: AssetType;
+  currency: CurrencyCode;
+  value: number;
+  liquidity: Liquidity;
+  /** Set by the server. */
+  updatedAt: IsoDate;
+}
+export type AssetInput = Omit<Asset, 'id' | 'updatedAt'>;
+
+export type FlowKind = 'INCOME' | 'FIXED' | 'CARD';
+
+/** One line of the "normal month" cash flow. Expenses are negative. */
+export interface FlowLine {
+  concept: string;
+  kind: FlowKind;
+  currency: CurrencyCode;
+  amountOriginal: number;
+  /** Amount in base currency (BRL). */
+  amountBase: number;
+}
+
+export interface NormalMonth {
+  income: number;
+  fixedExpenses: number;
+  cardSpending: number;
+  expenses: number;
+  balance: number;
+  /** Fraction, may be negative. */
+  savingsRate: number;
+}
+
+export interface CutBackItem {
+  category: Category;
+  avgSpent: number;
+  limit: number;
+  savings: number;
+}
+
+export interface CutBack {
+  items: CutBackItem[];
+  totalSavings: number;
+  balanceWithCaps: number;
+}
+
+export interface OverviewKpis {
+  onlineShoppingAvg: number;
+  futureInstallments: number;
+  netWorth: number;
+  liquidAssets: number;
+  reserveMonths: number;
+}
+
+export interface DashboardOverview {
+  period: { from: YearMonth; to: YearMonth; months: number };
+  currency: CurrencyCode;
+  /** BRL per 1 USD. */
+  fxUsd: number;
+  normalMonth: NormalMonth;
+  flow: FlowLine[];
+  cutBack: CutBack;
+  kpis: OverviewKpis;
+}
+
 /** RFC 7807 problem details returned by the backend on errors. */
 export interface ProblemDetail {
   type?: string;

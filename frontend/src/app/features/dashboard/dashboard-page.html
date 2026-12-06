@@ -1,7 +1,152 @@
 <header class="page-header">
   <h1 i18n="@@dashboard.title">Resumen</h1>
-  <app-month-picker [(month)]="month" />
+  <mat-button-toggle-group
+    class="mode-toggle"
+    [value]="mode()"
+    (change)="mode.set($event.value)"
+    hideSingleSelectionIndicator
+    aria-label="Vista del resumen"
+    i18n-aria-label="@@dashboard.mode"
+  >
+    <mat-button-toggle value="normal" data-testid="mode-normal">
+      <span i18n="@@dashboard.modeNormal">Mes normal</span>
+      <span class="wide-only" i18n="@@dashboard.modeNormalAvg"> (promedio de {{ months() }} meses)</span>
+    </mat-button-toggle>
+    <mat-button-toggle value="month" data-testid="mode-month" i18n="@@dashboard.modeMonth">Mes específico</mat-button-toggle>
+  </mat-button-toggle-group>
 </header>
+
+<div class="mode-bar">
+  @if (mode() === 'normal') {
+    <span class="muted" id="months-label" i18n="@@dashboard.monthsLabel">Promedio de</span>
+    <mat-button-toggle-group
+      class="months-toggle"
+      [value]="months()"
+      (change)="setMonths($event.value)"
+      hideSingleSelectionIndicator
+      aria-labelledby="months-label"
+      data-testid="months-toggle"
+    >
+      @for (n of monthOptions; track n) {
+        <mat-button-toggle [value]="n">{{ n }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+    <span class="muted" i18n="@@dashboard.monthsSuffix">meses (por factura)</span>
+  } @else {
+    <app-month-picker [(month)]="month" />
+  }
+</div>
+
+@if (mode() === 'normal') {
+  @if (overview.error()) {
+    <div class="card empty-state" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <p i18n="@@dashboard.overviewError">No se pudo cargar el mes normal.</p>
+      <button mat-stroked-button type="button" (click)="overview.reload()" i18n="@@common.retry">Reintentar</button>
+    </div>
+  } @else if (ov(); as o) {
+    <section class="kpi-grid overview-kpis" aria-label="Indicadores de un mes normal" i18n-aria-label="@@dashboard.overviewKpis">
+      @for (k of overviewKpis(); track k.id) {
+        <app-kpi-card [label]="k.label" [icon]="k.icon" [value]="k.value" [secondary]="k.secondary" [tone]="k.tone" [attr.data-kpi]="k.id">
+          <div class="kpi-goal">{{ k.goal }}</div>
+        </app-kpi-card>
+      }
+    </section>
+
+    <p class="card lead" data-testid="lead" [class.is-negative]="o.normalMonth.balance < 0">
+      <mat-icon aria-hidden="true">{{ o.normalMonth.balance < 0 ? 'trending_down' : 'trending_up' }}</mat-icon>
+      <span>{{ lead() }}</span>
+    </p>
+
+    <div class="two-col">
+      <section class="card" data-testid="cut-back">
+        <h2 i18n="@@dashboard.cutBack">Dónde dejar de gastar</h2>
+        @if (o.cutBack.items.length) {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col" i18n="@@cut.category">Rubro</th>
+                  <th scope="col" class="r" i18n="@@cut.today">Hoy R$/mes</th>
+                  <th scope="col" class="r" i18n="@@cut.limit">Tope</th>
+                  <th scope="col" class="r" i18n="@@cut.savings">Ahorro R$/mes</th>
+                  <th scope="col" class="r" i18n="@@cut.savingsUsd">Ahorro US$/mes</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (i of o.cutBack.items; track i.category) {
+                  <tr data-testid="cut-row">
+                    <th scope="row">{{ i.category | categoryLabel }}</th>
+                    <td class="num r negative">{{ i.avgSpent | money }}</td>
+                    <td class="num r">{{ i.limit | money }}</td>
+                    <td class="num r positive">{{ i.savings | money }}</td>
+                    <td class="num r positive">{{ i.savings | convert: 'BRL' : 'USD' : o.fxUsd }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="total">
+                  <th scope="row" i18n="@@common.total">Total</th>
+                  <td class="num r">{{ cutBackTotals().avgSpent | money }}</td>
+                  <td class="num r">{{ cutBackTotals().limit | money }}</td>
+                  <td class="num r positive">{{ o.cutBack.totalSavings | money }}</td>
+                  <td class="num r positive">{{ o.cutBack.totalSavings | convert: 'BRL' : 'USD' : o.fxUsd }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="note" data-testid="cut-back-text">{{ cutBackText() }}</p>
+        } @else {
+          <p class="empty-state" i18n="@@dashboard.noCutBack">Todos los rubros con tope están dentro de lo previsto.</p>
+        }
+      </section>
+
+      <section class="card" data-testid="flow">
+        <h2 i18n="@@dashboard.flow">Flujo de un mes normal</h2>
+        <p class="muted caption" i18n="@@dashboard.flowPeriod">Facturas de {{ periodLabel(o.period.from) }} a {{ periodLabel(o.period.to) }}</p>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col" i18n="@@flow.concept">Concepto</th>
+                <th scope="col" class="r" i18n="@@flow.brl">R$/mes</th>
+                <th scope="col" class="r" i18n="@@flow.usd">US$/mes</th>
+              </tr>
+            </thead>
+            @for (g of flow(); track g.kind) {
+              <tbody [attr.data-group]="g.kind">
+                <tr class="group">
+                  <th scope="rowgroup" colspan="3">{{ g.label }}</th>
+                </tr>
+                @for (r of g.rows; track $index) {
+                  <tr data-testid="flow-row">
+                    <th scope="row">
+                      {{ r.concept }}
+                      @if (r.currency === 'USD') {
+                        <span class="badge">USD</span>
+                      }
+                    </th>
+                    <td class="num r" [class.negative]="r.brl < 0" [class.positive]="r.brl > 0">{{ r.brl | money }}</td>
+                    <td class="num r muted">{{ r.usd | money: 'USD' }}</td>
+                  </tr>
+                }
+              </tbody>
+            }
+            <tfoot>
+              <tr class="total" data-testid="flow-total">
+                <th scope="row" i18n="@@flow.total">Queda al mes</th>
+                <td class="num r" [class.negative]="flowNet().brl < 0" [class.positive]="flowNet().brl >= 0">{{ flowNet().brl | money }}</td>
+                <td class="num r" [class.negative]="flowNet().usd < 0">{{ flowNet().usd | money: 'USD' }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+    </div>
+  } @else {
+    <div class="loading"><mat-spinner diameter="40" /></div>
+  }
+}
 
 @if (summary.error()) {
   <div class="card empty-state" role="alert">
@@ -10,58 +155,60 @@
     <button mat-stroked-button type="button" (click)="summary.reload()" i18n="@@common.retry">Reintentar</button>
   </div>
 } @else if (data(); as s) {
-  <section class="kpi-grid" aria-label="Indicadores del mes" i18n-aria-label="@@dashboard.kpis">
-    <app-kpi-card
-      label="Balance"
-      i18n-label="@@kpi.balance"
-      icon="account_balance"
-      [value]="s.balance | money"
-      [secondary]="s.balance | dualMoney: s.fxUsd : 'usd'"
-      [tone]="s.balance >= 0 ? 'positive' : 'negative'"
-    />
-    <app-kpi-card
-      label="Gastos"
-      i18n-label="@@kpi.expenses"
-      icon="payments"
-      [value]="s.expenses | money"
-      [secondary]="s.expenses | dualMoney: s.fxUsd : 'usd'"
-    />
-    <app-kpi-card
-      label="Tasa de ahorro"
-      i18n-label="@@kpi.savingsRate"
-      icon="savings"
-      [value]="(s.savingsRate | percent: '1.0-1') ?? '—'"
-      [secondary]="'Ingresos ' + (s.income | money)"
-      [tone]="s.savingsRate >= 0.1 ? 'positive' : s.savingsRate < 0 ? 'negative' : 'warning'"
-    />
-    <app-kpi-card
-      label="Cuotas futuras"
-      i18n-label="@@kpi.futureInstallments"
-      icon="credit_score"
-      [value]="s.futureInstallments | money"
-      [secondary]="s.futureInstallments | dualMoney: s.fxUsd : 'usd'"
-      [tone]="s.futureInstallments > s.income ? 'warning' : 'neutral'"
-    />
-    @if (onlineShopping(); as online) {
+  @if (mode() === 'month') {
+    <section class="kpi-grid" aria-label="Indicadores del mes" i18n-aria-label="@@dashboard.kpis">
       <app-kpi-card
-        class="online-kpi"
-        label="Compras online"
-        i18n-label="@@kpi.onlineShopping"
-        icon="shopping_cart"
-        [value]="online.spent | money"
-        [secondary]="'Tope ' + (online.limit | money) + ' · ' + (online.pctUsed | percent: '1.0-0')"
-        [tone]="online.pctUsed > 1 ? 'negative' : online.pctUsed > online.expectedPct ? 'warning' : 'positive'"
+        label="Balance"
+        i18n-label="@@kpi.balance"
+        icon="account_balance"
+        [value]="s.balance | money"
+        [secondary]="s.balance | dualMoney: s.fxUsd : 'usd'"
+        [tone]="s.balance >= 0 ? 'positive' : 'negative'"
       />
-    } @else {
-      <app-kpi-card label="Compras online" i18n-label="@@kpi.onlineShopping" icon="shopping_cart" value="—" secondary="Sin tope definido" />
-    }
-  </section>
+      <app-kpi-card
+        label="Gastos"
+        i18n-label="@@kpi.expenses"
+        icon="payments"
+        [value]="s.expenses | money"
+        [secondary]="s.expenses | dualMoney: s.fxUsd : 'usd'"
+      />
+      <app-kpi-card
+        label="Tasa de ahorro"
+        i18n-label="@@kpi.savingsRate"
+        icon="savings"
+        [value]="(s.savingsRate | percent: '1.0-1') ?? '—'"
+        [secondary]="'Ingresos ' + (s.income | money)"
+        [tone]="s.savingsRate >= 0.1 ? 'positive' : s.savingsRate < 0 ? 'negative' : 'warning'"
+      />
+      <app-kpi-card
+        label="Cuotas futuras"
+        i18n-label="@@kpi.futureInstallments"
+        icon="credit_score"
+        [value]="s.futureInstallments | money"
+        [secondary]="s.futureInstallments | dualMoney: s.fxUsd : 'usd'"
+        [tone]="s.futureInstallments > s.income ? 'warning' : 'neutral'"
+      />
+      @if (onlineShopping(); as online) {
+        <app-kpi-card
+          class="online-kpi"
+          label="Compras online"
+          i18n-label="@@kpi.onlineShopping"
+          icon="shopping_cart"
+          [value]="online.spent | money"
+          [secondary]="'Tope ' + (online.limit | money) + ' · ' + (online.pctUsed | percent: '1.0-0')"
+          [tone]="online.pctUsed > 1 ? 'negative' : online.pctUsed > online.expectedPct ? 'warning' : 'positive'"
+        />
+      } @else {
+        <app-kpi-card label="Compras online" i18n-label="@@kpi.onlineShopping" icon="shopping_cart" value="—" secondary="Sin tope definido" />
+      }
+    </section>
+  }
 
   <div class="two-col">
     <section class="card budgets-card">
       <h2>
         @if (isCurrentMonth()) {
-          <span i18n="@@dashboard.thisMonth">Este mes</span>
+          <span i18n="@@dashboard.thisMonth">Este mes: gasto vs. tope</span>
         } @else {
           <span i18n="@@dashboard.budgetsMonth">Presupuestos del mes</span>
         }
@@ -107,10 +254,31 @@
 }
 
 <section class="card">
-  <h2 i18n="@@dashboard.trend">Tendencia de la tarjeta (12 meses)</h2>
+  <h2 i18n="@@dashboard.trend">Tarjeta por factura (12 meses)</h2>
   @if (trend.isLoading() && !trend.value().length) {
     <div class="loading"><mat-spinner diameter="32" /></div>
   } @else {
     <app-chart [options]="trendOptions()" [height]="300" />
   }
 </section>
+
+@if (mode() === 'normal') {
+  <section class="card" data-testid="net-worth">
+    <div class="card-head">
+      <h2 i18n="@@dashboard.netWorth">Patrimonio y deudas</h2>
+      <a mat-button routerLink="/patrimonio">
+        <span i18n="@@dashboard.manageAssets">Gestionar</span>
+        <mat-icon iconPositionEnd>chevron_right</mat-icon>
+      </a>
+    </div>
+    @if (assets.error()) {
+      <p class="empty-state" role="alert" i18n="@@dashboard.assetsError">No se pudo cargar el patrimonio.</p>
+    } @else if (assetList().length) {
+      <app-assets-table [assets]="assetList()" [fxUsd]="ov()?.fxUsd ?? data()?.fxUsd ?? null" />
+    } @else if (assets.isLoading()) {
+      <div class="loading"><mat-spinner diameter="32" /></div>
+    } @else {
+      <p class="empty-state" i18n="@@dashboard.noAssets">Aún no registraste activos ni deudas.</p>
+    }
+  </section>
+}

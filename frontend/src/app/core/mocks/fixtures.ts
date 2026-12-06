@@ -4,6 +4,7 @@
  */
 import {
   Account,
+  Asset,
   Budget,
   Category,
   CategoryRule,
@@ -74,10 +75,22 @@ export const DEMO_SCHEDULED_PAYMENTS: ScheduledPayment[] = [
   { id: 6, name: 'Luz', dayOfMonth: 18, amount: 210.3, currency: 'BRL', accountId: 4, type: 'UTILITY' },
   { id: 7, name: 'Internet + móvil', dayOfMonth: 20, amount: 159.9, currency: 'BRL', accountId: 4, type: 'SUBSCRIPTION' },
   { id: 8, name: 'Diners Demo', dayOfMonth: 25, amount: 1240, currency: 'BRL', accountId: 3, type: 'CARD_BILL' },
+  { id: 9, name: 'Freelance Demo (Ecuador)', dayOfMonth: 28, amount: 250, currency: 'USD', accountId: null, type: 'INCOME' },
 ];
 
 export const DEMO_STATEMENTS: StatementSummary[] = [
   { id: 1, accountId: 1, institution: 'SANTANDER', dueDate: '2026-11-07', closingDate: '2026-10-31', total: 5980.12, currency: 'BRL', transactionCount: 38, reconciled: true, warnings: [] },
   { id: 2, accountId: 2, institution: 'NUBANK', dueDate: '2026-11-15', closingDate: '2026-11-08', total: 1764.5, currency: 'BRL', transactionCount: 21, reconciled: true, warnings: [] },
   { id: 3, accountId: 3, institution: 'DINERS_EC', dueDate: '2026-11-25', closingDate: '2026-11-10', total: 245.6, currency: 'USD', transactionCount: 9, reconciled: false, warnings: ['Saldo anterior no encontrado; conciliación omitida (dato sintético).'] },
+];
+
+/** Invented assets and debts for the net-worth screen. Debts are negative. */
+export const DEMO_ASSETS: Asset[] = [
+  { id: 1, name: 'Reserva de emergencia (CDB Demo)', type: 'CASH', currency: 'BRL', value: 12000, liquidity: 'HIGH', updatedAt: '2026-12-01' },
+  { id: 2, name: 'Cuenta de ahorro Ecuador Demo', type: 'SAVINGS', currency: 'USD', value: 3200, liquidity: 'HIGH', updatedAt: '2026-12-01' },
+  { id: 3, name: 'Fondo indexado Demo', type: 'INVESTMENT', currency: 'USD', value: 9500, liquidity: 'MEDIUM', updatedAt: '2026-12-01' },
+  { id: 4, name: 'Acciones de la empresa Demo (RSU)', type: 'INVESTMENT', currency: 'USD', value: 6000, liquidity: 'VESTING', updatedAt: '2026-12-01' },
+  { id: 5, name: 'Previdência privada Demo', type: 'RETIREMENT', currency: 'BRL', value: 42000, liquidity: 'LOW', updatedAt: '2026-12-01' },
+  { id: 6, name: 'Préstamo estudiantil Demo', type: 'DEBT', currency: 'USD', value: -4200, liquidity: 'DEBT', updatedAt: '2026-12-01' },
+  { id: 7, name: 'Préstamo personal Demo', type: 'DEBT', currency: 'BRL', value: -6500, liquidity: 'DEBT', updatedAt: '2026-12-01' },
 ];

@@ -1,7 +1,9 @@
 import {
   AccountType,
+  AssetType,
   Category,
   Institution,
+  Liquidity,
   ScheduledPaymentType,
   TransactionKind,
 } from './api.models';
@@ -81,4 +83,20 @@ export const PAYMENT_TYPE_LABELS: Record<ScheduledPaymentType, string> = {
   SUBSCRIPTION: $localize`:@@paymentType.SUBSCRIPTION:Suscripción`,
   INCOME: $localize`:@@paymentType.INCOME:Ingreso`,
   OTHER: $localize`:@@paymentType.OTHER:Otro`,
+};
+
+export const ASSET_TYPE_LABELS: Record<AssetType, string> = {
+  CASH: $localize`:@@assetType.CASH:Efectivo`,
+  SAVINGS: $localize`:@@assetType.SAVINGS:Ahorro`,
+  RETIREMENT: $localize`:@@assetType.RETIREMENT:Jubilación`,
+  INVESTMENT: $localize`:@@assetType.INVESTMENT:Inversión`,
+  DEBT: $localize`:@@assetType.DEBT:Deuda`,
+};
+
+export const LIQUIDITY_LABELS: Record<Liquidity, string> = {
+  HIGH: $localize`:@@liquidity.HIGH:Alta`,
+  MEDIUM: $localize`:@@liquidity.MEDIUM:Media`,
+  LOW: $localize`:@@liquidity.LOW:Baja`,
+  VESTING: $localize`:@@liquidity.VESTING:Vesting`,
+  DEBT: $localize`:@@liquidity.DEBT:Deuda`,
 };

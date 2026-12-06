@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../config/api-base-url';
 import { AccountsApi } from './accounts.api';
+import { AssetsApi } from './assets.api';
 import { BudgetsApi } from './budgets.api';
 import { CategoryRulesApi } from './category-rules.api';
 import { DashboardApi } from './dashboard.api';
@@ -50,6 +51,37 @@ describe('API services', () => {
       const req = http.expectOne((r) => r.url === `${BASE}/dashboard/trend`);
       expect(req.request.params.get('months')).toBe('12');
       req.flush([]);
+    });
+  });
+
+  describe('DashboardApi.overview', () => {
+    it('requests the overview with months=4 by default or the given months', () => {
+      const api = TestBed.inject(DashboardApi);
+      api.overview().subscribe();
+      http.expectOne(`${BASE}/dashboard/overview?months=4`).flush({});
+      api.overview(12).subscribe((o) => expect(o.fxUsd).toBe(5.05));
+      const req = http.expectOne((r) => r.url === `${BASE}/dashboard/overview`);
+      expect(req.request.params.get('months')).toBe('12');
+      req.flush({ fxUsd: 5.05 });
+    });
+  });
+
+  describe('AssetsApi', () => {
+    it('supports CRUD on /assets', () => {
+      const api = TestBed.inject(AssetsApi);
+      const input = { name: 'Préstamo', type: 'DEBT' as const, currency: 'USD' as const, value: -400, liquidity: 'DEBT' as const };
+      api.list().subscribe((list) => expect(list).toHaveLength(1));
+      http.expectOne({ method: 'GET', url: `${BASE}/assets` }).flush([{ id: 1, ...input, updatedAt: '2026-12-01' }]);
+      api.create(input).subscribe((a) => expect(a.id).toBe(2));
+      const post = http.expectOne({ method: 'POST', url: `${BASE}/assets` });
+      expect(post.request.body).toEqual(input);
+      post.flush({ id: 2, ...input, updatedAt: '2026-12-06' }, { status: 201, statusText: 'Created' });
+      api.update(2, { ...input, value: -300 }).subscribe();
+      const put = http.expectOne({ method: 'PUT', url: `${BASE}/assets/2` });
+      expect(put.request.body.value).toBe(-300);
+      put.flush({ id: 2, ...input, value: -300, updatedAt: '2026-12-06' });
+      api.delete(2).subscribe();
+      http.expectOne({ method: 'DELETE', url: `${BASE}/assets/2` }).flush(null, { status: 204, statusText: 'No Content' });
     });
   });
 

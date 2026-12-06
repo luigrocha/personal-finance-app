@@ -108,3 +108,25 @@ Rules:
 - `cutBack.items`: for every budget whose category average (card transactions in the period, by category, averaged over `months`, plus fixed lines mapped to that category) exceeds the limit; sorted by savings desc. `balanceWithCaps` = balance + totalSavings.
 - `kpis.netWorth` = sum of all assets in base currency; `liquidAssets` = assets with liquidity HIGH; `reserveMonths` = liquidAssets / normalMonth.expenses (2 decimals); `futureInstallments` as in /dashboard/month.
 - All amounts in base currency (BRL) unless the field says `Original`; USD converted with `fxUsd`.
+
+---
+
+# v1.2 additions — "mark as paid" and payment register export
+
+## Payment records
+A payment record says that a scheduled payment was paid (or an income received) for a given month.
+```json
+{ "id": 7, "scheduledPaymentId": 3, "name": "Rent", "period": "2026-12", "paidOn": "2026-12-06",
+  "amount": 2300.00, "currency": "BRL", "fromAssetId": 1, "note": null }
+```
+- `GET /payment-records?month=2026-12` → `PaymentRecord[]` for that period (default: current month).
+- `POST /scheduled-payments/{id}/pay` body `{ "paidOn": "2026-12-06", "amount": 2300.00, "period": "2026-12", "fromAssetId": 1, "note": "optional" }`
+  → `201 PaymentRecord`. All body fields optional: `paidOn` defaults to today, `amount` to the scheduled amount, `period` to the month of `paidOn`, `fromAssetId` to none.
+  One record per scheduled payment and period: a second POST for the same pair → `409`.
+  When `fromAssetId` is given, the asset value is adjusted in the asset's currency (converted with the FX rate if needed): decreased for outflows, increased for INCOME. Debts are not touched automatically.
+- `DELETE /payment-records/{id}` → `204` and reverts the asset adjustment if one was made.
+- `GET /scheduled-payments` items gain `"paidThisMonth": { "recordId": 7, "paidOn": "2026-12-06" } | null` (current month).
+
+## Register export (for syncing with other tools)
+- `GET /payment-records/export.csv` → `text/csv` with header `period,paid_on,name,type,amount,currency` (all records, newest first).
+- If the property `app.export.dir` is set, the backend also writes that same CSV to `<dir>/registro_pagos.csv` after every create/delete (best effort; failures are logged, never fail the request).

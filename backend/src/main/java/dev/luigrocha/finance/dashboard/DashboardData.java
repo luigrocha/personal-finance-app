@@ -30,6 +30,8 @@ import org.springframework.stereotype.Component;
 @Component
 class DashboardData {
 
+    private static final java.util.List<String> FOOD_HINTS = java.util.List.of("comida", "food", "alimenta", "refei", "meal");
+
     private final AccountService accounts;
     private final TransactionRepository transactions;
     private final StatementRepository statements;
@@ -137,7 +139,14 @@ class DashboardData {
             case RENT -> Category.RENT;
             case UTILITY -> Category.UTILITIES;
             case SUBSCRIPTION -> Category.SUBSCRIPTIONS;
-            default -> p.getName().toLowerCase(Locale.ROOT).contains("condom") ? Category.CONDO : Category.OTHER;
+            default -> {
+                String name = p.getName().toLowerCase(Locale.ROOT);
+                if (name.contains("condom")) {
+                    yield Category.CONDO;
+                }
+                // meal/food benefit cards (e.g. VR/VA) spent outside the imported statements
+                yield FOOD_HINTS.stream().anyMatch(name::contains) ? Category.GROCERIES : Category.OTHER;
+            }
         };
     }
 

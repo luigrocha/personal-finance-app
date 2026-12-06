@@ -7,15 +7,15 @@
 
 <form class="card filters" [formGroup]="filters" aria-label="Filtros" i18n-aria-label="@@transactions.filters">
   <div class="form-row">
-    <mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@transactions.from">Desde</mat-label>
       <input matInput type="date" formControlName="from" />
     </mat-form-field>
-    <mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@transactions.to">Hasta</mat-label>
       <input matInput type="date" formControlName="to" />
     </mat-form-field>
-    <mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@transactions.account">Cuenta</mat-label>
       <mat-select formControlName="accountId">
         <mat-option [value]="null" i18n="@@common.all">Todas</mat-option>
@@ -24,7 +24,7 @@
         }
       </mat-select>
     </mat-form-field>
-    <mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@transactions.category">Categoría</mat-label>
       <mat-select formControlName="category">
         <mat-option [value]="null" i18n="@@common.allF">Todas</mat-option>

@@ -95,3 +95,22 @@ test('trips: log an expense and see the trip update', async ({ page }) => {
   await expect(page.locator('[data-expense]')).toHaveCount(5);
   await expect(page.locator('[data-expense]').first()).toContainText('Taxi E2E');
 });
+
+test('keyboard shortcuts and the review badge', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'keyboard shortcuts are for desktop');
+  await page.goto('/');
+  await expect(page.getByTestId('nav-review-badge')).toBeVisible();
+  await page.keyboard.press('g');
+  await page.keyboard.press('r');
+  await expect(page).toHaveURL(/\/revisar$/);
+  await page.keyboard.press('?');
+  await expect(page.getByRole('heading', { name: 'Atajos de teclado' })).toBeVisible();
+});
+
+test('mobile: "Más" opens the full menu', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'bottom bar is mobile only');
+  await page.goto('/');
+  await page.getByTestId('nav-more').click();
+  await page.getByRole('link', { name: 'Viajes' }).click();
+  await expect(page).toHaveURL(/\/viajes$/);
+});

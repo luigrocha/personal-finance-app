@@ -54,14 +54,14 @@ export function toGoalInput(v: GoalFormValue): GoalInput {
     </h2>
     <form [formGroup]="form" (ngSubmit)="save()">
       <mat-dialog-content class="fields">
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@goals.name">Nombre</mat-label>
           <input matInput formControlName="name" maxlength="120" data-testid="goal-name" />
           @if (form.controls.name.hasError('required')) {
             <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
           }
         </mat-form-field>
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@goals.kind">Tipo</mat-label>
           <mat-select formControlName="kind" data-testid="goal-kind">
             <mat-option value="SAVINGS" i18n="@@goals.kindSavings">Ahorro para algo (monto fijo)</mat-option>
@@ -70,21 +70,21 @@ export function toGoalInput(v: GoalFormValue): GoalInput {
         </mat-form-field>
 
         @if (form.controls.kind.value === 'EMERGENCY') {
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@goals.months">Meses de gasto a cubrir</mat-label>
             <input matInput type="number" min="1" max="24" step="1" formControlName="targetMonths" data-testid="goal-months" />
             <mat-hint i18n="@@goals.monthsHint">Se calcula con el gasto de un mes normal (promedio de 3 meses), en R$.</mat-hint>
           </mat-form-field>
         } @else {
           <div class="row">
-            <mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label i18n="@@goals.currency">Moneda</mat-label>
               <mat-select formControlName="currency">
                 <mat-option value="BRL">BRL</mat-option>
                 <mat-option value="USD">USD</mat-option>
               </mat-select>
             </mat-form-field>
-            <mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label i18n="@@goals.target">Monto objetivo</mat-label>
               <span matTextPrefix>{{ prefix() }}&nbsp;</span>
               <input matInput type="number" inputmode="decimal" min="0.01" step="0.01" formControlName="targetAmount" data-testid="goal-target" />
@@ -95,13 +95,13 @@ export function toGoalInput(v: GoalFormValue): GoalInput {
           </div>
         }
 
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@goals.date">Fecha objetivo (opcional)</mat-label>
           <input matInput type="date" formControlName="targetDate" data-testid="goal-date" />
           <mat-hint i18n="@@goals.dateHint">Con fecha, la app calcula cuánto apartar por mes.</mat-hint>
         </mat-form-field>
 
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@goals.asset">Seguir el valor de un activo (opcional)</mat-label>
           <mat-select formControlName="assetId">
             <mat-option [value]="null" i18n="@@goals.noAsset">Ninguno: lo registro a mano</mat-option>
@@ -115,7 +115,7 @@ export function toGoalInput(v: GoalFormValue): GoalInput {
         </mat-form-field>
 
         @if (form.controls.kind.value === 'SAVINGS' && !form.controls.assetId.value) {
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@goals.saved">Ya ahorrado</mat-label>
             <span matTextPrefix>{{ prefix() }}&nbsp;</span>
             <input matInput type="number" inputmode="decimal" min="0" step="0.01" formControlName="savedAmount" />

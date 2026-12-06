@@ -1,11 +1,13 @@
 import { Routes } from '@angular/router';
+import { DashboardPage } from './features/dashboard/dashboard-page';
 
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
     title: $localize`:@@title.dashboard:Resumen`,
-    loadComponent: () => import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
+    // Eager: it is the landing page, so loading it with main saves one round trip before the first paint.
+    component: DashboardPage,
   },
   {
     path: 'import',

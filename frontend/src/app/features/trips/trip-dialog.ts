@@ -27,20 +27,20 @@ export const DEFAULT_TRIP_LINES = ['Comida y salidas', 'Transporte', 'Regalos', 
     </h2>
     <form [formGroup]="form" (ngSubmit)="save()">
       <mat-dialog-content class="fields">
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@trips.name">Nombre</mat-label>
           <input matInput formControlName="name" maxlength="120" data-testid="trip-name" />
         </mat-form-field>
         <div class="row">
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@trips.start">Desde</mat-label>
             <input matInput type="date" formControlName="startDate" data-testid="trip-start" />
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@trips.end">Hasta</mat-label>
             <input matInput type="date" formControlName="endDate" data-testid="trip-end" />
           </mat-form-field>
-          <mat-form-field class="cur">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cur">
             <mat-label i18n="@@trips.currency">Moneda</mat-label>
             <mat-select formControlName="currency">
               <mat-option value="USD">USD</mat-option>
@@ -55,11 +55,11 @@ export const DEFAULT_TRIP_LINES = ['Comida y salidas', 'Transporte', 'Regalos', 
         <div formArrayName="lines" class="lines">
           @for (line of lines.controls; track line; let i = $index) {
             <div class="line" [formGroupName]="i">
-              <mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label i18n="@@trips.lineName">Rubro</mat-label>
                 <input matInput formControlName="name" maxlength="120" [attr.data-testid]="'line-name-' + i" />
               </mat-form-field>
-              <mat-form-field class="limit">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="limit">
                 <mat-label i18n="@@trips.lineLimit">Tope</mat-label>
                 <input matInput type="number" inputmode="decimal" min="0.01" step="0.01" formControlName="limit" [attr.data-testid]="'line-limit-' + i" />
               </mat-form-field>

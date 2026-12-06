@@ -5,7 +5,7 @@
 <form class="card" [formGroup]="form" (ngSubmit)="submit()">
   <h2 i18n="@@import.formTitle">Subir PDF de la factura</h2>
   <div class="form-row">
-    <mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@import.institution">Institución</mat-label>
       <mat-select formControlName="institution" (selectionChange)="onInstitutionChange()">
         @for (inst of institutions; track inst) {
@@ -17,7 +17,7 @@
       }
     </mat-form-field>
 
-    <mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@import.account">Cuenta</mat-label>
       <mat-select formControlName="accountId">
         @for (acc of accountOptions(); track acc.id) {

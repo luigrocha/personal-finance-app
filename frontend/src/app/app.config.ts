@@ -7,7 +7,6 @@ import {
   isDevMode,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling, withViewTransitions } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -35,7 +34,8 @@ export const appConfig: ApplicationConfig = {
     provideEchartsCore({ echarts: () => import('./core/config/echarts').then((m) => m.default) }),
     { provide: LOCALE_ID, useValue: 'es' },
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-outlined' } },
-    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline', subscriptSizing: 'dynamic' } },
+    // Form fields set appearance="outline" in the templates: a MAT_FORM_FIELD_DEFAULT_OPTIONS provider here would
+    // pull MatFormField and @angular/forms into the initial bundle.
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

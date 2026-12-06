@@ -9,7 +9,7 @@
 <form class="card" [formGroup]="form" (ngSubmit)="add()">
   <h2 i18n="@@rules.new">Nueva regla</h2>
   <div class="form-row">
-    <mat-form-field class="pattern">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pattern">
       <mat-label i18n="@@rules.pattern">Patrón (regex)</mat-label>
       <input matInput formControlName="pattern" placeholder="AMAZON|SHOPEE" autocapitalize="characters" spellcheck="false" />
       @if (form.controls.pattern.hasError('regex')) {
@@ -18,7 +18,7 @@
         <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
       }
     </mat-form-field>
-    <mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@rules.category">Categoría</mat-label>
       <mat-select formControlName="category">
         @for (c of categories; track c) {
@@ -29,13 +29,13 @@
         <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
       }
     </mat-form-field>
-    <mat-form-field class="priority">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="priority">
       <mat-label i18n="@@rules.priority">Prioridad</mat-label>
       <input matInput type="number" inputmode="numeric" min="0" formControlName="priority" />
     </mat-form-field>
   </div>
   <div class="form-row tester">
-    <mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@rules.try">Probar con una descripción</mat-label>
       <input matInput [formControl]="sample" placeholder="LOJA ONLINE ACME" />
       @if (sampleMatches() !== null) {

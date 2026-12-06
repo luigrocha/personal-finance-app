@@ -106,7 +106,7 @@ const todayIso = () => {
           <section class="card">
             <h2 i18n="@@trips.addExpense">Anotar un gasto</h2>
             <form [formGroup]="expenseForm" (ngSubmit)="addExpense(t)" class="expense-form">
-              <mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label i18n="@@trips.line">Rubro</mat-label>
                 <mat-select formControlName="lineId" data-testid="expense-line">
                   @for (l of t.lines; track l.id) {
@@ -114,16 +114,16 @@ const todayIso = () => {
                   }
                 </mat-select>
               </mat-form-field>
-              <mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label i18n="@@trips.amount">Monto</mat-label>
                 <span matTextPrefix>{{ t.currency === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
                 <input matInput type="number" inputmode="decimal" min="0.01" step="0.01" formControlName="amount" data-testid="expense-amount" />
               </mat-form-field>
-              <mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label i18n="@@trips.what">Qué fue</mat-label>
                 <input matInput formControlName="description" maxlength="255" data-testid="expense-description" />
               </mat-form-field>
-              <mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label i18n="@@trips.date">Fecha</mat-label>
                 <input matInput type="date" formControlName="date" [min]="t.startDate" [max]="t.endDate" />
               </mat-form-field>

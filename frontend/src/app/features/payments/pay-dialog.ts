@@ -37,14 +37,14 @@ export interface PayDialogData {
       <mat-dialog-content class="fields">
         <p class="muted subtitle">{{ data.payment.name }} · {{ data.payment.amount | money: data.payment.currency }}</p>
         <div class="row">
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@pay.date">Fecha</mat-label>
             <input matInput type="date" formControlName="paidOn" data-testid="pay-date" />
             @if (form.controls.paidOn.invalid) {
               <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
             }
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@pay.amount">Monto</mat-label>
             <span matTextPrefix>{{ data.payment.currency === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
             <input matInput type="number" inputmode="decimal" min="0" step="0.01" formControlName="amount" data-testid="pay-amount" />
@@ -53,7 +53,7 @@ export interface PayDialogData {
             }
           </mat-form-field>
         </div>
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ assetLabel }}</mat-label>
           <mat-select formControlName="fromAssetId" data-testid="pay-asset">
             <mat-option [value]="null" i18n="@@pay.noAsset">— No ajustar ningún activo —</mat-option>
@@ -62,7 +62,7 @@ export interface PayDialogData {
             }
           </mat-select>
         </mat-form-field>
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@pay.note">Nota (opcional)</mat-label>
           <input matInput formControlName="note" maxlength="200" data-testid="pay-note" />
         </mat-form-field>

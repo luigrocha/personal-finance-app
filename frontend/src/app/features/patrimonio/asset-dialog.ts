@@ -48,7 +48,7 @@ export function toAssetInput(value: { name: string; type: AssetType; currency: C
     </h2>
     <form [formGroup]="form" (ngSubmit)="save()" id="asset-form">
       <mat-dialog-content class="fields">
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@assets.name">Nombre</mat-label>
           <input matInput formControlName="name" maxlength="80" />
           @if (form.controls.name.hasError('required')) {
@@ -56,7 +56,7 @@ export function toAssetInput(value: { name: string; type: AssetType; currency: C
           }
         </mat-form-field>
         <div class="row">
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@assets.type">Tipo</mat-label>
             <mat-select formControlName="type" (selectionChange)="onTypeChange($event.value)">
               @for (t of types; track t) {
@@ -64,7 +64,7 @@ export function toAssetInput(value: { name: string; type: AssetType; currency: C
               }
             </mat-select>
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@assets.liquidity">Liquidez</mat-label>
             <mat-select formControlName="liquidity">
               @for (l of liquidities; track l) {
@@ -74,14 +74,14 @@ export function toAssetInput(value: { name: string; type: AssetType; currency: C
           </mat-form-field>
         </div>
         <div class="row">
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@assets.currency">Moneda</mat-label>
             <mat-select formControlName="currency">
               <mat-option value="BRL">BRL</mat-option>
               <mat-option value="USD">USD</mat-option>
             </mat-select>
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@assets.value">Valor</mat-label>
             <span matTextPrefix>{{ form.controls.currency.value === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
             <input matInput type="number" inputmode="decimal" min="0" step="0.01" formControlName="value" />

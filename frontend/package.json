@@ -10,10 +10,11 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:ci": "ng test --watch=false",
-    "lint": "ng lint",
+    "lint": "ng lint && npm run -s check:icons",
     "extract-i18n": "ng extract-i18n --output-path src/locale",
     "build:demo": "ng build --configuration demo",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check:icons": "node scripts/check-icons.mjs"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

@@ -32,7 +32,7 @@ export interface PaymentDialogData {
     </h2>
     <form [formGroup]="form" (ngSubmit)="save()" id="payment-form">
       <mat-dialog-content class="fields">
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@payments.name">Nombre</mat-label>
           <input matInput formControlName="name" maxlength="80" />
           @if (form.controls.name.hasError('required')) {
@@ -40,14 +40,14 @@ export interface PaymentDialogData {
           }
         </mat-form-field>
         <div class="row">
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@payments.day">Día del mes</mat-label>
             <input matInput type="number" inputmode="numeric" min="1" max="31" formControlName="dayOfMonth" />
             @if (form.controls.dayOfMonth.invalid) {
               <mat-error i18n="@@payments.dayError">Entre 1 y 31</mat-error>
             }
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@payments.amount">Monto</mat-label>
             <span matTextPrefix>{{ form.controls.currency.value === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
             <input matInput type="number" inputmode="decimal" min="0" step="0.01" formControlName="amount" />
@@ -57,7 +57,7 @@ export interface PaymentDialogData {
           </mat-form-field>
         </div>
         <div class="row">
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@payments.type">Tipo</mat-label>
             <mat-select formControlName="type">
               @for (t of types; track t) {
@@ -65,7 +65,7 @@ export interface PaymentDialogData {
               }
             </mat-select>
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@payments.currency">Moneda</mat-label>
             <mat-select formControlName="currency">
               <mat-option value="BRL">BRL</mat-option>
@@ -73,7 +73,7 @@ export interface PaymentDialogData {
             </mat-select>
           </mat-form-field>
         </div>
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@payments.account">Cuenta (opcional)</mat-label>
           <mat-select formControlName="accountId">
             <mat-option [value]="null">—</mat-option>

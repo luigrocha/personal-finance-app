@@ -217,6 +217,7 @@ describe('DashboardPage', () => {
     const previous = shiftYearMonth(month, -1);
     http.expectOne(`/api/dashboard/month?month=${previous}`).flush(aMonthSummary({ month: previous, budgets: [] }));
     await fixture.whenStable();
+    await renderDeferred();
     expect(el.querySelectorAll('[data-testid="budget-row"]')).toHaveLength(0);
     expect(el.textContent).toContain('Aún no hay presupuestos');
   });

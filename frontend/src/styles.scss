@@ -185,3 +185,40 @@ h1, h2, h3 { margin: 0; }
   border-radius: 12px;
   background: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
 }
+
+/* Reserved space for a whole section loaded with @defer (on viewport). */
+.section-placeholder {
+  width: 100%;
+  margin-bottom: var(--pf-gap);
+}
+
+/* Skeleton placeholders: same boxes as the final content, with a soft shimmer. */
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  &.tall { min-height: 300px; margin-bottom: var(--pf-gap); }
+}
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent) 0%,
+    color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent) 50%,
+    color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: pf-shimmer 1.4s ease-in-out infinite;
+  &.line { height: 14px; width: 70%; }
+  &.short { width: 40%; }
+  &.big { height: 28px; width: 60%; }
+  &.block { flex: 1; min-height: 220px; width: 100%; }
+}
+@keyframes pf-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

@@ -10,22 +10,29 @@
       <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
       <span i18n="@@app.name">Finanzas personales</span>
     </div>
-    <mat-nav-list>
-      @for (item of navItems; track item.path) {
-        <a
-          mat-list-item
-          [routerLink]="item.path"
-          routerLinkActive
-          #rla="routerLinkActive"
-          [activated]="rla.isActive"
-          [routerLinkActiveOptions]="{ exact: item.path === '/' }"
-          (click)="isHandset() && drawer.close()"
-        >
-          <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
-          <span matListItemTitle>{{ item.label }}</span>
-        </a>
+    <!-- Plain links instead of mat-nav-list: MatList pulls @angular/forms into the initial bundle. -->
+    <nav class="side-nav" aria-label="Secciones" i18n-aria-label="@@app.sections">
+      @for (group of navGroups; track group.id) {
+        <h2 class="nav-group">{{ group.label }}</h2>
+        @for (item of itemsOf(group.id); track item.path) {
+          <a
+            class="nav-item"
+            [routerLink]="item.path"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+            (click)="isHandset() && drawer.close()"
+          >
+            <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+            <span class="label">{{ item.label }}</span>
+            @if (item.reviewBadge && reviewCount() > 0) {
+              <span class="badge" data-testid="nav-review-badge" [attr.aria-label]="reviewCount() + ' por revisar'">{{ reviewCount() }}</span>
+            }
+          </a>
+        }
       }
-    </mat-nav-list>
+    </nav>
+    <p class="shortcut-hint" i18n="@@app.shortcutHint">Atajos: pulsa <kbd>?</kbd></p>
   </mat-sidenav>
 
   <mat-sidenav-content class="content">
@@ -37,7 +44,7 @@
       }
       <span class="title" i18n="@@app.name">Finanzas personales</span>
       @if (mockMode) {
-        <span class="demo-chip" matTooltip="Datos sintéticos en memoria (sin backend)" i18n-matTooltip="@@app.mockTooltip" i18n="@@app.mockChip">Demo</span>
+        <span class="demo-chip" title="Datos sintéticos en memoria (sin backend)" i18n-title="@@app.mockTooltip" i18n="@@app.mockChip">Demo</span>
       }
       <span class="spacer"></span>
       <button
@@ -67,10 +74,19 @@
             [routerLinkActiveOptions]="{ exact: item.path === '/' }"
             ariaCurrentWhenActive="page"
           >
-            <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+            <span class="icon-wrap">
+              <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+              @if (item.reviewBadge && reviewCount() > 0) {
+                <span class="dot-badge" aria-hidden="true">{{ reviewCount() > 99 ? '99+' : reviewCount() }}</span>
+              }
+            </span>
             <span>{{ item.label }}</span>
           </a>
         }
+        <button type="button" class="more" (click)="drawer.open()" data-testid="nav-more">
+          <span class="icon-wrap"><mat-icon aria-hidden="true">menu</mat-icon></span>
+          <span i18n="@@app.more">Más</span>
+        </button>
       </nav>
     }
   </mat-sidenav-content>

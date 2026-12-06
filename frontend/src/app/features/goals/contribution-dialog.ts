@@ -21,7 +21,7 @@ import { Goal } from '../../core/models';
           <mat-button-toggle value="in" i18n="@@goals.deposit">Aportar</mat-button-toggle>
           <mat-button-toggle value="out" i18n="@@goals.withdraw">Retirar</mat-button-toggle>
         </mat-button-toggle-group>
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@goals.amount">Monto</mat-label>
           <span matTextPrefix>{{ goal.currency === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
           <input matInput type="number" inputmode="decimal" min="0.01" step="0.01" [formControl]="amount" data-testid="contribution-amount" />

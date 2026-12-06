@@ -24,7 +24,7 @@
           </div>
         </div>
       </div>
-      <mat-form-field class="limit-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="limit-field">
         <mat-label i18n="@@budgets.cap">Tope mensual</mat-label>
         <span matTextPrefix>R$&nbsp;</span>
         <input matInput type="number" inputmode="decimal" min="0" step="10" [formControl]="control(row.category)" />

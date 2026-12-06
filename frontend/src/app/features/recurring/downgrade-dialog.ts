@@ -16,12 +16,12 @@ import { RecurringCharge } from '../../core/models';
     <form (ngSubmit)="save()">
       <mat-dialog-content class="fields">
         <p class="muted" i18n="@@rec.downgradeNow">Hoy pagas {{ charge.amount }} {{ charge.currency }} al mes.</p>
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@rec.newPrice">Precio del plan nuevo</mat-label>
           <span matTextPrefix>{{ charge.currency === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
           <input matInput type="number" inputmode="decimal" min="0" step="0.01" [formControl]="amount" data-testid="downgrade-amount" />
         </mat-form-field>
-        <mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@rec.note">Nota (opcional)</mat-label>
           <input matInput [formControl]="note" maxlength="255" />
         </mat-form-field>

@@ -1,11 +1,23 @@
 import { HttpErrorResponse, HttpEvent, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
-import { inject } from '@angular/core';
-import { Observable, delay, dematerialize, materialize, of, throwError } from 'rxjs';
+import { Injector, inject } from '@angular/core';
+import { Observable, defer, delay, dematerialize, from, materialize, of, switchMap, throwError } from 'rxjs';
 import { API_BASE_URL } from '../config/api-base-url';
-import { MockBackend } from '../mocks/mock-backend';
+import type { MockBackend } from '../mocks/mock-backend';
 
 /** Simulated network latency, small enough to keep the demo snappy. */
-const LATENCY_MS = 250;
+const LATENCY_MS = 120;
+
+/**
+ * The mock backend and its synthetic data are loaded on the first request, in their own chunk, so they do not
+ * weigh on the initial bundle of the demo.
+ */
+let backendModule: Promise<typeof import('../mocks/mock-backend')> | null = null;
+const loadBackend = () => (backendModule ??= import('../mocks/mock-backend'));
+
+/** Starts downloading the mock chunk as soon as the app boots, in parallel with the first route. */
+export function preloadMockBackend(): void {
+  void loadBackend();
+}
 
 /**
  * Answers every request to the API base URL from the in-memory {@link MockBackend}.
@@ -16,7 +28,13 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(baseUrl)) {
     return next(req);
   }
-  const backend = inject(MockBackend);
+  const injector = inject(Injector);
+  return from(loadBackend()).pipe(
+    switchMap((m) => defer(() => answer(injector.get(m.MockBackend), req, baseUrl))),
+  );
+};
+
+function answer(backend: MockBackend, req: Parameters<HttpInterceptorFn>[0], baseUrl: string): Observable<HttpEvent<unknown>> {
   const params: Record<string, string | null> = {};
   for (const key of req.params.keys()) {
     params[key] = req.params.get(key);
@@ -43,4 +61,4 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
         );
   // materialize/dematerialize so the delay also applies to errors.
   return result$.pipe(materialize(), delay(LATENCY_MS), dematerialize());
-};
+}

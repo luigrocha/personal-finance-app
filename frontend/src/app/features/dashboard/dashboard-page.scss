@@ -152,12 +152,47 @@
 }
 
 .paid-line {
+  height: 28px;
+  margin: 0 0 16px;
+  font: var(--mat-sys-body-medium);
+}
+
+.paid-line-inner {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 16px;
-  font: var(--mat-sys-body-medium);
 
   mat-icon { color: var(--mat-sys-primary); }
   a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+}
+
+.projection {
+  margin-bottom: var(--pf-gap);
+
+  .proj-lead {
+    margin: 0 0 8px;
+    font: var(--mat-sys-body-large);
+    &.is-negative { color: var(--pf-negative); font-weight: 500; }
+  }
+
+  .proj-events {
+    list-style: none;
+    margin: 12px 0 8px;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+
+    li {
+      display: grid;
+      grid-template-columns: 72px 1fr auto;
+      gap: 12px;
+      font: var(--mat-sys-body-medium);
+      font-variant-numeric: tabular-nums;
+    }
+    .when { color: var(--mat-sys-on-surface-variant); }
+    li.overdue .when { color: var(--pf-negative); font-weight: 500; }
+    .amount { text-align: right; }
+  }
+
+  .small { font: var(--mat-sys-body-small); margin: 0; }
 }

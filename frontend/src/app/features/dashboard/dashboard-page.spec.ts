@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import type { Projection } from '../../core/models';
 import { aMonthSummary, anOverview, someAssets } from '../../../testing/fixtures';
 import { API_BASE_URL } from '../../core/config/api-base-url';
 import { Chart } from '../../shared/components/chart/chart';
@@ -35,12 +36,23 @@ describe('DashboardPage', () => {
   let el: HTMLElement;
   const month = currentYearMonth();
 
+  beforeAll(() => {
+    // jsdom has no IntersectionObserver; @defer (on viewport) needs one.
+    globalThis.IntersectionObserver ??= class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      takeRecords = vi.fn(() => []);
+    } as unknown as typeof IntersectionObserver;
+  });
+
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [DashboardPage],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_BASE_URL, useValue: '/api' }],
     });
     TestBed.overrideComponent(DashboardPage, { remove: { imports: [Chart] }, add: { imports: [ChartStub] } });
+    await TestBed.compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(DashboardPage);
     el = fixture.nativeElement;
@@ -55,10 +67,20 @@ describe('DashboardPage', () => {
     http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
     http.expectOne('/api/assets').flush(someAssets());
     http.expectOne('/api/scheduled-payments').flush(SCHEDULED);
+    http.expectOne('/api/dashboard/projection?days=90').flush(PROJECTION);
     http.expectOne('/api/dashboard/trend?months=12').flush([
       { month, total: 100, installmentsPrevious: 50, installmentsNew: 20, upfront: 30 },
     ]);
     await fixture.whenStable();
+    await renderDeferred();
+  }
+
+  /** Charts sit in @defer blocks (on viewport / idle): render them so the tests can see the stubs. */
+  async function renderDeferred() {
+    for (const block of await fixture.getDeferBlocks()) {
+      await block.render(DeferBlockState.Complete);
+    }
+    fixture.detectChanges();
   }
 
   /** Clicks a mode toggle. Switching to "normal" issues requests, so the caller flushes and awaits. */
@@ -75,17 +97,17 @@ describe('DashboardPage', () => {
       const kpis = Array.from(el.querySelectorAll<HTMLElement>('app-kpi-card[data-kpi]'));
       expect(kpis.map((k) => k.dataset['kpi'])).toEqual([
         'balance',
+        'reserveMonths',
         'savingsRate',
         'onlineShopping',
         'futureInstallments',
-        'reserveMonths',
         'netWorth',
       ]);
       expect(kpis[0].textContent).toContain('Saldo mensual (Brasil + Ecuador)');
       expect(kpis[0].textContent).toContain('-R$ 2.048,00');
       expect(kpis[0].textContent).toContain('≈ -US$ 409,60');
       expect(kpis[0].getAttribute('data-tone')).toBe('negative');
-      expect(kpis[2].textContent).toContain('Tope: R$ 300'); // cap from the ONLINE_SHOPPING budget
+      expect(kpis[3].textContent).toContain('Tope: R$ 300'); // cap from the ONLINE_SHOPPING budget
       expect(kpis[5].getAttribute('data-tone')).toBe('positive');
     });
 
@@ -141,6 +163,7 @@ describe('DashboardPage', () => {
     await selectMode('normal');
     http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
     http.expectOne('/api/assets').flush(someAssets());
+    http.expectOne('/api/dashboard/projection?days=90').flush(PROJECTION);
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="lead"]')).not.toBeNull();
     expect(el.querySelector('app-month-picker')).toBeNull();
@@ -202,6 +225,7 @@ describe('DashboardPage', () => {
     http.expectOne('/api/dashboard/overview?months=4').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
     http.expectOne('/api/assets').flush([]);
     http.expectOne('/api/scheduled-payments').flush([]);
+    http.expectOne('/api/dashboard/projection?days=90').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
     http.expectOne('/api/dashboard/trend?months=12').flush([]);
     await fixture.whenStable();
     const alerts = Array.from(el.querySelectorAll('[role="alert"]')).map((a) => a.textContent);
@@ -209,4 +233,50 @@ describe('DashboardPage', () => {
     expect(alerts.some((t) => t?.includes('No se pudo cargar el resumen del mes'))).toBe(true);
     expect(el.querySelector('[data-testid="paid-line"]')).toBeNull();
   });
+
+  it('summarises the 90-day projection with the lowest point and next movements', async () => {
+    await flushInitial();
+    const section = el.querySelector('[data-testid="projection"]')!;
+    expect(section.querySelector('[data-testid="projection-lead"]')!.textContent).toContain('Tu punto más bajo será R$ 800,00');
+    const items = Array.from(section.querySelectorAll('.proj-events li')).map((li) => li.textContent);
+    expect(items[0]).toContain('Atrasado');
+    expect(items[0]).toContain('Luz');
+    expect(items[1]).toContain('Salario');
+  });
+
+  it('warns when the projection goes negative', async () => {
+    http.expectOne(`/api/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
+    http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
+    http.expectOne('/api/assets').flush(someAssets());
+    http.expectOne('/api/scheduled-payments').flush(SCHEDULED);
+    http.expectOne('/api/dashboard/projection?days=90').flush({
+      ...PROJECTION,
+      firstNegative: '2026-12-07',
+      lowest: { date: '2026-12-07', balance: -50 },
+    });
+    http.expectOne('/api/dashboard/trend?months=12').flush([]);
+    await fixture.whenStable();
+    const lead = el.querySelector('[data-testid="projection-lead"]')!;
+    expect(lead.classList).toContain('is-negative');
+    expect(lead.textContent).toContain('queda en negativo');
+  });
 });
+
+const PROJECTION: Projection = {
+  start: '2026-12-06',
+  days: 90,
+  currency: 'BRL',
+  fxUsd: 5,
+  startBalance: 1000,
+  endBalance: 4000,
+  lowest: { date: '2026-12-06', balance: 800 },
+  firstNegative: null,
+  points: [
+    { date: '2026-12-06', balance: 800 },
+    { date: '2026-12-07', balance: 4000 },
+  ],
+  events: [
+    { date: '2026-12-06', scheduledPaymentId: 6, name: 'Luz', type: 'UTILITY', currency: 'BRL', amountOriginal: 200, amountBase: -200, overdue: true },
+    { date: '2026-12-07', scheduledPaymentId: 1, name: 'Salario', type: 'INCOME', currency: 'BRL', amountOriginal: 3200, amountBase: 3200, overdue: false },
+  ],
+};

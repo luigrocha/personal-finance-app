@@ -57,10 +57,12 @@
 }
 
 .global-progress {
-  position: sticky;
-  top: 56px;
+  /* Out of the flow: showing/hiding it must not shift the page (CLS). */
+  position: fixed;
+  top: calc(56px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
   z-index: 3;
-  margin-bottom: -4px;
 }
 
 .page {

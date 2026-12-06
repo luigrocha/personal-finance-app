@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-base-url';
-import { DashboardOverview, MonthSummary, TrendPoint, YearMonth } from '../models';
+import { DashboardOverview, MonthSummary, Projection, TrendPoint, YearMonth } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardApi {
@@ -20,5 +20,10 @@ export class DashboardApi {
 
   trend(months = 12): Observable<TrendPoint[]> {
     return this.http.get<TrendPoint[]>(`${this.baseUrl}/dashboard/trend`, { params: { months } });
+  }
+
+  /** Expected liquid balance for the next `days` days (7..365). */
+  projection(days = 90): Observable<Projection> {
+    return this.http.get<Projection>(`${this.baseUrl}/dashboard/projection`, { params: { days } });
   }
 }

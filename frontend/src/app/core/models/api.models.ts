@@ -278,3 +278,77 @@ export interface ProblemDetail {
   detail?: string;
   instance?: string;
 }
+
+// ---------------------------------------------------------------------------
+// v1.3: savings goals and balance projection
+// ---------------------------------------------------------------------------
+
+/** EMERGENCY: target = N months of a normal month's expenses (always BRL). SAVINGS: a fixed amount. */
+export type GoalKind = 'EMERGENCY' | 'SAVINGS';
+
+/** Where `saved` comes from: the linked asset, the HIGH-liquidity assets (EMERGENCY) or manual contributions. */
+export type GoalSavedSource = 'ASSET' | 'LIQUID_ASSETS' | 'MANUAL';
+
+export interface Goal {
+  id: number;
+  name: string;
+  kind: GoalKind;
+  currency: CurrencyCode;
+  target: number;
+  saved: number;
+  remaining: number;
+  /** 0..1, capped. */
+  progress: number;
+  targetMonths: number | null;
+  targetDate: string | null;
+  monthsLeft: number | null;
+  monthlyNeeded: number | null;
+  assetId: number | null;
+  assetName: string | null;
+  savedSource: GoalSavedSource;
+  /** EMERGENCY only: expenses of a normal month used for the target. */
+  monthlyExpenses: number | null;
+}
+
+export interface GoalInput {
+  name: string;
+  kind: GoalKind;
+  currency: CurrencyCode;
+  targetAmount?: number | null;
+  targetMonths?: number | null;
+  targetDate?: string | null;
+  assetId?: number | null;
+  savedAmount?: number | null;
+}
+
+export interface ProjectionPoint {
+  date: string;
+  balance: number;
+}
+
+export interface ProjectionEvent {
+  date: string;
+  scheduledPaymentId: number;
+  name: string;
+  type: ScheduledPaymentType;
+  currency: CurrencyCode;
+  amountOriginal: number;
+  /** Signed, in BRL: income positive. */
+  amountBase: number;
+  /** Due earlier this month and not marked as paid: counted today. */
+  overdue: boolean;
+}
+
+/** Expected liquid balance (HIGH-liquidity assets) day by day, in BRL. */
+export interface Projection {
+  start: string;
+  days: number;
+  currency: CurrencyCode;
+  fxUsd: number;
+  startBalance: number;
+  endBalance: number;
+  lowest: ProjectionPoint;
+  firstNegative: string | null;
+  points: ProjectionPoint[];
+  events: ProjectionEvent[];
+}

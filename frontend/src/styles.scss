@@ -19,7 +19,7 @@ html {
   // App-level design tokens.
   --pf-radius: 16px;
   --pf-gap: 12px;
-  --pf-positive: light-dark(#1b7f4b, #6fdc9c);
+  --pf-positive: light-dark(#146c3e, #6fdc9c);
   --pf-negative: light-dark(#ba1a1a, #ffb4ab);
   --pf-warning: light-dark(#8a5a00, #ffb95c);
 }
@@ -177,4 +177,11 @@ h1, h2, h3 { margin: 0; }
 // Lift snackbars above the mobile bottom navigation.
 @media (max-width: 959.98px) {
   .mat-mdc-snack-bar-container { margin-bottom: calc(72px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* Reserved space for a chart that is loaded with @defer (avoids layout shift). */
+.chart-placeholder {
+  width: 100%;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent);
 }

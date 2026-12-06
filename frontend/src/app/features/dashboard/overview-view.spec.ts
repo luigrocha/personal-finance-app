@@ -5,14 +5,14 @@ describe('overview view helpers', () => {
   describe('buildOverviewKpis', () => {
     it('builds six KPIs with BRL value, ≈ US$ and goal', () => {
       const kpis = buildOverviewKpis(anOverview(), 300);
-      expect(kpis.map((k) => k.id)).toEqual(['balance', 'savingsRate', 'onlineShopping', 'futureInstallments', 'reserveMonths', 'netWorth']);
+      expect(kpis.map((k) => k.id)).toEqual(['balance', 'reserveMonths', 'savingsRate', 'onlineShopping', 'futureInstallments', 'netWorth']);
       const balance = kpis[0];
       expect(balance.label).toBe('Saldo mensual (Brasil + Ecuador)');
       expect(balance.value).toBe('-R$ 2.048,00');
       expect(balance.secondary).toBe('≈ -US$ 409,60');
       expect(balance.goal).toBe('Meta: +R$ 2.000');
-      expect(kpis[2].goal).toBe('Tope: R$ 300');
-      expect(kpis[4].value).toBe('2 meses');
+      expect(kpis[3].goal).toBe('Tope: R$ 300');
+      expect(kpis[1].value).toBe('2 meses');
       expect(kpis[5].value).toBe('R$ 50.000,00');
     });
 

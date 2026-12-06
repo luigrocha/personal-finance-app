@@ -24,6 +24,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { currentYearMonth } from '../../shared/utils/format';
 import { paidThisMonthCount } from '../payments/payment-status';
 import { buildCategoryOptions, buildTrendOptions, monthAxisLabel } from './dashboard-charts';
+import { buildProjectionOptions, projectionSentence, shortDate, upcomingEvents } from './projection-view';
 import {
   OVERVIEW_MONTH_OPTIONS,
   buildOverviewKpis,
@@ -101,6 +102,26 @@ export class DashboardPage {
     return count.total ? count : null;
   });
 
+  /** Expected liquid balance for the next 90 days (v1.3). */
+  readonly projection = rxResource({
+    params: () => (this.mode() === 'normal' ? 90 : undefined),
+    stream: ({ params }) => this.api.projection(params),
+  });
+  readonly proj = computed(() => (this.mode() === 'normal' && this.projection.hasValue() ? this.projection.value() : undefined));
+  readonly projectionText = computed(() => {
+    const p = this.proj();
+    return p ? projectionSentence(p) : '';
+  });
+  readonly projectionEvents = computed(() => {
+    const p = this.proj();
+    return p ? upcomingEvents(p) : [];
+  });
+  readonly projectionOptions = computed(() => {
+    const p = this.proj();
+    return p ? buildProjectionOptions(p, this.dark()) : {};
+  });
+  protected readonly shortDate = shortDate;
+
   readonly trend = rxResource({
     stream: () => this.api.trend(12),
     defaultValue: [],
@@ -112,6 +133,11 @@ export class DashboardPage {
   readonly ov = computed<DashboardOverview | undefined>(() =>
     this.mode() === 'normal' && this.overview.hasValue() ? this.overview.value() : undefined,
   );
+  /**
+   * In "Mes normal" the month cards wait for the overview: they sit below it, so showing them first would push
+   * them down when the overview arrives (layout shift). An overview error must not hide them.
+   */
+  readonly summaryReady = computed(() => this.mode() === 'month' || !!this.ov() || !!this.overview.error());
   readonly assetList = computed<Asset[]>(() => (this.assets.hasValue() ? this.assets.value() : []));
 
   /** ONLINE_SHOPPING cap, taken from the budgets of the current month. */

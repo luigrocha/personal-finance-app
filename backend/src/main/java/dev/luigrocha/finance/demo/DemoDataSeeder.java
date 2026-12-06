@@ -13,6 +13,9 @@ import dev.luigrocha.finance.category.CategorizationService;
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.config.AppProperties;
 import dev.luigrocha.finance.common.money.CurrencyCode;
+import dev.luigrocha.finance.goal.GoalKind;
+import dev.luigrocha.finance.goal.SavingsGoal;
+import dev.luigrocha.finance.goal.SavingsGoalRepository;
 import dev.luigrocha.finance.payment.PaymentRecord;
 import dev.luigrocha.finance.payment.PaymentRecordRepository;
 import dev.luigrocha.finance.schedule.PaymentType;
@@ -57,6 +60,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final TransactionRepository transactions;
     private final AssetRepository assets;
     private final PaymentRecordRepository paymentRecords;
+    private final SavingsGoalRepository goals;
     private final CategorizationService categorization;
     private final AppProperties props;
     private final Clock clock;
@@ -65,6 +69,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     public DemoDataSeeder(AccountRepository accounts, ScheduledPaymentRepository scheduled,
                           StatementRepository statements, TransactionRepository transactions,
                           AssetRepository assets, PaymentRecordRepository paymentRecords,
+                          SavingsGoalRepository goals,
                           CategorizationService categorization, AppProperties props, Clock clock) {
         this.accounts = accounts;
         this.scheduled = scheduled;
@@ -72,6 +77,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.transactions = transactions;
         this.assets = assets;
         this.paymentRecords = paymentRecords;
+        this.goals = goals;
         this.categorization = categorization;
         this.props = props;
         this.clock = clock;
@@ -139,6 +145,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
         LocalDate today = LocalDate.now(clock);
         seedAssets(userId, today);
+        seedGoals(userId, today);
         seedPaymentRecords(userId, payments, today);
         YearMonth current = YearMonth.from(today);
         int[] dueDays = {7, 20, 4};
@@ -212,6 +219,19 @@ public class DemoDataSeeder implements ApplicationRunner {
                         new BigDecimal("12000.00"), Liquidity.MEDIUM, today),
                 new Asset(userId, "Card balance carried (demo)", AssetType.DEBT, CurrencyCode.BRL,
                         new BigDecimal("-3200.00"), Liquidity.DEBT, today)));
+    }
+
+    /** Three synthetic goals: an emergency fund on liquid assets, a trip (manual) and a laptop (dated). */
+    private void seedGoals(Long userId, LocalDate today) {
+        goals.saveAll(List.of(
+                new SavingsGoal(userId, "Emergency fund", GoalKind.EMERGENCY, CurrencyCode.BRL, null, 3, null, null,
+                        null, today),
+                new SavingsGoal(userId, "Trip to the beach (demo)", GoalKind.SAVINGS, CurrencyCode.USD,
+                        new BigDecimal("1500.00"), null, today.plusMonths(4).withDayOfMonth(1), null,
+                        new BigDecimal("450.00"), today),
+                new SavingsGoal(userId, "New laptop (demo)", GoalKind.SAVINGS, CurrencyCode.BRL,
+                        new BigDecimal("7000.00"), null, today.plusMonths(8).withDayOfMonth(1), null,
+                        new BigDecimal("1200.00"), today)));
     }
 
     /**

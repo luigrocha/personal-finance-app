@@ -37,12 +37,15 @@
   }
 </div>
 
-@if (paidCount(); as pc) {
-  <p class="paid-line" data-testid="paid-line">
-    <mat-icon aria-hidden="true">{{ pc.paid === pc.total ? 'task_alt' : 'event_upcoming' }}</mat-icon>
-    <a routerLink="/payments" i18n="@@dashboard.paidLine">Pagos de este mes: {{ pc.paid }} de {{ pc.total }} pagados</a>
-  </p>
-}
+<!-- Always rendered (empty while loading) so the content below does not shift when it arrives. -->
+<p class="paid-line">
+  @if (paidCount(); as pc) {
+    <span class="paid-line-inner" data-testid="paid-line">
+      <mat-icon aria-hidden="true">{{ pc.paid === pc.total ? 'task_alt' : 'event_upcoming' }}</mat-icon>
+      <a routerLink="/payments" i18n="@@dashboard.paidLine">Pagos de este mes: {{ pc.paid }} de {{ pc.total }} pagados</a>
+    </span>
+  }
+</p>
 
 @if (mode() === 'normal') {
   @if (overview.error()) {
@@ -64,6 +67,40 @@
       <mat-icon aria-hidden="true">{{ o.normalMonth.balance < 0 ? 'trending_down' : 'trending_up' }}</mat-icon>
       <span>{{ lead() }}</span>
     </p>
+
+    <section class="card projection" data-testid="projection">
+      <div class="card-head">
+        <h2 i18n="@@dashboard.projection">Tu saldo en los próximos 90 días</h2>
+        <a mat-button routerLink="/metas">
+          <span i18n="@@dashboard.goals">Metas</span>
+          <mat-icon iconPositionEnd>chevron_right</mat-icon>
+        </a>
+      </div>
+      @if (projection.error()) {
+        <p class="empty-state" role="alert" i18n="@@dashboard.projectionError">No se pudo calcular la proyección.</p>
+      } @else if (proj(); as p) {
+        <p class="proj-lead" [class.is-negative]="!!p.firstNegative" data-testid="projection-lead">{{ projectionText() }}</p>
+        @defer (on viewport; on idle) {
+          <app-chart [options]="projectionOptions()" [height]="240" />
+        } @placeholder {
+          <div class="chart-placeholder" style="height: 240px" aria-hidden="true"></div>
+        }
+        @if (projectionEvents().length) {
+          <ul class="proj-events" aria-label="Próximos movimientos" i18n-aria-label="@@dashboard.nextEvents">
+            @for (e of projectionEvents(); track e.date + e.scheduledPaymentId) {
+              <li [class.overdue]="e.overdue">
+                <span class="when">{{ e.overdue ? 'Atrasado' : shortDate(e.date) }}</span>
+                <span class="what">{{ e.name }}</span>
+                <span class="amount" [class.positive]="e.amountBase > 0" [class.negative]="e.amountBase < 0">{{ e.amountBase | money }}</span>
+              </li>
+            }
+          </ul>
+        }
+        <p class="muted small" i18n="@@dashboard.projectionNote">Parte de tu dinero de liquidez alta y suma los ingresos y pagos programados que aún no marcaste como pagados.</p>
+      } @else {
+        <div class="chart-placeholder" style="height: 300px" aria-hidden="true"></div>
+      }
+    </section>
 
     <div class="two-col">
       <section class="card" data-testid="cut-back">
@@ -161,7 +198,7 @@
     <p i18n="@@dashboard.loadError">No se pudo cargar el resumen del mes.</p>
     <button mat-stroked-button type="button" (click)="summary.reload()" i18n="@@common.retry">Reintentar</button>
   </div>
-} @else if (data(); as s) {
+} @else if (summaryReady() && data(); as s) {
   @if (mode() === 'month') {
     <section class="kpi-grid" aria-label="Indicadores del mes" i18n-aria-label="@@dashboard.kpis">
       <app-kpi-card
@@ -250,7 +287,11 @@
     <section class="card">
       <h2 i18n="@@dashboard.byCategory">Gasto por categoría</h2>
       @if (s.byCategory.length) {
-        <app-chart [options]="categoryOptions()" [height]="categoryChartHeight()" />
+        @defer (on viewport; on idle) {
+          <app-chart [options]="categoryOptions()" [height]="categoryChartHeight()" />
+        } @placeholder {
+          <div class="chart-placeholder" [style.height.px]="categoryChartHeight()" aria-hidden="true"></div>
+        }
       } @else {
         <p class="empty-state" i18n="@@dashboard.noData">Sin movimientos en este mes.</p>
       }
@@ -260,16 +301,23 @@
   <div class="loading"><mat-spinner diameter="40" /></div>
 }
 
-<section class="card">
-  <h2 i18n="@@dashboard.trend">Tarjeta por factura (12 meses)</h2>
-  @if (trend.isLoading() && !trend.value().length) {
-    <div class="loading"><mat-spinner diameter="32" /></div>
-  } @else {
-    <app-chart [options]="trendOptions()" [height]="300" />
-  }
-</section>
+<!-- Only once the page above has data: an early card would be pushed down when it arrives (CLS). -->
+@if (summaryReady() && data()) {
+  <section class="card">
+    <h2 i18n="@@dashboard.trend">Tarjeta por factura (12 meses)</h2>
+    @if (trend.isLoading() && !trend.value().length) {
+      <div class="loading"><mat-spinner diameter="32" /></div>
+    } @else {
+      @defer (on viewport; on idle) {
+        <app-chart [options]="trendOptions()" [height]="300" />
+      } @placeholder {
+        <div class="chart-placeholder" style="height: 300px" aria-hidden="true"></div>
+      }
+    }
+  </section>
+}
 
-@if (mode() === 'normal') {
+@if (mode() === 'normal' && summaryReady()) {
   <section class="card" data-testid="net-worth">
     <div class="card-head">
       <h2 i18n="@@dashboard.netWorth">Patrimonio y deudas</h2>

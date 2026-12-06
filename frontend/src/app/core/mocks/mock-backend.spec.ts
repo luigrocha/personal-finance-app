@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Asset, DashboardOverview, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
+import { Asset, DashboardOverview, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
 import { MockBackend } from './mock-backend';
 
 describe('MockBackend', () => {
@@ -149,5 +149,44 @@ describe('MockBackend', () => {
 
   it('returns 404 for unknown routes', () => {
     expect(get('/nope').status).toBe(404);
+  });
+
+  it('computes goals like the API and accepts manual contributions', () => {
+    const goals = get('/goals').body as Goal[];
+    expect(goals.map((g) => g.savedSource)).toEqual(['LIQUID_ASSETS', 'MANUAL', 'MANUAL']);
+    const emergency = goals[0];
+    expect(emergency.target).toBeCloseTo((emergency.monthlyExpenses ?? 0) * 3, 1);
+    const trip = goals[1];
+    expect(trip.targetDate).toBe('2027-05-01');
+    expect(trip.monthsLeft).toBe(5);
+    expect(trip.monthlyNeeded).toBeCloseTo((1800 - 540) / 5, 2);
+    const after = backend.handle({ method: 'POST', path: '/goals/2/contributions', params: {}, body: { amount: 60 } });
+    expect((after.body as Goal).saved).toBe(600);
+    expect(backend.handle({ method: 'POST', path: '/goals/1/contributions', params: {}, body: { amount: 1 } }).status).toBe(400);
+  });
+
+  it('creates, updates and deletes goals', () => {
+    const created = backend.handle({ method: 'POST', path: '/goals', params: {}, body: { name: 'Auto', kind: 'SAVINGS', currency: 'BRL', targetAmount: 5000, targetDate: '2027-06-15', savedAmount: 1000 } });
+    expect(created.status).toBe(201);
+    const goal = created.body as Goal;
+    expect(goal.progress).toBe(0.2);
+    expect(goal.monthsLeft).toBe(6);
+    const updated = backend.handle({ method: 'PUT', path: `/goals/${goal.id}`, params: {}, body: { name: 'Auto', kind: 'SAVINGS', currency: 'BRL', targetAmount: 4000 } });
+    expect((updated.body as Goal).progress).toBe(0.25);
+    expect(backend.handle({ method: 'DELETE', path: `/goals/${goal.id}`, params: {}, body: null }).status).toBe(204);
+  });
+
+  it('projects the liquid balance from unpaid scheduled payments', () => {
+    const p = get('/dashboard/projection', { days: '45' }).body as Projection;
+    expect(p.points).toHaveLength(45);
+    expect(p.points[0].date).toBe('2026-12-15');
+    // "Condominio" (day 10) is left unpaid in the demo register: counted today as overdue.
+    const condo = p.events.find((e) => e.name === 'Condominio' && e.overdue);
+    expect(condo?.date).toBe('2026-12-15');
+    // Rent (day 10) was paid this month, so it only appears in January.
+    expect(p.events.filter((e) => e.name === 'Arriendo').map((e) => e.date)).toEqual(['2027-01-10']);
+    const net = p.events.reduce((s, e) => s + e.amountBase, 0);
+    expect(p.endBalance).toBeCloseTo(p.startBalance + net, 1);
+    expect(p.lowest.balance).toBe(Math.min(...p.points.map((pt) => pt.balance)));
   });
 });

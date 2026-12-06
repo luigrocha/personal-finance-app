@@ -10,10 +10,14 @@ import {
   CutBackItem,
   DashboardOverview,
   FlowLine,
+  Goal,
+  GoalInput,
   ImportableInstitution,
   MonthSummary,
   PayInput,
   PaymentRecord,
+  Projection,
+  ProjectionEvent,
   ProblemDetail,
   ScheduledPayment,
   ScheduledPaymentType,
@@ -26,12 +30,14 @@ import {
   DEMO_ASSETS,
   DEMO_BUDGETS,
   DEMO_FX_USD,
+  DEMO_GOALS,
   DEMO_INSTALLMENT_PLANS,
   DEMO_MERCHANTS,
   DEMO_RULES,
   DEMO_SCHEDULED_PAYMENTS,
   DEMO_STATEMENTS,
   DEMO_USER,
+  DemoGoal,
   demoPaymentRecords,
 } from './fixtures';
 
@@ -101,6 +107,9 @@ export class MockBackend {
   private statements: StatementSummary[] = structuredClone(DEMO_STATEMENTS);
   private assets: Asset[] = structuredClone(DEMO_ASSETS);
   private records: PaymentRecord[] = [];
+  private goals: DemoGoal[] = structuredClone(DEMO_GOALS);
+  /** Explicit target dates set through the API (goal id -> ISO date). */
+  private goalDates = new Map<number, string | null>();
   /** Asset adjustment made by each record, so DELETE can revert it. */
   private adjustments = new Map<number, { assetId: number; delta: number }>();
   private nextId = 10_000;
@@ -119,14 +128,17 @@ export class MockBackend {
     this.statements = structuredClone(DEMO_STATEMENTS);
     this.assets = structuredClone(DEMO_ASSETS);
     this.records = demoPaymentRecords(today, this.payments);
+    this.goals = structuredClone(DEMO_GOALS);
+    this.goalDates.clear();
     this.adjustments.clear();
   }
 
   handle(req: MockRequest): MockResponse {
     const { method, path } = req;
-    const idMatch = /^\/(transactions|scheduled-payments|assets|payment-records)\/(\d+)$/.exec(path);
+    const idMatch = /^\/(transactions|scheduled-payments|assets|payment-records|goals)\/(\d+)$/.exec(path);
     const payMatch = /^\/scheduled-payments\/(\d+)\/pay$/.exec(path);
     const budgetMatch = /^\/budgets\/([A-Z_]+)$/.exec(path);
+    const contributionMatch = /^\/goals\/(\d+)\/contributions$/.exec(path);
 
     if (method === 'GET') {
       switch (path) {
@@ -158,6 +170,10 @@ export class MockBackend {
           return ok(this.overview(Number(req.params['months'] ?? 4)));
         case '/dashboard/trend':
           return ok(this.trend(Number(req.params['months'] ?? 12)));
+        case '/dashboard/projection':
+          return ok(this.projection(Number(req.params['days'] ?? 90)));
+        case '/goals':
+          return ok(this.goals.map((g) => this.goalDto(g)));
       }
     }
     if (method === 'POST' && path === '/statements/import') {
@@ -180,6 +196,21 @@ export class MockBackend {
       const asset: Asset = { ...(req.body as AssetInput), id: this.nextId++, updatedAt: toIso(this.today) };
       this.assets.push(asset);
       return { status: 201, body: asset };
+    }
+    if (method === 'POST' && path === '/goals') {
+      const goal = this.storeGoal(this.nextId++, req.body as GoalInput, 0);
+      this.goals.push(goal);
+      return { status: 201, body: this.goalDto(goal) };
+    }
+    if (method === 'POST' && contributionMatch) {
+      const goal = this.goals.find((g) => g.id === Number(contributionMatch[1]));
+      if (!goal) return notFound(path);
+      if (goal.assetId !== null || goal.kind === 'EMERGENCY') {
+        const problem: ProblemDetail = { type: 'about:blank', title: 'Bad Request', status: 400, detail: 'Esta meta sigue el valor de un activo; actualiza el activo.' };
+        return { status: 400, body: problem };
+      }
+      goal.savedAmount = Math.max(0, round2(goal.savedAmount + Number((req.body as { amount: number }).amount)));
+      return ok(this.goalDto(goal));
     }
     if (method === 'PUT' && budgetMatch) {
       return ok(this.upsertBudget(budgetMatch[1] as Category, (req.body as { monthlyLimit: number }).monthlyLimit));
@@ -205,6 +236,19 @@ export class MockBackend {
           return { status: 204, body: null };
         }
       }
+      if (resource === 'goals') {
+        const index = this.goals.findIndex((g) => g.id === id);
+        if (index < 0) return notFound(path);
+        if (method === 'PUT') {
+          const body = req.body as GoalInput;
+          this.goals[index] = this.storeGoal(id, body, body.savedAmount ?? this.goals[index].savedAmount);
+          return ok(this.goalDto(this.goals[index]));
+        }
+        if (method === 'DELETE') {
+          this.goals.splice(index, 1);
+          return { status: 204, body: null };
+        }
+      }
       if (resource === 'payment-records' && method === 'DELETE') {
         return this.deleteRecord(id, path);
       }
@@ -222,6 +266,109 @@ export class MockBackend {
       }
     }
     return notFound(path);
+  }
+
+  private storeGoal(id: number, body: GoalInput, saved: number): DemoGoal {
+    const emergency = body.kind === 'EMERGENCY';
+    this.goalDates.set(id, body.targetDate ?? null);
+    return {
+      id,
+      name: body.name.trim(),
+      kind: body.kind,
+      currency: emergency ? 'BRL' : body.currency,
+      targetAmount: emergency ? null : (body.targetAmount ?? 0),
+      targetMonths: emergency ? (body.targetMonths ?? 3) : null,
+      targetInMonths: null,
+      assetId: body.assetId ?? null,
+      savedAmount: body.assetId ? 0 : (body.savedAmount ?? saved),
+    };
+  }
+
+  private goalDto(g: DemoGoal): Goal {
+    const toCur = (amount: number, from: string, to: string) =>
+      from === to ? amount : from === 'USD' ? amount * DEMO_FX_USD : amount / DEMO_FX_USD;
+    const asset = g.assetId === null ? undefined : this.assets.find((a) => a.id === g.assetId);
+    const monthlyExpenses = g.kind === 'EMERGENCY' ? round2(this.overview(3).normalMonth.expenses) : null;
+    const target = round2(g.kind === 'EMERGENCY' ? (monthlyExpenses ?? 0) * (g.targetMonths ?? 0) : (g.targetAmount ?? 0));
+    const liquid = this.assets.filter((a) => a.liquidity === 'HIGH').reduce((s, a) => s + toCur(a.value, a.currency, 'BRL'), 0);
+    const saved = round2(Math.max(0, asset ? toCur(asset.value, asset.currency, g.currency) : g.kind === 'EMERGENCY' ? liquid : g.savedAmount));
+    const remaining = round2(Math.max(0, target - saved));
+    let targetDate = this.goalDates.has(g.id) ? (this.goalDates.get(g.id) ?? null) : null;
+    if (!this.goalDates.has(g.id) && g.targetInMonths !== null) {
+      const { year, month0 } = addMonths(this.today.getFullYear(), this.today.getMonth(), g.targetInMonths);
+      targetDate = `${ym(year, month0)}-01`;
+    }
+    let monthsLeft: number | null = null;
+    if (targetDate) {
+      const [y, m] = targetDate.split('-').map(Number);
+      monthsLeft = Math.max(1, (y - this.today.getFullYear()) * 12 + (m - 1 - this.today.getMonth()));
+    }
+    return {
+      id: g.id,
+      name: g.name,
+      kind: g.kind,
+      currency: g.currency,
+      target,
+      saved,
+      remaining,
+      progress: target === 0 ? 1 : Math.min(1, Math.round((saved / target) * 10000) / 10000),
+      targetMonths: g.targetMonths,
+      targetDate,
+      monthsLeft,
+      monthlyNeeded: monthsLeft ? Math.ceil((remaining / monthsLeft) * 100) / 100 : null,
+      assetId: g.assetId,
+      assetName: asset?.name ?? null,
+      savedSource: asset ? 'ASSET' : g.kind === 'EMERGENCY' ? 'LIQUID_ASSETS' : 'MANUAL',
+      monthlyExpenses,
+    };
+  }
+
+  /** Same rules as the API: liquid assets + unpaid scheduled payments, day by day. */
+  private projection(days: number): Projection {
+    const n = Math.max(7, Math.min(365, Math.floor(days) || 90));
+    const pad = (x: number) => String(x).padStart(2, '0');
+    const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const today = new Date(this.today.getFullYear(), this.today.getMonth(), this.today.getDate());
+    const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + n - 1);
+    const current = ym(today.getFullYear(), today.getMonth());
+    const paid = new Set(this.records.filter((r) => r.period === current).map((r) => r.scheduledPaymentId));
+    const events: ProjectionEvent[] = [];
+    for (const p of this.payments) {
+      for (let k = 0; ; k++) {
+        const { year, month0 } = addMonths(today.getFullYear(), today.getMonth(), k);
+        if (new Date(year, month0, 1) > end) break;
+        if (k === 0 && paid.has(p.id)) continue;
+        const due = new Date(year, month0, Math.min(p.dayOfMonth, daysInMonth(year, month0)));
+        const overdue = due < today;
+        const on = overdue ? today : due;
+        if (on > end) continue;
+        const base = round2(p.currency === 'USD' ? p.amount * DEMO_FX_USD : p.amount);
+        events.push({
+          date: iso(on),
+          scheduledPaymentId: p.id,
+          name: p.name,
+          type: p.type,
+          currency: p.currency,
+          amountOriginal: p.amount,
+          amountBase: p.type === 'INCOME' ? base : -base,
+          overdue,
+        });
+      }
+    }
+    events.sort((a, b) => a.date.localeCompare(b.date) || Number(a.amountBase < 0) - Number(b.amountBase < 0) || a.name.localeCompare(b.name));
+    const startBalance = round2(this.assets.filter((a) => a.liquidity === 'HIGH').reduce((s, a) => s + (a.currency === 'USD' ? a.value * DEMO_FX_USD : a.value), 0));
+    const points: Projection['points'] = [];
+    let balance = startBalance;
+    let i = 0;
+    let firstNegative: string | null = null;
+    for (let d = 0; d < n; d++) {
+      const date = iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() + d));
+      while (i < events.length && events[i].date === date) balance = round2(balance + events[i++].amountBase);
+      points.push({ date, balance });
+      if (firstNegative === null && balance < 0) firstNegative = date;
+    }
+    const lowest = points.reduce((lo, p) => (p.balance < lo.balance ? p : lo), points[0]);
+    return { start: points[0].date, days: n, currency: 'BRL', fxUsd: DEMO_FX_USD, startBalance, endBalance: balance, lowest, firstNegative, points, events };
   }
 
   private listPayments(): ScheduledPayment[] {

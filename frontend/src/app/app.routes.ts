@@ -33,6 +33,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/patrimonio/patrimonio-page').then((m) => m.PatrimonioPage),
   },
   {
+    path: 'metas',
+    title: $localize`:@@title.goals:Metas de ahorro`,
+    loadComponent: () => import('./features/goals/goals-page').then((m) => m.GoalsPage),
+  },
+  {
     path: 'rules',
     title: $localize`:@@title.rules:Reglas de categorías`,
     loadComponent: () => import('./features/rules/rules-page').then((m) => m.RulesPage),

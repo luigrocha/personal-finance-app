@@ -16,10 +16,13 @@ public class DashboardController {
 
     private final DashboardService service;
     private final OverviewService overviewService;
+    private final ProjectionService projectionService;
 
-    public DashboardController(DashboardService service, OverviewService overviewService) {
+    public DashboardController(DashboardService service, OverviewService overviewService,
+                               ProjectionService projectionService) {
         this.service = service;
         this.overviewService = overviewService;
+        this.projectionService = projectionService;
     }
 
     /** @param month {@code yyyy-MM}; defaults to the current month */
@@ -39,5 +42,11 @@ public class DashboardController {
     @GetMapping("/overview")
     public Overview overview(@RequestParam(defaultValue = "4") int months) {
         return overviewService.overview(months);
+    }
+
+    /** Expected liquid balance day by day for the next {@code days} days (7..365). */
+    @GetMapping("/projection")
+    public Projection projection(@RequestParam(defaultValue = "90") int days) {
+        return projectionService.project(days);
     }
 }

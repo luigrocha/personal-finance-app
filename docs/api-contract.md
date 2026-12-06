@@ -131,3 +131,35 @@ A payment record says that a scheduled payment was paid (or an income received) 
 ## Register export (for syncing with other tools)
 - `GET /payment-records/export.csv` → `text/csv` with header `period,paid_on,name,type,amount,currency` (all records, newest first).
 - If the property `app.export.dir` is set, the backend also writes that same CSV to `<dir>/registro_pagos.csv` after every create/delete (best effort; failures are logged, never fail the request).
+
+---
+
+# v1.3 additions — savings goals and balance projection
+
+## Savings goals
+```json
+{ "id": 2, "name": "Beach trip", "kind": "SAVINGS", "currency": "USD", "target": 1500.00, "saved": 450.00,
+  "remaining": 1050.00, "progress": 0.3000, "targetMonths": null, "targetDate": "2027-04-01", "monthsLeft": 4,
+  "monthlyNeeded": 262.50, "assetId": null, "assetName": null, "savedSource": "MANUAL", "monthlyExpenses": null }
+```
+- `kind`: `EMERGENCY` (target = `targetMonths` × expenses of a normal month, 3-month average; always BRL) or `SAVINGS` (fixed `targetAmount`).
+- `savedSource`: `ASSET` (value of the linked asset, converted to the goal currency), `LIQUID_ASSETS` (EMERGENCY without an asset: all HIGH-liquidity assets) or `MANUAL` (contributions).
+- `progress` = saved / target, 4 decimals, capped at 1. `monthsLeft` = months from the current month to `targetDate` (min 1); `monthlyNeeded` = remaining / monthsLeft (rounded up); both null without a date.
+- `GET /goals` → `Goal[]`. `POST /goals` → `201 Goal`; `PUT /goals/{id}` → `Goal`; `DELETE /goals/{id}` → `204`.
+  Body: `{ "name", "kind", "currency", "targetAmount"?, "targetMonths"? (1..24), "targetDate"?, "assetId"?, "savedAmount"? }`.
+  SAVINGS without `targetAmount` or EMERGENCY without `targetMonths` → `400`. Unknown asset → `404`.
+- `POST /goals/{id}/contributions` body `{ "amount": 100.00 }` (goal currency; negative = withdrawal, never below 0) → `Goal`.
+  Only for MANUAL goals; a goal that follows an asset or liquid assets → `400`.
+
+## Balance projection
+- `GET /dashboard/projection?days=90` (7..365) → expected liquid balance day by day, in BRL:
+```json
+{ "start": "2026-12-06", "days": 90, "currency": "BRL", "fxUsd": 5.05, "startBalance": 1000.00, "endBalance": 4300.00,
+  "lowest": { "date": "2026-12-06", "balance": 900.00 }, "firstNegative": null,
+  "points": [ { "date": "2026-12-06", "balance": 900.00 } ],
+  "events": [ { "date": "2026-12-06", "scheduledPaymentId": 2, "name": "Phone", "type": "UTILITY", "currency": "BRL",
+                "amountOriginal": 100.00, "amountBase": -100.00, "overdue": true } ] }
+```
+- `startBalance` = HIGH-liquidity assets. Every scheduled payment adds one event per month in the window (day clamped to the month length): INCOME positive, everything else negative.
+- Current month: payments already marked as paid are skipped (the cash balance already reflects them); unpaid ones due before today are counted today with `overdue: true`.
+- `points` = balance at the end of each day; `lowest` = minimum point; `firstNegative` = first day below zero or null.

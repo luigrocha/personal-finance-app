@@ -29,9 +29,12 @@ const goodBad = (good: boolean): KpiTone => (good ? 'positive' : 'negative');
 const approxUsd = (brl: number, fx: number) => `≈ ${formatMoney(brlToUsd(brl, fx), 'USD')}`;
 
 /** The six KPI tiles of the "normal month" view. `onlineCap` = ONLINE_SHOPPING budget, if any. */
+/** Display order: the monthly balance and the reserve first, since they decide how safe the month is. */
+export const OVERVIEW_KPI_ORDER: OverviewKpi['id'][] = ['balance', 'reserveMonths', 'savingsRate', 'onlineShopping', 'futureInstallments', 'netWorth'];
+
 export function buildOverviewKpis(o: DashboardOverview, onlineCap: number | null | undefined): OverviewKpi[] {
   const { normalMonth: m, kpis: k, fxUsd: fx } = o;
-  return [
+  const list: OverviewKpi[] = [
     {
       id: 'balance',
       label: $localize`:@@ov.kpi.balance:Saldo mensual (Brasil + Ecuador)`,
@@ -90,6 +93,7 @@ export function buildOverviewKpis(o: DashboardOverview, onlineCap: number | null
       tone: goodBad(k.netWorth >= 0),
     },
   ];
+  return OVERVIEW_KPI_ORDER.map((id) => list.find((kpi) => kpi.id === id)!);
 }
 
 /** One-line verdict on the normal month. */

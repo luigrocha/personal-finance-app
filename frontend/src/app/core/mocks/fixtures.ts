@@ -128,3 +128,24 @@ export function demoPaymentRecords(today: Date, payments: ScheduledPayment[] = D
   }
   return records;
 }
+
+/** Stored shape of a demo goal (progress is computed by the mock, like the API). */
+export interface DemoGoal {
+  id: number;
+  name: string;
+  kind: 'EMERGENCY' | 'SAVINGS';
+  currency: 'BRL' | 'USD';
+  targetAmount: number | null;
+  targetMonths: number | null;
+  /** Months from today to the target date (first day of that month); null = no date. */
+  targetInMonths: number | null;
+  assetId: number | null;
+  savedAmount: number;
+}
+
+/** Invented goals: an emergency fund on liquid assets, a dated trip and a laptop linked to an asset. */
+export const DEMO_GOALS: DemoGoal[] = [
+  { id: 1, name: 'Reserva de emergencia', kind: 'EMERGENCY', currency: 'BRL', targetAmount: null, targetMonths: 3, targetInMonths: null, assetId: null, savedAmount: 0 },
+  { id: 2, name: 'Viaje de vacaciones Demo', kind: 'SAVINGS', currency: 'USD', targetAmount: 1800, targetMonths: null, targetInMonths: 5, assetId: null, savedAmount: 540 },
+  { id: 3, name: 'Notebook nuevo Demo', kind: 'SAVINGS', currency: 'BRL', targetAmount: 7000, targetMonths: null, targetInMonths: 9, assetId: null, savedAmount: 1500 },
+];

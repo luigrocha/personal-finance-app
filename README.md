@@ -31,7 +31,9 @@ against the bank total, and rolled into budgets and forecasts.
 - **Monthly budget caps** per category, with an **expected pace** line for the current month
   (day of month / days in month) so you know if you are overspending *before* the month ends.
 - **Installment burden**: previous vs. new installments, future committed amount per month.
-- **Payments calendar**: card bills, rent, utilities, subscriptions and income days.
+- **Payments calendar**: card bills, rent, utilities, subscriptions and income days, with **mark as paid** and a CSV register.
+- **90-day cash projection**: liquid balance day by day from scheduled income and payments, with the lowest point and a warning before it goes negative.
+- **Savings goals**: an emergency fund measured in months of expenses, plus dated goals with the monthly amount needed; progress can follow an asset.
 - **Dual-currency KPIs** (BRL base + USD), income, expenses, balance and savings rate.
 - **12-month trend** split into upfront purchases, previous installments and new installments.
 - **Installable PWA** that works on desktop and mobile, with an offline-friendly shell.

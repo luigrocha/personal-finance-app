@@ -19,6 +19,7 @@ import dev.luigrocha.finance.dashboard.Overview.Kpis;
 import dev.luigrocha.finance.dashboard.Overview.NormalMonth;
 import dev.luigrocha.finance.dashboard.Overview.Period;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,9 @@ class DashboardControllerTest {
 
     @MockitoBean
     private OverviewService overviewService;
+
+    @MockitoBean
+    private ProjectionService projectionService;
 
     @Test
     void monthSummaryMatchesContract() throws Exception {
@@ -129,5 +133,25 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.detail").value("'months' must be between 1 and 24"));
         mvc.perform(get("/api/v1/dashboard/overview").param("months", "abc"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void projectionMatchesContract() throws Exception {
+        LocalDate d = LocalDate.of(2026, 12, 6);
+        Projection.Point p = new Projection.Point(d, new BigDecimal("900.00"));
+        when(projectionService.project(90)).thenReturn(new Projection(d, 90, CurrencyCode.BRL, new BigDecimal("5.05"),
+                new BigDecimal("1000.00"), new BigDecimal("4300.00"), p, null, java.util.List.of(p),
+                java.util.List.of(new Projection.Event(d, 2L, "Phone", dev.luigrocha.finance.schedule.PaymentType.UTILITY,
+                        CurrencyCode.BRL, new BigDecimal("100.00"), new BigDecimal("-100.00"), true))));
+
+        mvc.perform(get("/api/v1/dashboard/projection"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.start").value("2026-12-06"))
+                .andExpect(jsonPath("$.startBalance").value(1000.00))
+                .andExpect(jsonPath("$.lowest.balance").value(900.00))
+                .andExpect(jsonPath("$.firstNegative").doesNotExist())
+                .andExpect(jsonPath("$.points[0].date").value("2026-12-06"))
+                .andExpect(jsonPath("$.events[0].amountBase").value(-100.00))
+                .andExpect(jsonPath("$.events[0].overdue").value(true));
     }
 }

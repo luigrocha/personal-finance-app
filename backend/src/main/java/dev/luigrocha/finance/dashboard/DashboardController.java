@@ -15,9 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class DashboardController {
 
     private final DashboardService service;
+    private final OverviewService overviewService;
 
-    public DashboardController(DashboardService service) {
+    public DashboardController(DashboardService service, OverviewService overviewService) {
         this.service = service;
+        this.overviewService = overviewService;
     }
 
     /** @param month {@code yyyy-MM}; defaults to the current month */
@@ -31,5 +33,11 @@ public class DashboardController {
     public List<TrendPoint> trend(@RequestParam(defaultValue = "12") int months,
                                   @RequestParam(defaultValue = "BILLING") Basis basis) {
         return service.trend(months, basis);
+    }
+
+    /** "A normal month" averaged over the last {@code months} due months (1..24). */
+    @GetMapping("/overview")
+    public Overview overview(@RequestParam(defaultValue = "4") int months) {
+        return overviewService.overview(months);
     }
 }

@@ -67,3 +67,44 @@ RFC 7807 `application/problem+json` (`type`, `title`, `status`, `detail`). Unkno
 
 ## Data privacy rule
 All seed data, fixtures and sample PDFs are **synthetic**. Names: "Demo User". Card numbers: `4000 XXXX XXXX 0000`. Never commit real statements.
+
+---
+
+# v1.1 additions — "normal month" overview and net worth
+
+## Assets & debts (net worth)
+`GET /assets` → `Asset[]`
+```json
+{ "id": 1, "name": "Emergency fund (CDB)", "type": "CASH", "currency": "BRL", "value": 15000.00,
+  "liquidity": "HIGH", "updatedAt": "2026-12-02" }
+```
+`type`: `CASH | SAVINGS | RETIREMENT | INVESTMENT | DEBT`. `liquidity`: `HIGH | MEDIUM | LOW | VESTING | DEBT`.
+Debts are stored with a NEGATIVE `value`. `POST /assets` (body without id/updatedAt) → 201, `PUT /assets/{id}`, `DELETE /assets/{id}` → 204. `updatedAt` is set by the server.
+
+## Dashboard overview ("a normal month")
+`GET /dashboard/overview?months=4` — billing basis. The period is the last `months` due-months ending at the due month of the most recent statement.
+```json
+{
+  "period": { "from": "2026-09", "to": "2026-12", "months": 4 },
+  "currency": "BRL", "fxUsd": 5.05,
+  "normalMonth": { "income": 10500.00, "fixedExpenses": 3000.00, "cardSpending": 8200.00,
+                   "expenses": 11200.00, "balance": -700.00, "savingsRate": -0.067 },
+  "flow": [
+    { "concept": "Salary", "kind": "INCOME", "currency": "BRL", "amountOriginal": 7500.00, "amountBase": 7500.00 },
+    { "concept": "Rent", "kind": "FIXED", "currency": "BRL", "amountOriginal": -2300.00, "amountBase": -2300.00 },
+    { "concept": "Santander Unique (avg 4 statements)", "kind": "CARD", "currency": "BRL", "amountOriginal": -6000.00, "amountBase": -6000.00 }
+  ],
+  "cutBack": {
+    "items": [ { "category": "ONLINE_SHOPPING", "avgSpent": 1500.00, "limit": 300.00, "savings": 1200.00 } ],
+    "totalSavings": 2500.00, "balanceWithCaps": 1800.00
+  },
+  "kpis": { "onlineShoppingAvg": 1500.00, "futureInstallments": 9000.00, "netWorth": 120000.00,
+            "liquidAssets": 15000.00, "reserveMonths": 1.34 }
+}
+```
+Rules:
+- `flow` = one INCOME line per scheduled payment of type INCOME, one FIXED line per scheduled payment that is not INCOME/CARD_BILL (negative), and one CARD line per account: average of non-payment transactions of its statements whose due month is in the period, divided by the number of due-months **that account actually has statements for** inside the period (negative).
+- `normalMonth.income` = sum INCOME lines; `fixedExpenses` = −sum FIXED; `cardSpending` = −sum CARD; `expenses` = fixed + card; `balance` = income − expenses; `savingsRate` = balance / income (0 when income is 0).
+- `cutBack.items`: for every budget whose category average (card transactions in the period, by category, averaged over `months`, plus fixed lines mapped to that category) exceeds the limit; sorted by savings desc. `balanceWithCaps` = balance + totalSavings.
+- `kpis.netWorth` = sum of all assets in base currency; `liquidAssets` = assets with liquidity HIGH; `reserveMonths` = liquidAssets / normalMonth.expenses (2 decimals); `futureInstallments` as in /dashboard/month.
+- All amounts in base currency (BRL) unless the field says `Original`; USD converted with `fxUsd`.

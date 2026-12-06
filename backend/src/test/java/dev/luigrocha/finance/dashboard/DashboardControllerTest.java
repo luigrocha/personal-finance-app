@@ -7,9 +7,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import dev.luigrocha.finance.dashboard.MonthSummary.BudgetStatus;
 import dev.luigrocha.finance.dashboard.MonthSummary.CategoryAmount;
+import dev.luigrocha.finance.dashboard.Overview.CutBack;
+import dev.luigrocha.finance.dashboard.Overview.CutBackItem;
+import dev.luigrocha.finance.dashboard.Overview.FlowKind;
+import dev.luigrocha.finance.dashboard.Overview.FlowLine;
+import dev.luigrocha.finance.dashboard.Overview.Kpis;
+import dev.luigrocha.finance.dashboard.Overview.NormalMonth;
+import dev.luigrocha.finance.dashboard.Overview.Period;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.List;
@@ -31,6 +39,9 @@ class DashboardControllerTest {
 
     @MockitoBean
     private DashboardService service;
+
+    @MockitoBean
+    private OverviewService overviewService;
 
     @Test
     void monthSummaryMatchesContract() throws Exception {
@@ -71,5 +82,52 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$[0].installmentsPrevious").value(1800.00))
                 .andExpect(jsonPath("$[0].installmentsNew").value(700.00))
                 .andExpect(jsonPath("$[0].upfront").value(2600.00));
+    }
+
+    @Test
+    void overviewDefaultsToFourMonthsAndMatchesContract() throws Exception {
+        when(overviewService.overview(4)).thenReturn(new Overview(new Period("2026-09", "2026-12", 4),
+                CurrencyCode.BRL, new BigDecimal("5.05"),
+                new NormalMonth(new BigDecimal("10500.00"), new BigDecimal("3000.00"), new BigDecimal("8200.00"),
+                        new BigDecimal("11200.00"), new BigDecimal("-700.00"), new BigDecimal("-0.067")),
+                List.of(new FlowLine("Salary", FlowKind.INCOME, CurrencyCode.BRL, new BigDecimal("7500.00"),
+                                new BigDecimal("7500.00")),
+                        new FlowLine("Santander Unique (avg 4 statements)", FlowKind.CARD, CurrencyCode.BRL,
+                                new BigDecimal("-6000.00"), new BigDecimal("-6000.00"))),
+                new CutBack(List.of(new CutBackItem(Category.ONLINE_SHOPPING, new BigDecimal("1500.00"),
+                        new BigDecimal("300.00"), new BigDecimal("1200.00"))), new BigDecimal("2500.00"),
+                        new BigDecimal("1800.00")),
+                new Kpis(new BigDecimal("1500.00"), new BigDecimal("9000.00"), new BigDecimal("120000.00"),
+                        new BigDecimal("15000.00"), new BigDecimal("1.34"))));
+
+        mvc.perform(get("/api/v1/dashboard/overview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.period.from").value("2026-09"))
+                .andExpect(jsonPath("$.period.to").value("2026-12"))
+                .andExpect(jsonPath("$.period.months").value(4))
+                .andExpect(jsonPath("$.currency").value("BRL"))
+                .andExpect(jsonPath("$.fxUsd").value(5.05))
+                .andExpect(jsonPath("$.normalMonth.cardSpending").value(8200.00))
+                .andExpect(jsonPath("$.normalMonth.savingsRate").value(-0.067))
+                .andExpect(jsonPath("$.flow[0].kind").value("INCOME"))
+                .andExpect(jsonPath("$.flow[1].concept").value("Santander Unique (avg 4 statements)"))
+                .andExpect(jsonPath("$.flow[1].amountOriginal").value(-6000.00))
+                .andExpect(jsonPath("$.flow[1].amountBase").value(-6000.00))
+                .andExpect(jsonPath("$.cutBack.items[0].category").value("ONLINE_SHOPPING"))
+                .andExpect(jsonPath("$.cutBack.items[0].savings").value(1200.00))
+                .andExpect(jsonPath("$.cutBack.balanceWithCaps").value(1800.00))
+                .andExpect(jsonPath("$.kpis.netWorth").value(120000.00))
+                .andExpect(jsonPath("$.kpis.reserveMonths").value(1.34));
+    }
+
+    @Test
+    void overviewOutOfRangeMonthsIs400() throws Exception {
+        when(overviewService.overview(25)).thenThrow(new BadRequestException("'months' must be between 1 and 24"));
+
+        mvc.perform(get("/api/v1/dashboard/overview").param("months", "25"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("'months' must be between 1 and 24"));
+        mvc.perform(get("/api/v1/dashboard/overview").param("months", "abc"))
+                .andExpect(status().isBadRequest());
     }
 }

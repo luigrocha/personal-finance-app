@@ -53,8 +53,8 @@ class DashboardServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DashboardService(accounts, transactions, statements, budgets, scheduled,
-                new FxConverter(new BigDecimal("5.05")), currentUser, DEC_4_2026);
+        service = new DashboardService(new DashboardData(accounts, transactions, statements, budgets, scheduled,
+                new FxConverter(new BigDecimal("5.05")), currentUser, DEC_4_2026));
         when(currentUser.id()).thenReturn(1L);
         Account brl = account(1L, CurrencyCode.BRL);
         Account usd = account(2L, CurrencyCode.USD);

@@ -7,6 +7,10 @@ import dev.luigrocha.finance.account.AccountOwner;
 import dev.luigrocha.finance.account.AccountRepository;
 import dev.luigrocha.finance.account.AccountType;
 import dev.luigrocha.finance.account.Institution;
+import dev.luigrocha.finance.asset.Asset;
+import dev.luigrocha.finance.asset.AssetRepository;
+import dev.luigrocha.finance.asset.AssetType;
+import dev.luigrocha.finance.asset.Liquidity;
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.category.CategoryRuleRepository;
 import dev.luigrocha.finance.common.money.CurrencyCode;
@@ -16,6 +20,7 @@ import dev.luigrocha.finance.support.Fixtures;
 import dev.luigrocha.finance.support.TestPdfs;
 import dev.luigrocha.finance.transaction.TransactionDto;
 import dev.luigrocha.finance.transaction.TransactionService;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -47,6 +52,9 @@ class PostgresIntegrationTest {
     private CategoryRuleRepository rules;
 
     @Autowired
+    private AssetRepository assets;
+
+    @Autowired
     private StatementImportService importService;
 
     @Autowired
@@ -67,5 +75,11 @@ class PostgresIntegrationTest {
         List<TransactionDto> health = transactions.search(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31),
                 diners.getId(), Category.HEALTH);
         assertThat(health).extracting(TransactionDto::description).containsExactly("FYBECA QUITO");
+
+        // V3: the quoted "value" column round-trips negative debts on PostgreSQL
+        assets.save(new Asset(1L, "Card debt (demo)", AssetType.DEBT, CurrencyCode.BRL, new BigDecimal("-10.50"),
+                Liquidity.DEBT, LocalDate.of(2026, 12, 1)));
+        assertThat(assets.findByUserIdOrderByIdAsc(1L)).extracting(Asset::getValue)
+                .usingElementComparator(BigDecimal::compareTo).containsExactly(new BigDecimal("-10.50"));
     }
 }

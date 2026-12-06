@@ -124,8 +124,8 @@ class RecurringServiceTest {
         "NETFLIX.COM, NETFLIX",
         "NETFLIX COM, NETFLIX",
         "'UBER *ONE MEMBERSHIP UBER', UBER ONE",
-        "ANTHROPIC* CLAUDE SUB, ANTHROPIC CLAUDE",
-        "Conta Vivo 0012, CONTA VIVO",
+        "SPOTIFY* PREMIUM SUB, SPOTIFY PREMIUM",
+        "Conta Telefonia 0012, CONTA TELEFONIA",
         "PÃO DE AÇÚCAR 123, PAO DE ACUCAR",
     })
     void normalizesDescriptions(String raw, String expected) {

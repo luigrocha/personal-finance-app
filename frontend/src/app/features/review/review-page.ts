@@ -123,7 +123,10 @@ export class ReviewPage {
 
   readonly pending = rxResource({ stream: () => this.api.list({ reviewed: false }), defaultValue: [] as Transaction[] });
   readonly list = computed(() => (this.pending.hasValue() ? this.pending.value() : []));
-  readonly total = computed(() => this.list().reduce((s, t) => s + (t.currency === 'BRL' ? t.amount : 0), 0));
+  /** BRL total of the inbox; refunds subtract. */
+  readonly total = computed(() =>
+    this.list().reduce((s, t) => s + (t.currency === 'BRL' ? (t.kind === 'REFUND' ? -t.amount : t.amount) : 0), 0),
+  );
 
   readonly selected = signal<ReadonlySet<number>>(new Set());
   readonly allSelected = computed(() => this.list().length > 0 && this.selected().size === this.list().length);

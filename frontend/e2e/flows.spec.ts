@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test';
+
+// All data is synthetic (mock mode). Each test starts from a fresh page, so the in-memory data resets.
+
+test('dashboard shows the normal month, the 90-day projection and pending reviews', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible();
+  await expect(page.locator('app-kpi-card[data-kpi]')).toHaveCount(6);
+  await expect(page.getByTestId('projection-lead')).toContainText('días');
+  await expect(page.getByTestId('review-line')).toContainText('por revisar');
+});
+
+test('review inbox: confirm everything with a category and learn rules', async ({ page }) => {
+  await page.goto('/revisar');
+  await expect(page.getByRole('heading', { name: 'Por revisar' })).toBeVisible();
+  const rows = page.locator('[data-tx]');
+  await expect(rows.first()).toBeVisible();
+  const before = await rows.count();
+  expect(before).toBeGreaterThan(0);
+
+  // One by one
+  await rows.first().getByTestId('confirm-one').click();
+  await expect(rows).toHaveCount(before - 1);
+
+  // The rest in bulk, with a new category and a rule
+  await page.getByTestId('select-all').click();
+  await page.getByTestId('bulk-category').click();
+  await page.getByRole('option', { name: 'Supermercado' }).click();
+  await page.getByTestId('confirm-selected').click();
+  await expect(page.getByTestId('review-empty')).toBeVisible();
+
+  await page.goto('/rules');
+  await expect(page.getByText('Supermercado').first()).toBeVisible();
+});
+
+test('payments: mark a pending payment as paid and undo it', async ({ page }) => {
+  await page.goto('/payments');
+  const pending = page.getByTestId('payment-row').filter({ has: page.getByTestId('mark-paid') }).first();
+  await expect(pending).toBeVisible();
+  const name = (await pending.locator('.name').textContent())?.trim() ?? '';
+  await pending.getByTestId('mark-paid').click();
+  await page.getByTestId('pay-submit').click();
+  const row = page.getByTestId('payment-row').filter({ hasText: name }).first();
+  await expect(row.getByTestId('status-chip')).toContainText(/Pagado|Recibido/);
+  await row.getByTestId('undo').click();
+  await page.getByRole('button', { name: /Deshacer|Confirmar|Sí/ }).last().click();
+  await expect(row.getByTestId('mark-paid')).toBeVisible();
+});
+
+test('goals: create a dated goal and register a contribution', async ({ page }) => {
+  await page.goto('/metas');
+  await expect(page.locator('[data-goal]')).toHaveCount(3);
+  await page.getByTestId('add-goal').click();
+  await page.getByTestId('goal-name').fill('Auto E2E');
+  await page.getByTestId('goal-target').fill('10000');
+  await page.getByTestId('goal-date').fill('2027-12-01');
+  await page.getByTestId('goal-save').click();
+  const card = page.locator('[data-goal]').filter({ hasText: 'Auto E2E' });
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId('goal-status')).toContainText('/mes hasta');
+
+  await card.getByTestId('contribute').click();
+  await page.getByTestId('contribution-amount').fill('2500');
+  await page.getByTestId('contribution-save').click();
+  await expect(card.getByTestId('goal-saved')).toContainText('2.500');
+  await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
+});

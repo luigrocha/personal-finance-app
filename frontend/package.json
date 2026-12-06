@@ -12,7 +12,8 @@
     "test:ci": "ng test --watch=false",
     "lint": "ng lint",
     "extract-i18n": "ng extract-i18n --output-path src/locale",
-    "build:demo": "ng build --configuration demo"
+    "build:demo": "ng build --configuration demo",
+    "e2e": "playwright test"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -37,6 +38,7 @@
     "@angular/compiler-cli": "^22.3.0",
     "@angular/localize": "^22.3.2",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",
     "jsdom": "^31.0.0",

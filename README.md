@@ -45,6 +45,15 @@ against the bank total, and rolled into budgets and forecasts.
 
 **[luigrocha.github.io/personal-finance-app](https://luigrocha.github.io/personal-finance-app/)** — the Angular PWA running in mock mode with synthetic data (no backend, nothing leaves your browser). Try importing one of the [sample statements](samples/).
 
+![Demo: review inbox, bulk confirm with a learned rule, savings goals](docs/screenshots/demo-flow.gif)
+
+## Quality gates
+
+Every push runs, in GitHub Actions: backend tests (JUnit + JaCoCo), frontend unit tests (Vitest), lint,
+**end-to-end tests** with Playwright on desktop and mobile (review inbox, mark as paid, goals), and
+**Lighthouse CI** on the demo build, which fails the build if accessibility, best practices or SEO drop
+below 95 or the layout shift goes over 0.1.
+
 ## Screenshots
 
 All data shown is synthetic (mock mode: `npm run start:mock`).

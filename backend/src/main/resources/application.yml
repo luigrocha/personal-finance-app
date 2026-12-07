@@ -77,6 +77,9 @@ app:
   security:
     # permit-all | oauth | dev-login (ADR 0009)
     mode: ${APP_SECURITY_MODE:oauth}
+    session:
+      # Absolute lifetime of a login, however active (ADR 0012). Inactivity timeout: SESSION_TIMEOUT above.
+      max-age: ${SESSION_MAX_AGE:30d}
     google:
       # Never commit these: environment variables only.
       client-id: ${GOOGLE_CLIENT_ID:}

@@ -50,3 +50,12 @@ export function normalizeOverrides(role: SpaceRole, overrides: Partial<SectionLe
   }
   return out;
 }
+
+/**
+ * Roles a member may give someone (ADR 0013, same rule as the backend's `EffectivePermissions.canGrantRole`): an
+ * owner grants anything; anyone else never OWNER, and only a role whose default levels are all within their own.
+ */
+export function grantableRoles(actorRole: SpaceRole, actorLevels: SectionLevels): SpaceRole[] {
+  if (actorRole === 'OWNER') return [...ROLES];
+  return ROLES.filter((r) => r !== 'OWNER' && SECTIONS.every((s) => atLeast(actorLevels[s], ROLE_DEFAULTS[r][s])));
+}

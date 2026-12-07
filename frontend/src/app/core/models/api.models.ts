@@ -567,3 +567,67 @@ export interface TripExpenseInput {
   description: string;
   amount: number;
 }
+
+// ---------------------------------------------------------------------------
+// v1.9: invitations and audit log (ADR 0013)
+// ---------------------------------------------------------------------------
+
+export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
+
+/** `POST /spaces/{id}/invitations`. */
+export interface InvitationCreate {
+  email: string;
+  role: SpaceRole;
+  accountScope?: AccountScope;
+  accountIds?: number[];
+}
+
+/** An invitation as the space's managers see it. `link` is only present in the response that creates it. */
+export interface Invitation {
+  id: number;
+  email: string;
+  role: SpaceRole;
+  accountScope: AccountScope;
+  accountIds: number[];
+  status: InvitationStatus;
+  invitedBy: string | null;
+  createdAt: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+  link: string | null;
+}
+
+/** `GET /invitations/{token}`: what the holder of a link sees (email masked like `c***@example.com`). */
+export interface InvitationPreview {
+  spaceName: string;
+  invitedBy: string | null;
+  role: SpaceRole;
+  email: string;
+  expiresAt: string;
+  status: InvitationStatus;
+}
+
+export type AuditAction =
+  | 'MEMBER_ROLE_CHANGED'
+  | 'MEMBER_PERMISSIONS_CHANGED'
+  | 'MEMBER_ACCOUNTS_CHANGED'
+  | 'MEMBER_REMOVED'
+  | 'MEMBER_LEFT'
+  | 'INVITATION_CREATED'
+  | 'INVITATION_REVOKED'
+  | 'INVITATION_ACCEPTED'
+  | 'SPACE_RENAMED'
+  | 'STATEMENT_IMPORTED'
+  | 'SCHEDULED_PAYMENT_DELETED'
+  | 'TRIP_DELETED';
+
+/** `GET /spaces/{id}/audit`: newest first; `summary` is a Spanish sentence written by the server. */
+export interface AuditEvent {
+  id: number;
+  at: string;
+  actor: { userId: number | null; displayName: string | null };
+  action: AuditAction;
+  targetType: string | null;
+  targetId: number | null;
+  summary: string;
+}

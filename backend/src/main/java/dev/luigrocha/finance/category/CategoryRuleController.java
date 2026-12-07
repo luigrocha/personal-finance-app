@@ -1,5 +1,10 @@
 package dev.luigrocha.finance.category;
 
+import static dev.luigrocha.finance.space.AccessLevel.EDIT;
+import static dev.luigrocha.finance.space.AccessLevel.VIEW;
+import static dev.luigrocha.finance.space.Section.BUDGETS;
+
+import dev.luigrocha.finance.space.RequiresPermission;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -24,11 +29,13 @@ public class CategoryRuleController {
     }
 
     @GetMapping
+    @RequiresPermission(section = BUDGETS, level = VIEW)
     public List<CategoryRuleDto> list() {
         return service.list();
     }
 
     @PostMapping
+    @RequiresPermission(section = BUDGETS, level = EDIT)
     public ResponseEntity<CategoryRuleDto> create(@PathVariable Long spaceId,
                                                   @Valid @RequestBody CreateCategoryRuleRequest request) {
         CategoryRuleDto created = service.create(request);

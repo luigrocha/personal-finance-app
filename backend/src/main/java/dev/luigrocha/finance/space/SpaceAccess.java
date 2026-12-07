@@ -9,4 +9,9 @@ import java.util.Optional;
 public interface SpaceAccess {
 
     Optional<SpaceMembership> membershipOf(Long spaceId);
+
+    /** The member's effective permissions; by default the role's (test slices have no overrides). */
+    default EffectivePermissions permissionsOf(SpaceMembership membership) {
+        return EffectivePermissions.defaults(membership.role());
+    }
 }

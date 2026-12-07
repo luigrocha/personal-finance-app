@@ -1,5 +1,11 @@
 package dev.luigrocha.finance.schedule;
 
+import static dev.luigrocha.finance.space.AccessLevel.EDIT;
+import static dev.luigrocha.finance.space.AccessLevel.VIEW;
+import static dev.luigrocha.finance.space.Section.DASHBOARD;
+import static dev.luigrocha.finance.space.Section.PAYMENTS;
+
+import dev.luigrocha.finance.space.RequiresPermission;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -26,11 +32,13 @@ public class ScheduledPaymentController {
     }
 
     @GetMapping
+    @RequiresPermission(section = {PAYMENTS, DASHBOARD}, level = VIEW)
     public List<ScheduledPaymentDto> list() {
         return service.list();
     }
 
     @PostMapping
+    @RequiresPermission(section = PAYMENTS, level = EDIT)
     public ResponseEntity<ScheduledPaymentDto> create(@PathVariable Long spaceId,
                                                       @Valid @RequestBody ScheduledPaymentRequest request) {
         ScheduledPaymentDto created = service.create(request);
@@ -39,11 +47,13 @@ public class ScheduledPaymentController {
     }
 
     @PutMapping("/{id}")
+    @RequiresPermission(section = PAYMENTS, level = EDIT)
     public ScheduledPaymentDto update(@PathVariable Long id, @Valid @RequestBody ScheduledPaymentRequest request) {
         return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
+    @RequiresPermission(section = PAYMENTS, level = EDIT)
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();

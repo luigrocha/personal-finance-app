@@ -1,7 +1,13 @@
 package dev.luigrocha.finance.statement;
 
+import static dev.luigrocha.finance.space.AccessLevel.EDIT;
+import static dev.luigrocha.finance.space.AccessLevel.VIEW;
+import static dev.luigrocha.finance.space.Section.IMPORT;
+import static dev.luigrocha.finance.space.Section.TRANSACTIONS;
+
 import dev.luigrocha.finance.account.Institution;
 import dev.luigrocha.finance.common.error.BadRequestException;
+import dev.luigrocha.finance.space.RequiresPermission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
@@ -35,6 +41,7 @@ public class StatementController {
             description = "Parses the PDF with the bank-specific parser, categorizes transactions and checks "
                     + "reconciliation. Unknown layouts return 422 'Unsupported statement layout'.")
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequiresPermission(section = IMPORT, level = EDIT)
     public ResponseEntity<StatementSummary> importStatement(@PathVariable Long spaceId,
                                                             @RequestPart("file") MultipartFile file,
                                                             @RequestParam Institution institution,
@@ -51,6 +58,7 @@ public class StatementController {
     }
 
     @GetMapping
+    @RequiresPermission(section = {IMPORT, TRANSACTIONS}, level = VIEW)
     public List<StatementSummary> list(@RequestParam(required = false) Long accountId) {
         return statementService.list(accountId);
     }

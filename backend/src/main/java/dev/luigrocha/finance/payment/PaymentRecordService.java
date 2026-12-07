@@ -19,6 +19,8 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -69,7 +71,9 @@ public class PaymentRecordService {
         YearMonth period = month != null ? month : YearMonth.now(clock);
         Long spaceId = currentSpace.id();
         Map<Long, ScheduledPayment> byId = scheduledById(spaceId);
+        Set<Long> hidden = hiddenScheduledPayments(byId);
         return repository.findBySpaceIdAndPeriodOrderByPaidOnAscIdAsc(spaceId, period.toString()).stream()
+                .filter(r -> !hidden.contains(r.getScheduledPaymentId()))
                 .map(r -> toDto(r, byId))
                 .toList();
     }
@@ -79,6 +83,7 @@ public class PaymentRecordService {
         PayRequest r = request != null ? request : PayRequest.EMPTY;
         Long spaceId = currentSpace.id();
         ScheduledPayment payment = scheduled.find(scheduledPaymentId, spaceId)
+                .filter(p -> CurrentSpace.isVisible(currentSpace.visibleAccountIds(), p.getAccountId()))
                 .orElseThrow(() -> new NotFoundException("Scheduled payment", scheduledPaymentId));
 
         LocalDate paidOn = r.paidOn() != null ? r.paidOn() : LocalDate.now(clock);
@@ -115,6 +120,7 @@ public class PaymentRecordService {
     public void delete(Long id) {
         Long spaceId = currentSpace.id();
         PaymentRecord record = repository.findByIdAndSpaceId(id, spaceId)
+                .filter(r -> !hiddenScheduledPayments(scheduledById(spaceId)).contains(r.getScheduledPaymentId()))
                 .orElseThrow(() -> new NotFoundException("Payment record", id));
         undo(record);
         repository.flush();
@@ -155,15 +161,26 @@ public class PaymentRecordService {
     /** All records of the current space, newest first, as CSV ({@value #CSV_HEADER}). */
     @Transactional(readOnly = true)
     public String exportCsv() {
-        return csvFor(currentSpace.id());
+        Long spaceId = currentSpace.id();
+        return csv(spaceId, hiddenScheduledPayments(scheduledById(spaceId)));
     }
 
-    /** The register of one space as CSV; used by the export endpoint and the file export listener. */
+    /**
+     * The whole register of one space as CSV, whoever is asking: only for the file export listener (system work),
+     * never to answer a member's request.
+     */
     @Transactional(readOnly = true)
     public String csvFor(Long spaceId) {
+        return csv(spaceId, Set.of());
+    }
+
+    private String csv(Long spaceId, Set<Long> hidden) {
         Map<Long, ScheduledPayment> byId = scheduledById(spaceId);
         StringBuilder csv = new StringBuilder(CSV_HEADER).append('\n');
         for (PaymentRecord r : repository.findBySpaceIdOrderByPeriodDescPaidOnDescIdDesc(spaceId)) {
+            if (hidden.contains(r.getScheduledPaymentId())) {
+                continue;
+            }
             ScheduledPayment p = byId.get(r.getScheduledPaymentId());
             csv.append(r.getPeriod()).append(',')
                     .append(r.getPaidOn()).append(',')
@@ -178,6 +195,15 @@ public class PaymentRecordService {
     private Map<Long, ScheduledPayment> scheduledById(Long spaceId) {
         return scheduled.forSpace(spaceId).stream()
                 .collect(Collectors.toMap(ScheduledPayment::getId, Function.identity()));
+    }
+
+    /** Scheduled payments charged to an account the current member cannot see: their records are hidden too. */
+    private Set<Long> hiddenScheduledPayments(Map<Long, ScheduledPayment> byId) {
+        Optional<Set<Long>> visible = currentSpace.visibleAccountIds();
+        return byId.values().stream()
+                .filter(p -> !CurrentSpace.isVisible(visible, p.getAccountId()))
+                .map(ScheduledPayment::getId)
+                .collect(Collectors.toSet());
     }
 
     private static PaymentRecordDto toDto(PaymentRecord r, Map<Long, ScheduledPayment> byId) {

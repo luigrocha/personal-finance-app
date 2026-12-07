@@ -18,6 +18,8 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import dev.luigrocha.finance.space.RequiresMembership;
+import dev.luigrocha.finance.space.RequiresPermission;
 import dev.luigrocha.finance.space.SpaceWebConfig;
 import jakarta.persistence.Entity;
 import java.util.List;
@@ -27,6 +29,11 @@ import org.springframework.data.domain.Example;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.repository.Repository;
 import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -119,6 +126,65 @@ class ArchitectureTest {
             .and().resideInAnyPackage(concat(DATA_MODULES, ROOT + ".dashboard.."))
             .should(beMappedUnder(SpaceWebConfig.SPACE_ROUTES))
             .because("the space interceptor checks membership only on /api/v1/spaces/{spaceId}/** (ADR 0010)");
+
+    @ArchTest
+    static final ArchRule spaceHandlersDeclareTheirPermission = methods().that().areDeclaredInClassesThat()
+            .areAnnotatedWith(RestController.class).and().arePublic()
+            .and(mappedUnder(SpaceWebConfig.SPACE_ROUTES))
+            .should().beAnnotatedWith(RequiresPermission.class).orShould().beAnnotatedWith(RequiresMembership.class)
+            .because("the permission interceptor checks the section and level a handler declares; a space-scoped "
+                    + "handler without one is refused at runtime (ADR 0011)");
+
+    /** Handler methods whose full path (class mapping + method mapping) starts with {@code prefix}. */
+    private static com.tngtech.archunit.base.DescribedPredicate<JavaMethod> mappedUnder(String prefix) {
+        return com.tngtech.archunit.base.DescribedPredicate.describe("are mapped under " + prefix,
+                method -> handlerPaths(method).stream().anyMatch(p -> p.startsWith(prefix)));
+    }
+
+    private static List<String> handlerPaths(JavaMethod method) {
+        List<String> own = methodMappingPaths(method);
+        if (own == null) {
+            return List.of(); // not a handler
+        }
+        List<String> base = method.getOwner().tryGetAnnotationOfType(RequestMapping.class)
+                .map(m -> paths(m.value(), m.path())).orElse(List.of(""));
+        List<String> result = new java.util.ArrayList<>();
+        for (String b : base.isEmpty() ? List.of("") : base) {
+            for (String o : own.isEmpty() ? List.of("") : own) {
+                result.add(b + o);
+            }
+        }
+        return result;
+    }
+
+    /** The paths of the method's mapping annotation, or null when it has none. */
+    private static List<String> methodMappingPaths(JavaMethod m) {
+        var get = m.tryGetAnnotationOfType(GetMapping.class);
+        if (get.isPresent()) {
+            return paths(get.get().value(), get.get().path());
+        }
+        var post = m.tryGetAnnotationOfType(PostMapping.class);
+        if (post.isPresent()) {
+            return paths(post.get().value(), post.get().path());
+        }
+        var put = m.tryGetAnnotationOfType(PutMapping.class);
+        if (put.isPresent()) {
+            return paths(put.get().value(), put.get().path());
+        }
+        var patch = m.tryGetAnnotationOfType(PatchMapping.class);
+        if (patch.isPresent()) {
+            return paths(patch.get().value(), patch.get().path());
+        }
+        var delete = m.tryGetAnnotationOfType(DeleteMapping.class);
+        if (delete.isPresent()) {
+            return paths(delete.get().value(), delete.get().path());
+        }
+        return m.tryGetAnnotationOfType(RequestMapping.class).map(r -> paths(r.value(), r.path())).orElse(null);
+    }
+
+    private static List<String> paths(String[] value, String[] path) {
+        return List.of(value.length > 0 ? value : path);
+    }
 
     private static String[] concat(String[] a, String b) {
         String[] out = java.util.Arrays.copyOf(a, a.length + 1);

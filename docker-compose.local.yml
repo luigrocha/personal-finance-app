@@ -1,10 +1,13 @@
 # Personal, single-user setup on your own machine.
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
-# - Ports are bound to 127.0.0.1 only (not reachable from your network).
-# - Security is relaxed (single local user, no login) — never expose this setup to the internet.
+# - Ports are bound to 127.0.0.1 only (not reachable from your network); the backend and the database are
+#   published for local tools (Swagger needs SWAGGER_ENABLED=true, psql).
+# - Security is relaxed (single local user, no login) — never expose this setup to the internet. The backend only
+#   answers Host localhost / 127.0.0.1 (DNS rebinding guard, ADR 0012).
+# - Database role: like docker-compose.yml (APP_DB_USER / APP_DB_PASSWORD, or the superuser of an older .env).
 services:
   db:
-    ports: !override
+    ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
   backend:
     environment:
@@ -13,7 +16,7 @@ services:
       APP_EXPORT_DIR: /export
     volumes:
       - "${EXPORT_DIR:-./real-data/export}:/export"
-    ports: !override
+    ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
   frontend:
     ports: !override

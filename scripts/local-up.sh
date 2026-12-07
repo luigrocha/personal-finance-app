@@ -12,11 +12,17 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
+random_password() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32; }
+
 if [ ! -f .env ]; then
   cp .env.example .env
-  pw=$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)
-  sed -i.bak "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=${pw}/" .env && rm -f .env.bak
-  echo "Created .env with a random database password."
+  sed -i.bak -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(random_password)/" \
+             -e "s/^APP_DB_PASSWORD=.*/APP_DB_PASSWORD=$(random_password)/" .env && rm -f .env.bak
+  echo "Created .env with random database passwords (superuser and application role)."
+elif ! grep -q '^APP_DB_USER=' .env; then
+  # An .env from before the application role (security review #8): keeps working as the superuser.
+  echo "Note: .env has no APP_DB_USER, so the backend connects as the database superuser and Row-Level Security"
+  echo "      is inert. To switch this data volume to the application role, see README \"Database role\"."
 fi
 
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
@@ -28,5 +34,5 @@ for _ in $(seq 1 90); do
 done
 
 echo "App:     http://localhost:${FRONTEND_PORT}"
-echo "Swagger: http://localhost:${BACKEND_PORT}/swagger-ui.html"
+echo "API:     http://localhost:${BACKEND_PORT}/api/v1 (Swagger UI only with SWAGGER_ENABLED=true in .env)"
 echo "Stop:    docker compose -f docker-compose.yml -f docker-compose.local.yml down   (data is kept)"

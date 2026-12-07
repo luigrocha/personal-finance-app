@@ -71,3 +71,6 @@ private/
 uploads/
 # Synthetic demo statements ARE allowed:
 !samples/*.pdf
+
+# ---------------------------------------------------------------- Backups (scripts/backup.sh, encrypted)
+/backups/

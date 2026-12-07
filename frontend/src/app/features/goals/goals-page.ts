@@ -18,6 +18,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { ContributionDialog } from './contribution-dialog';
 import { GoalDialog, GoalDialogData } from './goal-dialog';
 import { goalSourceLine, goalStatusLine, monthlyPlanBrl } from './goal-view';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
 @Component({
@@ -27,10 +28,12 @@ import { SpaceService } from '../../core/services/space.service';
   template: `
     <header class="page-header">
       <h1 i18n="@@goals.title">Metas de ahorro</h1>
-      <button mat-flat-button type="button" (click)="open()" data-testid="add-goal">
-        <mat-icon>add</mat-icon>
-        <span i18n="@@goals.add">Nueva meta</span>
-      </button>
+      @if (permissions.canEdit('ASSETS')) {
+        <button mat-flat-button type="button" (click)="open()" data-testid="add-goal">
+          <mat-icon>add</mat-icon>
+          <span i18n="@@goals.add">Nueva meta</span>
+        </button>
+      }
     </header>
 
     @if (goals.error()) {
@@ -59,6 +62,7 @@ import { SpaceService } from '../../core/services/space.service';
             <div class="goal-head">
               <mat-icon aria-hidden="true">{{ g.kind === 'EMERGENCY' ? 'shield' : 'flag' }}</mat-icon>
               <h2>{{ g.name }}</h2>
+              @if (permissions.canEdit('ASSETS')) {
               <button mat-icon-button type="button" [matMenuTriggerFor]="menu" aria-label="Opciones de la meta" i18n-aria-label="@@goals.options">
                 <mat-icon>more_vert</mat-icon>
               </button>
@@ -70,6 +74,7 @@ import { SpaceService } from '../../core/services/space.service';
                   <mat-icon>delete</mat-icon><span i18n="@@common.delete">Eliminar</span>
                 </button>
               </mat-menu>
+              }
             </div>
             <div class="amounts">
               <span class="saved" data-testid="goal-saved">{{ g.saved | money: g.currency }}</span>
@@ -82,7 +87,7 @@ import { SpaceService } from '../../core/services/space.service';
               <p class="muted small" i18n="@@goals.emergencyDetail">{{ g.targetMonths }} meses × {{ g.monthlyExpenses | money }} de gasto mensual · hoy cubres {{ g.saved / g.monthlyExpenses | number: '1.1-1' }} meses</p>
             }
             <p class="muted small">{{ source(g) }}</p>
-            @if (g.savedSource === 'MANUAL') {
+            @if (g.savedSource === 'MANUAL' && permissions.canEdit('ASSETS')) {
               <button mat-stroked-button type="button" (click)="contribute(g)" data-testid="contribute">
                 <mat-icon>savings</mat-icon>
                 <span i18n="@@goals.contribute">Registrar aporte</span>
@@ -113,6 +118,8 @@ import { SpaceService } from '../../core/services/space.service';
   `,
 })
 export class GoalsPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly api = inject(GoalsApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly assetsApi = inject(AssetsApi);

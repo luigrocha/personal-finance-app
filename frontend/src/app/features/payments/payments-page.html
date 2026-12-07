@@ -1,9 +1,11 @@
 <header class="page-header">
   <h1 i18n="@@payments.title">Calendario de pagos</h1>
-  <button mat-flat-button type="button" (click)="open()">
-    <mat-icon>add</mat-icon>
-    <span i18n="@@payments.add">Agregar</span>
-  </button>
+  @if (permissions.canEdit('PAYMENTS')) {
+    <button mat-flat-button type="button" (click)="open()" data-testid="add-payment">
+      <mat-icon>add</mat-icon>
+      <span i18n="@@payments.add">Agregar</span>
+    </button>
+  }
 </header>
 
 <section class="card">
@@ -97,6 +99,7 @@
             <span class="status-chip" [class.paid]="st.tone === 'paid'" data-testid="status-chip" [attr.title]="st.record?.note ?? null">{{ st.label }}</span>
           }
           <span class="num amount" [class.positive]="p.type === 'INCOME'">{{ p.amount | money: p.currency }}</span>
+          @if (permissions.canEdit('PAYMENTS')) {
           @if (st?.record; as record) {
             <button mat-button type="button" (click)="undo(p, record)" data-testid="undo" i18n="@@payments.undo">Deshacer</button>
           } @else {
@@ -108,12 +111,13 @@
               }
             </button>
           }
-          <button mat-icon-button type="button" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name">
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button mat-icon-button type="button" (click)="remove(p)" [attr.aria-label]="'Eliminar ' + p.name">
-            <mat-icon>delete</mat-icon>
-          </button>
+            <button mat-icon-button type="button" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button mat-icon-button type="button" (click)="remove(p)" [attr.aria-label]="'Eliminar ' + p.name">
+              <mat-icon>delete</mat-icon>
+            </button>
+          }
         </div>
       }
     } @empty {

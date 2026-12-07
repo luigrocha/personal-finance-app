@@ -14,6 +14,7 @@ import { filter } from 'rxjs';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { formatMoney } from '../../shared/utils/format';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
 /** Sentence at the top: total per month and per year, and how many went up. */
@@ -114,6 +115,7 @@ export function planSentence(r: RecurringReport): string | null {
                   }
                 </div>
                 <div class="decide">
+                  @if (permissions.canEdit('PLANNING')) {
                   <button mat-stroked-button type="button" [matMenuTriggerFor]="menu" [class.decided]="!!c.decision" data-testid="decide">
                     {{ decisionLabel(c) }}
                     <mat-icon iconPositionEnd>expand_more</mat-icon>
@@ -126,6 +128,9 @@ export function planSentence(r: RecurringReport): string | null {
                       <button mat-menu-item type="button" (click)="undecide(c)"><mat-icon>undo</mat-icon><span i18n="@@rec.undecide">Quitar decisión</span></button>
                     }
                   </mat-menu>
+                  } @else if (c.decision) {
+                    <span class="muted small">{{ decisionLabel(c) }}</span>
+                  }
                 </div>
                 <div class="spark" aria-hidden="true">
                   @for (h of c.history; track h.month) {
@@ -179,6 +184,8 @@ export function planSentence(r: RecurringReport): string | null {
   `,
 })
 export class RecurringPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly api = inject(RecurringApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly dialog = inject(MatDialog);

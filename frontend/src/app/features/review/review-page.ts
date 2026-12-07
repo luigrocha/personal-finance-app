@@ -12,6 +12,7 @@ import { CATEGORIES, Category, Transaction } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
 /** Imported purchases wait here until confirmed; a corrected category can become a rule. */
@@ -42,6 +43,7 @@ import { SpaceService } from '../../core/services/space.service';
         <a mat-stroked-button routerLink="/import" i18n="@@review.goImport">Importar factura</a>
       </div>
     } @else {
+      @if (permissions.canEdit('TRANSACTIONS')) {
       <section class="card toolbar" aria-label="Acciones en bloque" i18n-aria-label="@@review.bulk">
         <mat-checkbox
           [checked]="allSelected()"
@@ -64,26 +66,37 @@ import { SpaceService } from '../../core/services/space.service';
           <span i18n="@@review.confirm">Confirmar</span>
         </button>
       </section>
+      } @else {
+        <p class="card muted" data-testid="read-only" i18n="@@review.readOnly">Puedes ver lo que está por revisar, pero no confirmarlo ni cambiar categorías en este espacio.</p>
+      }
 
       <section class="card list">
         <div class="totals muted" data-testid="review-total" i18n="@@review.total">{{ list().length }} movimientos · {{ total() | money }}</div>
         <ul>
           @for (t of list(); track t.id) {
             <li [attr.data-tx]="t.id">
-              <mat-checkbox [checked]="selected().has(t.id)" (change)="toggle(t.id, $event.checked)" [aria-label]="'Seleccionar ' + t.description" />
+              @if (permissions.canEdit('TRANSACTIONS')) {
+                <mat-checkbox [checked]="selected().has(t.id)" (change)="toggle(t.id, $event.checked)" [aria-label]="'Seleccionar ' + t.description" />
+              }
               <div class="what">
                 <span class="desc">{{ t.description }}</span>
                 <span class="meta muted">{{ t.date.slice(8, 10) }}/{{ t.date.slice(5, 7) }}@if (t.installment) { · cuota {{ t.installment.number }}/{{ t.installment.total }} }</span>
               </div>
-              <mat-select class="row-category" [value]="t.category" (selectionChange)="recategorize(t, $event.value)" [aria-label]="'Categoría de ' + t.description">
-                @for (c of categories; track c) {
-                  <mat-option [value]="c">{{ c | categoryLabel }}</mat-option>
-                }
-              </mat-select>
+              @if (permissions.canEdit('TRANSACTIONS')) {
+                <mat-select class="row-category" [value]="t.category" (selectionChange)="recategorize(t, $event.value)" [aria-label]="'Categoría de ' + t.description">
+                  @for (c of categories; track c) {
+                    <mat-option [value]="c">{{ c | categoryLabel }}</mat-option>
+                  }
+                </mat-select>
+              } @else {
+                <span class="row-category">{{ t.category | categoryLabel }}</span>
+              }
               <span class="amount">{{ t.amount | money: t.currency }}</span>
-              <button mat-icon-button type="button" (click)="confirm([t.id])" [attr.aria-label]="'Confirmar ' + t.description" data-testid="confirm-one">
-                <mat-icon>check</mat-icon>
-              </button>
+              @if (permissions.canEdit('TRANSACTIONS')) {
+                <button mat-icon-button type="button" (click)="confirm([t.id])" [attr.aria-label]="'Confirmar ' + t.description" data-testid="confirm-one">
+                  <mat-icon>check</mat-icon>
+                </button>
+              }
             </li>
           }
         </ul>
@@ -117,6 +130,8 @@ import { SpaceService } from '../../core/services/space.service';
   `,
 })
 export class ReviewPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly api = inject(TransactionsApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly notifications = inject(NotificationService);

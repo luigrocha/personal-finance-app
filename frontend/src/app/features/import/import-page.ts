@@ -19,6 +19,7 @@ import {
 } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
 type ImportForm = FormGroup<{
@@ -46,6 +47,8 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
   styleUrl: './import-page.scss',
 })
 export class ImportPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly accountsApi = inject(AccountsApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly statementsApi = inject(StatementsApi);

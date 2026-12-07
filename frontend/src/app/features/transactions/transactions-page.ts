@@ -25,6 +25,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { toIsoDate } from '../../shared/utils/format';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService, inSpace } from '../../core/services/space.service';
 
 const CREDIT_KINDS = new Set(['PAYMENT', 'REFUND']);
@@ -50,6 +51,8 @@ const CREDIT_KINDS = new Set(['PAYMENT', 'REFUND']);
   styleUrl: './transactions-page.scss',
 })
 export class TransactionsPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly api = inject(TransactionsApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly accountsApi = inject(AccountsApi);

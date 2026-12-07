@@ -11,6 +11,8 @@ import { currentYearMonth } from '../../shared/utils/format';
 import { toAssetInput } from './asset-dialog';
 import { PatrimonioPage } from './patrimonio-page';
 import { provideActiveSpace } from '../../../testing/space';
+import { TestPermissions } from '../../../testing/permissions';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 
 describe('PatrimonioPage', () => {
   let fixture: ComponentFixture<PatrimonioPage>;
@@ -46,6 +48,15 @@ describe('PatrimonioPage', () => {
   afterEach(() => http.verify());
 
   const rows = () => Array.from(el.querySelectorAll<HTMLElement>('[data-testid="asset-row"]'));
+
+  it('hides add, edit and delete without ASSETS edit', async () => {
+    (TestBed.inject(PermissionsService) as unknown as TestPermissions).setRole('EDITOR'); // ASSETS = VIEW
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="add-asset"]')).toBeNull();
+    expect(rows()).toHaveLength(3);
+    expect(el.querySelector('[data-testid="asset-row"] button')).toBeNull();
+  });
 
   it('lists assets with BRL / USD conversions and Spanish liquidity labels', () => {
     expect(rows()).toHaveLength(3);

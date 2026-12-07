@@ -38,6 +38,7 @@
     </div>
   }
 
+  @if (permissions.canEdit('BUDGETS')) {
   <div class="actions">
     <button mat-button type="button" (click)="discard()" [disabled]="!dirtyCount() || saving()" i18n="@@budgets.discard">Descartar</button>
     <button mat-flat-button type="submit" [disabled]="!dirtyCount() || saving()" data-testid="save-budgets">
@@ -48,4 +49,5 @@
       }
     </button>
   </div>
+  }
 </form>

@@ -17,6 +17,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { assetTotals } from '../../shared/utils/assets';
 import { currentYearMonth } from '../../shared/utils/format';
 import { AssetDialog, AssetDialogData } from './asset-dialog';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
 @Component({
@@ -26,10 +27,12 @@ import { SpaceService } from '../../core/services/space.service';
   template: `
     <header class="page-header">
       <h1 i18n="@@patrimonio.title">Patrimonio y deudas</h1>
-      <button mat-flat-button type="button" (click)="open()" data-testid="add-asset">
-        <mat-icon>add</mat-icon>
-        <span i18n="@@patrimonio.add">Agregar</span>
-      </button>
+      @if (permissions.canEdit('ASSETS')) {
+        <button mat-flat-button type="button" (click)="open()" data-testid="add-asset">
+          <mat-icon>add</mat-icon>
+          <span i18n="@@patrimonio.add">Agregar</span>
+        </button>
+      }
     </header>
 
     @if (assets.error()) {
@@ -69,7 +72,7 @@ import { SpaceService } from '../../core/services/space.service';
 
       <section class="card">
         @if (list().length) {
-          <app-assets-table [assets]="list()" [fxUsd]="fx()" [editable]="true" (edit)="open($event)" (remove)="remove($event)" />
+          <app-assets-table [assets]="list()" [fxUsd]="fx()" [editable]="permissions.canEdit('ASSETS')" (edit)="open($event)" (remove)="remove($event)" />
           @if (!fx()) {
             <p class="muted small" i18n="@@patrimonio.noFx">Sin tipo de cambio: las conversiones no están disponibles.</p>
           }
@@ -96,6 +99,8 @@ import { SpaceService } from '../../core/services/space.service';
   `,
 })
 export class PatrimonioPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly api = inject(AssetsApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly dashboardApi = inject(DashboardApi);

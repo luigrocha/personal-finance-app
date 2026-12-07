@@ -12,6 +12,7 @@ import { CATEGORIES, Category, CategoryRule } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { regexValidator } from './regex.validator';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
 @Component({
@@ -22,6 +23,8 @@ import { SpaceService } from '../../core/services/space.service';
   styleUrl: './rules-page.scss',
 })
 export class RulesPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly api = inject(CategoryRulesApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly notifications = inject(NotificationService);

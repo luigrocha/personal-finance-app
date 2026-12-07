@@ -29,6 +29,7 @@ import { groupPayments } from './payment-groups';
 import { PaymentDialog, PaymentDialogData } from './payment-dialog';
 import { PayDialog, PayDialogData } from './pay-dialog';
 import { PaymentStatus, isIncome, monthTotals, paymentStatus } from '../../shared/utils/payment-status';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService, inSpace } from '../../core/services/space.service';
 
 const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
@@ -48,6 +49,8 @@ const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
   styleUrl: './payments-page.scss',
 })
 export class PaymentsPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly api = inject(ScheduledPaymentsApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly accountsApi = inject(AccountsApi);

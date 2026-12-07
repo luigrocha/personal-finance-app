@@ -21,6 +21,7 @@ import { ProgressBar } from '../../shared/components/progress-bar/progress-bar';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { TripDialog } from './trip-dialog';
 import { defaultExpenseDate, shortDay, tripSpentLine, tripStatusLine } from './trip-view';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService, inSpace } from '../../core/services/space.service';
 
 const todayIso = () => {
@@ -38,9 +39,11 @@ const todayIso = () => {
   template: `
     <header class="page-header">
       <h1 i18n="@@trips.title">Viajes</h1>
-      <button mat-flat-button type="button" (click)="openTrip()" data-testid="add-trip">
-        <mat-icon>add</mat-icon><span i18n="@@trips.add">Nuevo viaje</span>
-      </button>
+      @if (permissions.canEdit('PLANNING')) {
+        <button mat-flat-button type="button" (click)="openTrip()" data-testid="add-trip">
+          <mat-icon>add</mat-icon><span i18n="@@trips.add">Nuevo viaje</span>
+        </button>
+      }
     </header>
 
     @if (trips.error()) {
@@ -71,6 +74,7 @@ const todayIso = () => {
               <h2>{{ t.name }}</h2>
               <p class="muted">{{ range(t) }} · {{ status(t) }}</p>
             </div>
+            @if (permissions.canEdit('PLANNING')) {
             <button mat-icon-button type="button" [matMenuTriggerFor]="menu" aria-label="Opciones del viaje" i18n-aria-label="@@trips.options">
               <mat-icon>more_vert</mat-icon>
             </button>
@@ -78,6 +82,7 @@ const todayIso = () => {
               <button mat-menu-item type="button" (click)="openTrip(t)"><mat-icon>edit</mat-icon><span i18n="@@common.edit">Editar</span></button>
               <button mat-menu-item type="button" (click)="removeTrip(t)"><mat-icon>delete</mat-icon><span i18n="@@common.delete">Eliminar</span></button>
             </mat-menu>
+            }
           </div>
           <p class="spent" data-testid="trip-spent">{{ spentLine(t) }}</p>
           <app-progress-bar [value]="t.limit ? t.spent / t.limit : 0" [marker]="t.status === 'ONGOING' ? t.expectedShare : null" [ariaLabel]="t.name" />
@@ -105,6 +110,7 @@ const todayIso = () => {
           </section>
 
           <section class="card">
+            @if (permissions.canEdit('PLANNING')) {
             <h2 i18n="@@trips.addExpense">Anotar un gasto</h2>
             <form [formGroup]="expenseForm" (ngSubmit)="addExpense(t)" class="expense-form">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -132,6 +138,7 @@ const todayIso = () => {
                 <mat-icon>add</mat-icon><span i18n="@@trips.save">Anotar</span>
               </button>
             </form>
+            }
 
             <h3 i18n="@@trips.recent">Gastos anotados</h3>
             @if (!expenseList().length) {
@@ -143,7 +150,9 @@ const todayIso = () => {
                   <span class="when muted">{{ day(e.date) }}</span>
                   <span class="what">{{ e.description }} <span class="muted small">· {{ e.lineName }}</span></span>
                   <span class="amt">{{ e.amount | money: t.currency }}</span>
-                  <button mat-icon-button type="button" (click)="removeExpense(t, e)" [attr.aria-label]="'Borrar ' + e.description"><mat-icon>delete</mat-icon></button>
+                  @if (permissions.canEdit('PLANNING')) {
+                    <button mat-icon-button type="button" (click)="removeExpense(t, e)" [attr.aria-label]="'Borrar ' + e.description"><mat-icon>delete</mat-icon></button>
+                  }
                 </li>
               }
             </ul>
@@ -173,6 +182,8 @@ const todayIso = () => {
   `,
 })
 export class TripsPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly api = inject(TripsApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly dashboardApi = inject(DashboardApi);

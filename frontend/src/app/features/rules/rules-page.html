@@ -6,6 +6,7 @@
   Al importar, cada descripción se compara con estas expresiones regulares en orden de prioridad (menor número = primero).
 </p>
 
+@if (permissions.canEdit('BUDGETS')) {
 <form class="card" [formGroup]="form" (ngSubmit)="add()">
   <h2 i18n="@@rules.new">Nueva regla</h2>
   <div class="form-row">
@@ -50,6 +51,7 @@
     </button>
   </div>
 </form>
+}
 
 <section class="card">
   <h2 i18n="@@rules.list">Reglas activas ({{ sortedRules().length }})</h2>

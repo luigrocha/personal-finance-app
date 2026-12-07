@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import java.math.BigDecimal;
@@ -28,7 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(TransactionController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 class TransactionControllerTest {
 
@@ -47,7 +48,7 @@ class TransactionControllerTest {
         when(service.search(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), 1L, Category.ONLINE_SHOPPING, null))
                 .thenReturn(List.of(AMAZON));
 
-        mvc.perform(get("/api/v1/transactions")
+        mvc.perform(get("/api/v1/spaces/1/transactions")
                         .param("from", "2026-11-01").param("to", "2026-11-30")
                         .param("accountId", "1").param("category", "ONLINE_SHOPPING"))
                 .andExpect(status().isOk())
@@ -63,7 +64,7 @@ class TransactionControllerTest {
 
     @Test
     void invalidCategoryIsA400Problem() throws Exception {
-        mvc.perform(get("/api/v1/transactions").param("category", "NOPE"))
+        mvc.perform(get("/api/v1/spaces/1/transactions").param("category", "NOPE"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.title").value("Invalid request"));
@@ -75,7 +76,7 @@ class TransactionControllerTest {
                 AMAZON.amount(), AMAZON.currency(), Category.GROCERIES, AMAZON.installment(), AMAZON.kind(), true);
         when(service.recategorize(eq(100L), any())).thenReturn(updated);
 
-        mvc.perform(patch("/api/v1/transactions/100")
+        mvc.perform(patch("/api/v1/spaces/1/transactions/100")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"category\":\"GROCERIES\",\"createRule\":true}"))
                 .andExpect(status().isOk())
@@ -85,7 +86,7 @@ class TransactionControllerTest {
 
     @Test
     void patchWithoutCategoryIsRejected() throws Exception {
-        mvc.perform(patch("/api/v1/transactions/100").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(patch("/api/v1/spaces/1/transactions/100").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
@@ -94,7 +95,7 @@ class TransactionControllerTest {
     void unknownTransactionIs404Problem() throws Exception {
         when(service.recategorize(eq(999L), any())).thenThrow(new NotFoundException("Transaction", 999L));
 
-        mvc.perform(patch("/api/v1/transactions/999")
+        mvc.perform(patch("/api/v1/spaces/1/transactions/999")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"category\":\"GROCERIES\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
@@ -105,7 +106,7 @@ class TransactionControllerTest {
     void listsTheReviewInbox() throws Exception {
         when(service.search(null, null, null, null, false)).thenReturn(List.of(AMAZON));
 
-        mvc.perform(get("/api/v1/transactions").param("reviewed", "false"))
+        mvc.perform(get("/api/v1/spaces/1/transactions").param("reviewed", "false"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].reviewed").value(false));
     }
@@ -114,7 +115,7 @@ class TransactionControllerTest {
     void countsPendingReview() throws Exception {
         when(service.pendingReview()).thenReturn(new ReviewCount(7));
 
-        mvc.perform(get("/api/v1/transactions/review/count"))
+        mvc.perform(get("/api/v1/spaces/1/transactions/review/count"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pending").value(7));
     }
@@ -123,7 +124,7 @@ class TransactionControllerTest {
     void reviewsInBulk() throws Exception {
         when(service.review(any())).thenReturn(List.of(AMAZON));
 
-        mvc.perform(post("/api/v1/transactions/review").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/spaces/1/transactions/review").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"ids\":[100,101],\"category\":\"GROCERIES\",\"createRule\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(100));
@@ -131,7 +132,7 @@ class TransactionControllerTest {
 
     @Test
     void reviewWithoutIdsIs400() throws Exception {
-        mvc.perform(post("/api/v1/transactions/review").contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[]}"))
+        mvc.perform(post("/api/v1/spaces/1/transactions/review").contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[]}"))
                 .andExpect(status().isBadRequest());
     }
 }

@@ -12,6 +12,7 @@ import {
   CurrentUser,
   PaymentRecord,
   ScheduledPayment,
+  Space,
   StatementSummary,
 } from '../models';
 
@@ -108,7 +109,7 @@ export const DEMO_ASSETS: Asset[] = [
  * fully paid and, in the current month, everything due up to today except the
  * "Condominio" (left pending on purpose so the demo shows both states).
  */
-export function demoPaymentRecords(today: Date, payments: ScheduledPayment[] = DEMO_SCHEDULED_PAYMENTS): PaymentRecord[] {
+export function demoPaymentRecords(today: Date, payments: ScheduledPayment[]): PaymentRecord[] {
   const pad = (n: number) => String(n).padStart(2, '0');
   const records: PaymentRecord[] = [];
   let id = 1;
@@ -209,3 +210,124 @@ export function demoTrip(today: Date): { trips: DemoTrip[]; expenses: (TripExpen
     ],
   };
 }
+
+/** Invented merchants, ticket range and frequency of the random card purchases of a dataset. */
+export type DemoMerchants = Partial<Record<Category, { names: string[]; range: [number, number]; perMonth: number }>>;
+export type DemoInstallmentPlan = (typeof DEMO_INSTALLMENT_PLANS)[number];
+export type DemoSubscription = (typeof DEMO_SUBSCRIPTIONS)[number];
+export interface DemoTrips {
+  trips: DemoTrip[];
+  expenses: (TripExpense & { tripId: number })[];
+}
+
+/** Everything the mock backend needs to fake the data of one space. */
+export interface DemoDataset {
+  /** Seed of the deterministic random purchases. */
+  seed: number;
+  accounts: Account[];
+  /** Cards that receive the random purchases; the first one also gets installments, the annual fee and the bill payment. */
+  cardIds: number[];
+  /** Monthly card bill payment of the first card. */
+  billPayment: number;
+  merchants: DemoMerchants;
+  installmentPlans: DemoInstallmentPlan[];
+  subscriptions: DemoSubscription[];
+  budgets: Budget[];
+  rules: CategoryRule[];
+  scheduledPayments: ScheduledPayment[];
+  statements: StatementSummary[];
+  assets: Asset[];
+  goals: DemoGoal[];
+  monthlyIncome: number;
+  trips(today: Date): DemoTrips;
+}
+
+/** The demo user's personal space: the data set the demo always had. */
+export const PERSONAL_DATASET: DemoDataset = {
+  seed: 42,
+  accounts: DEMO_ACCOUNTS,
+  cardIds: [1, 2],
+  billPayment: 5200,
+  merchants: DEMO_MERCHANTS,
+  installmentPlans: DEMO_INSTALLMENT_PLANS,
+  subscriptions: DEMO_SUBSCRIPTIONS,
+  budgets: DEMO_BUDGETS,
+  rules: DEMO_RULES,
+  scheduledPayments: DEMO_SCHEDULED_PAYMENTS,
+  statements: DEMO_STATEMENTS,
+  assets: DEMO_ASSETS,
+  goals: DEMO_GOALS,
+  monthlyIncome: 12000,
+  trips: demoTrip,
+};
+
+/** A shared household space with its own, smaller invented data set. */
+export const HOUSEHOLD_DATASET: DemoDataset = {
+  seed: 7,
+  accounts: [
+    { id: 1, name: 'Tarjeta Casa Demo 5000 XXXX XXXX 1111', type: 'CREDIT_CARD', institution: 'NUBANK', currency: 'BRL', owner: 'SELF' },
+    { id: 2, name: 'Cuenta conjunta Demo', type: 'CHECKING', institution: 'OTHER', currency: 'BRL', owner: 'SELF' },
+  ],
+  cardIds: [1],
+  billPayment: 2300,
+  merchants: {
+    GROCERIES: { names: ['MERCADO DO BAIRRO DEMO', 'FEIRA LIVRE EXEMPLO'], range: [60, 420], perMonth: 6 },
+    UTILITIES: { names: ['AGUA E ESGOTO DEMO'], range: [80, 160], perMonth: 1 },
+    DINING_OUT: { names: ['PADARIA DA CASA DEMO'], range: [15, 70], perMonth: 4 },
+    OTHER: { names: ['PET SHOP EXEMPLO', 'FERRAGEM FICTICIA'], range: [30, 190], perMonth: 2 },
+  },
+  installmentPlans: [{ description: 'MOVEIS EXEMPLO MESA DE JANTAR', category: 'OTHER', total: 1800, parts: 6, startOffset: -2 }],
+  subscriptions: [{ day: 3, description: 'STREAMING CASA DEMO', amount: 29.9, currentAmount: 29.9, accountId: 1, cancelledLastMonth: false }],
+  budgets: [
+    { id: 1, category: 'GROCERIES', monthlyLimit: 2200, currency: 'BRL' },
+    { id: 2, category: 'DINING_OUT', monthlyLimit: 250, currency: 'BRL' },
+    { id: 3, category: 'UTILITIES', monthlyLimit: 200, currency: 'BRL' },
+  ],
+  rules: [
+    { id: 1, pattern: 'MERCADO|FEIRA', category: 'GROCERIES', priority: 10 },
+    { id: 2, pattern: 'PADARIA', category: 'DINING_OUT', priority: 10 },
+  ],
+  scheduledPayments: [
+    { id: 1, name: 'Aporte común Demo', dayOfMonth: 1, amount: 6000, currency: 'BRL', accountId: 2, type: 'INCOME' },
+    { id: 2, name: 'Alquiler Casa Demo', dayOfMonth: 5, amount: 3400, currency: 'BRL', accountId: 2, type: 'RENT' },
+    { id: 3, name: 'Internet Casa Demo', dayOfMonth: 12, amount: 119.9, currency: 'BRL', accountId: 2, type: 'SUBSCRIPTION' },
+    { id: 4, name: 'Tarjeta Casa Demo', dayOfMonth: 15, amount: 2300, currency: 'BRL', accountId: 1, type: 'CARD_BILL' },
+  ],
+  statements: [
+    { id: 1, accountId: 1, institution: 'NUBANK', dueDate: '2026-11-15', closingDate: '2026-11-08', total: 2310.4, currency: 'BRL', transactionCount: 17, reconciled: true, warnings: [] },
+  ],
+  assets: [
+    { id: 1, name: 'Fondo común de la casa Demo', type: 'CASH', currency: 'BRL', value: 8000, liquidity: 'HIGH', updatedAt: '2026-12-01' },
+    { id: 2, name: 'Ahorro para la reforma Demo', type: 'SAVINGS', currency: 'BRL', value: 15000, liquidity: 'MEDIUM', updatedAt: '2026-12-01' },
+  ],
+  goals: [
+    { id: 1, name: 'Reforma de la cocina (demo)', kind: 'SAVINGS', currency: 'BRL', targetAmount: 20000, targetMonths: null, targetInMonths: 10, assetId: null, savedAmount: 4500 },
+  ],
+  monthlyIncome: 6000,
+  trips: () => ({ trips: [], expenses: [] }),
+};
+
+/** What a space created in the demo starts with: nothing. */
+export const EMPTY_DATASET: DemoDataset = {
+  seed: 1,
+  accounts: [],
+  cardIds: [],
+  billPayment: 0,
+  merchants: {},
+  installmentPlans: [],
+  subscriptions: [],
+  budgets: [],
+  rules: [],
+  scheduledPayments: [],
+  statements: [],
+  assets: [],
+  goals: [],
+  monthlyIncome: 0,
+  trips: () => ({ trips: [], expenses: [] }),
+};
+
+/** The two demo spaces: personal plus a shared household, so the space switcher shows up. */
+export const DEMO_SPACES: (Space & { dataset: DemoDataset })[] = [
+  { id: 1, name: 'Personal', personal: true, baseCurrency: 'BRL', role: 'OWNER', dataset: PERSONAL_DATASET },
+  { id: 2, name: 'Casa (compartido)', personal: false, baseCurrency: 'BRL', role: 'OWNER', dataset: HOUSEHOLD_DATASET },
+];

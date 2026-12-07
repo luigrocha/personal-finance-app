@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import {
   Asset,
+  Space,
   AssetInput,
   Budget,
   BudgetStatus,
@@ -33,21 +34,13 @@ import {
   TrendPoint,
 } from '../models';
 import {
-  DEMO_ACCOUNTS,
-  DEMO_ASSETS,
-  DEMO_BUDGETS,
   DEMO_FX_USD,
-  DEMO_GOALS,
-  DEMO_SUBSCRIPTIONS,
-  DEMO_INSTALLMENT_PLANS,
-  DEMO_MERCHANTS,
-  DEMO_RULES,
-  DEMO_SCHEDULED_PAYMENTS,
-  DEMO_STATEMENTS,
+  DEMO_SPACES,
   DEMO_USER,
+  DemoDataset,
   DemoGoal,
   DemoTrip,
-  demoTrip,
+  EMPTY_DATASET,
   demoPaymentRecords,
 } from './fixtures';
 import { detectRecurring } from './recurring-detect';
@@ -66,7 +59,6 @@ export interface MockResponse {
 }
 
 const EXPENSE_KINDS = new Set(['PURCHASE', 'INSTALLMENT', 'NEW_INSTALLMENT_PURCHASE', 'FEE', 'INTEREST']);
-const MONTHLY_INCOME = 12000;
 
 /** Category a non-card scheduled payment counts against when comparing with budgets. */
 const FIXED_PAYMENT_CATEGORY: Partial<Record<ScheduledPaymentType, Category>> = {
@@ -109,21 +101,92 @@ function daysInMonth(year: number, month0: number): number {
 }
 
 /**
- * In-memory fake of the Spring Boot API used by `mockBackendInterceptor`.
- * Generates ~12 months of synthetic card transactions and derives the
- * dashboard aggregates from them, so every screen is consistent.
+ * In-memory fake of the Spring Boot API used by `mockBackendInterceptor`: the list of spaces plus one
+ * {@link MockSpaceBackend} per space, so every space has its own data like in the real API
+ * (`/spaces/{spaceId}/...`; unknown spaces are 404).
  */
 @Injectable({ providedIn: 'root' })
 export class MockBackend {
   private today = new Date();
+  private spaces: Space[] = [];
+  private readonly backends = new Map<number, MockSpaceBackend>();
+  private nextSpaceId = 100;
+
+  constructor() {
+    this.reset(new Date());
+  }
+
+  /** Regenerates every space relative to `today` (useful in tests). */
+  reset(today: Date): void {
+    this.today = today;
+    this.spaces = DEMO_SPACES.map(({ id, name, personal, baseCurrency, role }) => ({ id, name, personal, baseCurrency, role }));
+    this.backends.clear();
+    for (const space of DEMO_SPACES) {
+      this.backends.set(space.id, new MockSpaceBackend(space.dataset, today));
+    }
+  }
+
+  handle(req: MockRequest): MockResponse {
+    const { method, path } = req;
+    if (method === 'GET' && path === '/me') {
+      return ok(DEMO_USER);
+    }
+    if (method === 'GET' && path === '/auth/providers') {
+      // The demo has no real login: the demo user is always "logged in".
+      return ok({ google: false, devLogin: false, demo: true });
+    }
+    if (method === 'POST' && path === '/auth/logout') {
+      return { status: 204, body: null };
+    }
+    if (path === '/spaces') {
+      if (method === 'GET') return ok(this.spaces.map((s) => ({ ...s })));
+      if (method === 'POST') return this.createSpace(req.body as { name: string; baseCurrency: Space['baseCurrency'] });
+    }
+    const match = /^\/spaces\/(\d+)(\/.*)?$/.exec(path);
+    const space = match ? this.spaces.find((s) => s.id === Number(match[1])) : undefined;
+    const backend = space ? this.backends.get(space.id) : undefined;
+    if (!match || !space || !backend) {
+      return notFound(path);
+    }
+    const rest = match[2];
+    if (!rest) {
+      if (method === 'GET') return ok({ ...space });
+      if (method === 'PATCH') {
+        space.name = String((req.body as { name: string }).name).trim();
+        return ok({ ...space });
+      }
+      if (method === 'DELETE') {
+        if (space.personal) {
+          const problem: ProblemDetail = { type: 'about:blank', title: 'Conflict', status: 409, detail: 'A personal space cannot be deleted' };
+          return { status: 409, body: problem };
+        }
+        this.spaces = this.spaces.filter((s) => s.id !== space.id);
+        this.backends.delete(space.id);
+        return { status: 204, body: null };
+      }
+      return notFound(path);
+    }
+    return backend.handle({ ...req, path: rest });
+  }
+
+  private createSpace(body: { name: string; baseCurrency: Space['baseCurrency'] }): MockResponse {
+    const space: Space = { id: this.nextSpaceId++, name: body.name.trim(), personal: false, baseCurrency: body.baseCurrency, role: 'OWNER' };
+    this.spaces.push(space);
+    this.backends.set(space.id, new MockSpaceBackend(EMPTY_DATASET, this.today));
+    return { status: 201, body: { ...space } };
+  }
+}
+
+/** The data of one space, generated from a {@link DemoDataset} and derived like the API does. */
+class MockSpaceBackend {
   private transactions: Transaction[] = [];
-  private budgets: Budget[] = structuredClone(DEMO_BUDGETS);
-  private rules: CategoryRule[] = structuredClone(DEMO_RULES);
-  private payments: ScheduledPayment[] = structuredClone(DEMO_SCHEDULED_PAYMENTS);
-  private statements: StatementSummary[] = structuredClone(DEMO_STATEMENTS);
-  private assets: Asset[] = structuredClone(DEMO_ASSETS);
+  private budgets: Budget[];
+  private rules: CategoryRule[];
+  private payments: ScheduledPayment[];
+  private statements: StatementSummary[];
+  private assets: Asset[];
   private records: PaymentRecord[] = [];
-  private goals: DemoGoal[] = structuredClone(DEMO_GOALS);
+  private goals: DemoGoal[];
   private decisions = new Map<string, RecurringDecision>();
   private trips: DemoTrip[] = [];
   private tripExpenses: (TripExpense & { tripId: number })[] = [];
@@ -133,25 +196,19 @@ export class MockBackend {
   private adjustments = new Map<number, { assetId: number; delta: number }>();
   private nextId = 10_000;
 
-  constructor() {
-    this.reset(new Date());
-  }
-
-  /** Regenerates the data set relative to `today` (useful in tests). */
-  reset(today: Date): void {
-    this.today = today;
+  constructor(
+    private readonly data: DemoDataset,
+    private readonly today: Date,
+  ) {
     this.transactions = this.generateTransactions();
-    this.budgets = structuredClone(DEMO_BUDGETS);
-    this.rules = structuredClone(DEMO_RULES);
-    this.payments = structuredClone(DEMO_SCHEDULED_PAYMENTS);
-    this.statements = structuredClone(DEMO_STATEMENTS);
-    this.assets = structuredClone(DEMO_ASSETS);
+    this.budgets = structuredClone(data.budgets);
+    this.rules = structuredClone(data.rules);
+    this.payments = structuredClone(data.scheduledPayments);
+    this.statements = structuredClone(data.statements);
+    this.assets = structuredClone(data.assets);
     this.records = demoPaymentRecords(today, this.payments);
-    this.goals = structuredClone(DEMO_GOALS);
-    this.goalDates.clear();
-    this.decisions.clear();
-    ({ trips: this.trips, expenses: this.tripExpenses } = demoTrip(today));
-    this.adjustments.clear();
+    this.goals = structuredClone(data.goals);
+    ({ trips: this.trips, expenses: this.tripExpenses } = data.trips(today));
   }
 
   handle(req: MockRequest): MockResponse {
@@ -165,13 +222,8 @@ export class MockBackend {
 
     if (method === 'GET') {
       switch (path) {
-        case '/me':
-          return ok(DEMO_USER);
-        case '/auth/providers':
-          // The demo has no real login: the demo user is always "logged in".
-          return ok({ google: false, devLogin: false, demo: true });
         case '/accounts':
-          return ok(DEMO_ACCOUNTS);
+          return ok(this.data.accounts);
         case '/statements':
           return ok(this.listStatements(req.params['accountId']));
         case '/transactions':
@@ -209,9 +261,6 @@ export class MockBackend {
         case '/transactions/review/count':
           return ok({ pending: this.transactions.filter((t) => !t.reviewed).length });
       }
-    }
-    if (method === 'POST' && path === '/auth/logout') {
-      return { status: 204, body: null };
     }
     if (method === 'POST' && path === '/statements/import') {
       return this.importStatement(req.body);
@@ -690,7 +739,7 @@ export class MockBackend {
     const isCurrent = year === this.today.getFullYear() && mon - 1 === this.today.getMonth();
     const isFuture = new Date(year, mon - 1, 1) > this.today;
     const expectedPct = isFuture ? 0 : isCurrent ? round2(this.today.getDate() / daysInMonth(year, mon - 1)) : 1;
-    const income = txs.length ? MONTHLY_INCOME + (mon % 3) * 121.88 : 0;
+    const income = txs.length ? this.data.monthlyIncome + (mon % 3) * 121.88 : 0;
 
     const byCategory: CategoryAmount[] = [...byCat.entries()]
       .map(([category, amount]) => ({ category, amount: round2(amount) }))
@@ -745,7 +794,7 @@ export class MockBackend {
       const category = FIXED_PAYMENT_CATEGORY[p.type];
       if (category) fixedByCategory.set(category, (fixedByCategory.get(category) ?? 0) + base);
     }
-    for (const account of DEMO_ACCOUNTS.filter((a) => a.type === 'CREDIT_CARD')) {
+    for (const account of this.data.accounts.filter((a) => a.type === 'CREDIT_CARD')) {
       const own = txs.filter((t) => t.accountId === account.id);
       const statementMonths = new Set(own.map((t) => t.date.slice(0, 7))).size;
       if (!statementMonths) continue;
@@ -816,15 +865,18 @@ export class MockBackend {
   private generateTransactions(): Transaction[] {
     const txs: Transaction[] = [];
     let id = 1;
-    const rnd = mulberry32(42);
-    const cardIds = [1, 2];
+    const rnd = mulberry32(this.data.seed);
+    const cardIds = this.data.cardIds;
+    if (!cardIds.length) return txs;
+    const [mainCard] = cardIds;
+    const refundCard = cardIds[1] ?? mainCard;
     for (let offset = -11; offset <= 0; offset++) {
       const { year, month0 } = addMonths(this.today.getFullYear(), this.today.getMonth(), offset);
       const lastDay = offset === 0 ? this.today.getDate() : daysInMonth(year, month0);
       const date = (day: number) => `${year}-${pad(month0 + 1)}-${pad(Math.min(day, lastDay))}`;
       const statementId = offset === 0 ? null : 100 + offset;
 
-      for (const [category, spec] of Object.entries(DEMO_MERCHANTS) as [Category, NonNullable<(typeof DEMO_MERCHANTS)[Category]>][]) {
+      for (const [category, spec] of Object.entries(this.data.merchants) as [Category, NonNullable<DemoDataset['merchants'][Category]>][]) {
         const count = Math.max(0, Math.round(spec.perMonth * (0.6 + rnd() * 0.8) * (lastDay / 30)));
         for (let i = 0; i < count; i++) {
           const [min, max] = spec.range;
@@ -844,7 +896,7 @@ export class MockBackend {
         }
       }
 
-      for (const sub of DEMO_SUBSCRIPTIONS) {
+      for (const sub of this.data.subscriptions) {
         if (sub.day > lastDay || (offset >= -1 && sub.cancelledLastMonth)) continue;
         txs.push({
           id: id++,
@@ -861,12 +913,12 @@ export class MockBackend {
         });
       }
 
-      for (const plan of DEMO_INSTALLMENT_PLANS) {
+      for (const plan of this.data.installmentPlans) {
         const number = offset - plan.startOffset + 1;
         if (number < 1 || number > plan.parts) continue;
         txs.push({
           id: id++,
-          accountId: 1,
+          accountId: mainCard,
           statementId,
           date: date(3 + (plan.parts % 20)),
           description: plan.description,
@@ -879,11 +931,11 @@ export class MockBackend {
         });
       }
 
-      txs.push({ id: id++, accountId: 1, statementId, date: date(2), description: 'ANUIDADE DIFERENCIADA', amount: 39.9, currency: 'BRL', category: 'FEES_INTEREST', installment: null, kind: 'FEE', reviewed: offset !== 0 });
+      txs.push({ id: id++, accountId: mainCard, statementId, date: date(2), description: 'ANUIDADE DIFERENCIADA', amount: 39.9, currency: 'BRL', category: 'FEES_INTEREST', installment: null, kind: 'FEE', reviewed: offset !== 0 });
       if (offset % 4 === 0) {
-        txs.push({ id: id++, accountId: 2, statementId, date: date(9), description: 'ESTORNO LOJA ONLINE ACME', amount: 59.9, currency: 'BRL', category: 'ONLINE_SHOPPING', installment: null, kind: 'REFUND', reviewed: offset !== 0 });
+        txs.push({ id: id++, accountId: refundCard, statementId, date: date(9), description: 'ESTORNO LOJA ONLINE ACME', amount: 59.9, currency: 'BRL', category: 'ONLINE_SHOPPING', installment: null, kind: 'REFUND', reviewed: offset !== 0 });
       }
-      txs.push({ id: id++, accountId: 1, statementId, date: date(7), description: 'PAGAMENTO DE FATURA', amount: 5200, currency: 'BRL', category: 'OTHER', installment: null, kind: 'PAYMENT', reviewed: true });
+      txs.push({ id: id++, accountId: mainCard, statementId, date: date(7), description: 'PAGAMENTO DE FATURA', amount: this.data.billPayment, currency: 'BRL', category: 'OTHER', installment: null, kind: 'PAYMENT', reviewed: true });
     }
     return txs;
   }

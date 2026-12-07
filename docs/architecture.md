@@ -33,8 +33,13 @@ flowchart TB
   recurring --> transaction & budget & account
   goal --> dashboard
   common[(common: errors, money, config)]
+  space[(space: Space, members, CurrentSpace)]
   user[(user: CurrentUser, login)]
+  space --> user
 ```
+
+Every data module also depends on `space` (for `CurrentSpace` and the `SpaceCreated` / `SpaceDeleting`
+events); `space` depends only on `user` and `common`.
 
 | Rule (ArchUnit) | Why |
 |---|---|
@@ -44,9 +49,24 @@ flowchart TB
 | Nothing depends on `demo` | Demo data is an add-on, removable without breaking anything |
 | Controllers never touch repositories, never return entities | Thin HTTP layer; the API contract is DTO records |
 | No field injection | Explicit dependencies, classes testable without Spring |
+| Repository queries of data modules name `SpaceId` or a space-scoped parent id | No query can read another space's rows |
+| Data modules never call `findById` / `findAll()` / `count()` & co. | Inherited finders ignore the space |
+| Data controllers are mapped under `/api/v1/spaces/{spaceId}` | The membership check only guards that prefix |
 
 The frontend applies the same idea with ESLint `no-restricted-imports`: a `features/*` folder never
 imports another feature, and `core/` and `shared/` never import features.
+
+## Tenancy: spaces
+
+The **space** is the boundary of the data ([ADR 0010](adr/0010-spaces-tenancy.md)). Each data row has a
+`space_id` (statements and transactions through their account, trip lines and expenses through their trip);
+`user_id` is kept and means "created by". Every data route is `/api/v1/spaces/{spaceId}/...`:
+`SpaceAccessInterceptor` resolves the path variable, checks that the current user is a member (404 otherwise,
+so existence never leaks) and stores the membership for `CurrentSpace`, which services use to scope every
+query. Every user gets a personal space on sign-up (`UserSignedUp`); deleting a shared space publishes
+`SpaceDeleting` and each module deletes its rows in foreign-key order, in one transaction. In the frontend,
+`SpaceService` holds the active space (personal by default, remembered in localStorage), builds the API URLs
+and drives the data resources, which reload when the user switches space from the toolbar.
 
 ## Events between modules
 
@@ -60,7 +80,7 @@ sequenceDiagram
   participant P as payment.PaymentRecordService
   participant A as asset.AssetService
   participant X as payment.PaymentRegisterExportListener
-  UI->>S: DELETE /scheduled-payments/{id}
+  UI->>S: DELETE /spaces/{sid}/scheduled-payments/{id}
   S-)P: ScheduledPaymentDeleted (same transaction)
   P->>A: revert each record's asset delta
   P-)X: PaymentRegisterChanged
@@ -149,10 +169,12 @@ sequenceDiagram
 
 ```mermaid
 erDiagram
-    USER ||--o{ ACCOUNT : owns
-    USER ||--o{ CATEGORY_RULE : defines
-    USER ||--o{ BUDGET : sets
-    USER ||--o{ SCHEDULED_PAYMENT : plans
+    USER ||--o{ SPACE_MEMBER : "is member"
+    SPACE ||--o{ SPACE_MEMBER : has
+    SPACE ||--o{ ACCOUNT : contains
+    SPACE ||--o{ CATEGORY_RULE : defines
+    SPACE ||--o{ BUDGET : sets
+    SPACE ||--o{ SCHEDULED_PAYMENT : plans
     ACCOUNT ||--o{ STATEMENT : "receives"
     ACCOUNT ||--o{ TRANSACTION : "records"
     STATEMENT ||--o{ TRANSACTION : "contains"
@@ -168,9 +190,22 @@ erDiagram
         string avatar_url
         timestamp last_login_at
     }
+    SPACE {
+        bigint id PK
+        string name
+        char3 base_currency
+        boolean personal
+        bigint created_by FK
+    }
+    SPACE_MEMBER {
+        bigint space_id FK
+        bigint user_id FK
+        enum role "OWNER | ADMIN | EDITOR | VIEWER"
+    }
     ACCOUNT {
         bigint id PK
-        bigint user_id FK
+        bigint space_id FK
+        bigint user_id FK "created by"
         string name
         enum type "CHECKING | SAVINGS | CREDIT_CARD | INVESTMENT"
         enum institution "SANTANDER | NUBANK | DINERS_EC | MERCADO_PAGO | OTHER"
@@ -205,21 +240,23 @@ erDiagram
     }
     CATEGORY_RULE {
         bigint id PK
-        bigint user_id FK
+        bigint space_id FK
         string pattern "regex, e.g. AMAZON|SHOPEE"
         enum category
         int priority
     }
     BUDGET {
         bigint id PK
-        bigint user_id FK
-        enum category UK
+        bigint space_id FK
+        bigint user_id FK "created by"
+        enum category "unique per space"
         decimal monthly_limit
         char3 currency
     }
     SCHEDULED_PAYMENT {
         bigint id PK
-        bigint user_id FK
+        bigint space_id FK
+        bigint user_id FK "created by"
         bigint account_id FK "nullable"
         string name
         int day_of_month
@@ -253,7 +290,7 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     U->>FE: Select PDF + institution + account
-    FE->>C: POST /api/v1/statements/import (multipart)
+    FE->>C: POST /api/v1/spaces/{id}/statements/import (multipart)
     C->>S: import(file, institution, accountId)
     S->>S: SHA-256 of file (reject duplicates)
     S->>X: extractText(pdf)

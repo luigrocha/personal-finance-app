@@ -18,16 +18,16 @@ public class ScheduledPaymentQueries {
         this.repository = repository;
     }
 
-    /** All scheduled payments of a user, by day of month. */
-    public List<ScheduledPayment> forUser(Long userId) {
-        return repository.findByUserIdOrderByDayOfMonthAscIdAsc(userId);
+    /** All scheduled payments of a space, by day of month. */
+    public List<ScheduledPayment> forSpace(Long spaceId) {
+        return repository.findBySpaceIdOrderByDayOfMonthAscIdAsc(spaceId);
     }
 
-    public List<ScheduledPayment> forUser(Long userId, PaymentType type) {
-        return repository.findByUserIdAndType(userId, type);
+    public List<ScheduledPayment> forSpace(Long spaceId, PaymentType type) {
+        return repository.findBySpaceIdAndType(spaceId, type);
     }
 
-    public Optional<ScheduledPayment> find(Long id, Long userId) {
-        return repository.findByIdAndUserId(id, userId);
+    public Optional<ScheduledPayment> find(Long id, Long spaceId) {
+        return repository.findByIdAndSpaceId(id, spaceId);
     }
 }

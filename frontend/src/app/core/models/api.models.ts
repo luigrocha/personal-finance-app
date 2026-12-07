@@ -55,6 +55,18 @@ export interface AuthProviders {
   demo: boolean;
 }
 
+/** Role of the current user inside a space (phase 2 only creates OWNER members). */
+export type SpaceRole = 'OWNER' | 'ADMIN' | 'EDITOR' | 'VIEWER';
+
+/** A space ("espacio") is the boundary of the data: every account, budget, payment... belongs to one. */
+export interface Space {
+  id: number;
+  name: string;
+  personal: boolean;
+  baseCurrency: CurrencyCode;
+  role: SpaceRole;
+}
+
 export interface Account {
   id: number;
   name: string;

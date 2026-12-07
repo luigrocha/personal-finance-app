@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.luigrocha.finance.account.Institution;
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.error.UnsupportedStatementLayoutException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import java.math.BigDecimal;
@@ -28,7 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(StatementController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 class StatementControllerTest {
 
@@ -52,10 +53,10 @@ class StatementControllerTest {
     void importReturns201WithSummary() throws Exception {
         when(importService.importPdf(any(), eq(Institution.SANTANDER), eq(1L))).thenReturn(SUMMARY);
 
-        mvc.perform(multipart("/api/v1/statements/import").file(PDF)
+        mvc.perform(multipart("/api/v1/spaces/1/statements/import").file(PDF)
                         .param("institution", "SANTANDER").param("accountId", "1"))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "/api/v1/statements/10"))
+                .andExpect(header().string("Location", "/api/v1/spaces/1/statements/10"))
                 .andExpect(jsonPath("$.dueDate").value("2026-12-07"))
                 .andExpect(jsonPath("$.closingDate").value("2026-11-30"))
                 .andExpect(jsonPath("$.total").value(3456.78))
@@ -69,7 +70,7 @@ class StatementControllerTest {
         when(importService.importPdf(any(), any(), any()))
                 .thenThrow(new UnsupportedStatementLayoutException("Could not find 'Total a Pagar'"));
 
-        mvc.perform(multipart("/api/v1/statements/import").file(PDF)
+        mvc.perform(multipart("/api/v1/spaces/1/statements/import").file(PDF)
                         .param("institution", "SANTANDER").param("accountId", "1"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
@@ -80,7 +81,7 @@ class StatementControllerTest {
 
     @Test
     void missingFileIs400() throws Exception {
-        mvc.perform(multipart("/api/v1/statements/import").param("institution", "NUBANK").param("accountId", "1"))
+        mvc.perform(multipart("/api/v1/spaces/1/statements/import").param("institution", "NUBANK").param("accountId", "1"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -88,7 +89,7 @@ class StatementControllerTest {
     void listFiltersByAccount() throws Exception {
         when(statementService.list(1L)).thenReturn(List.of(SUMMARY));
 
-        mvc.perform(get("/api/v1/statements").param("accountId", "1"))
+        mvc.perform(get("/api/v1/spaces/1/statements").param("accountId", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(10))
                 .andExpect(jsonPath("$[0].institution").value("SANTANDER"));

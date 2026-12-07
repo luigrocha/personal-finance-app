@@ -20,6 +20,7 @@ import dev.luigrocha.finance.payment.PaymentRecordRepository;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
 import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
+import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -41,6 +42,7 @@ class ProjectionServiceTest {
     private final PaymentRecordRepository records = mock(PaymentRecordRepository.class);
     private final AssetRepository assetRepository = mock(AssetRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final CurrentSpace currentSpace = mock(CurrentSpace.class);
 
     private ScheduledPayment rent;
     private ScheduledPayment salary;
@@ -50,24 +52,25 @@ class ProjectionServiceTest {
     @BeforeEach
     void setUp() {
         when(currentUser.id()).thenReturn(1L);
+        when(currentSpace.id()).thenReturn(1L);
         rent = payment(1L, "Rent", 5, "2000.00", CurrencyCode.BRL, PaymentType.RENT);
         phone = payment(2L, "Phone", 3, "100.00", CurrencyCode.BRL, PaymentType.UTILITY);
         salary = payment(3L, "Salary", 31, "5000.00", CurrencyCode.BRL, PaymentType.INCOME);
         usdIncome = payment(4L, "Freelance", 10, "100.00", CurrencyCode.USD, PaymentType.INCOME);
-        when(schedule.findByUserIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(phone, rent, usdIncome, salary));
-        when(assetRepository.findByUserIdOrderByIdAsc(1L)).thenReturn(List.of(
-                new Asset(1L, "Cash", AssetType.CASH, CurrencyCode.BRL, new BigDecimal("1000.00"), Liquidity.HIGH, TODAY),
-                new Asset(1L, "Pension", AssetType.RETIREMENT, CurrencyCode.BRL, new BigDecimal("9999.00"),
+        when(schedule.findBySpaceIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(phone, rent, usdIncome, salary));
+        when(assetRepository.findBySpaceIdOrderByIdAsc(1L)).thenReturn(List.of(
+                new Asset(1L, 1L, "Cash", AssetType.CASH, CurrencyCode.BRL, new BigDecimal("1000.00"), Liquidity.HIGH, TODAY),
+                new Asset(1L, 1L, "Pension", AssetType.RETIREMENT, CurrencyCode.BRL, new BigDecimal("9999.00"),
                         Liquidity.LOW, TODAY)));
         // Rent was already paid this month: the cash balance already reflects it.
-        when(records.findByUserIdAndPeriodOrderByPaidOnAscIdAsc(1L, "2026-12")).thenReturn(List.of(
-                new PaymentRecord(1L, 1L, YearMonth.of(2026, 12), TODAY, new BigDecimal("2000.00"), CurrencyCode.BRL,
+        when(records.findBySpaceIdAndPeriodOrderByPaidOnAscIdAsc(1L, "2026-12")).thenReturn(List.of(
+                new PaymentRecord(1L, 1L, 1L, YearMonth.of(2026, 12), TODAY, new BigDecimal("2000.00"), CurrencyCode.BRL,
                         null, null, null)));
     }
 
     private ProjectionService service() {
-        return new ProjectionService(new ScheduledPaymentQueries(schedule), new PaymentRecordQueries(records), new AssetService(assetRepository, currentUser, DEC_6_2026),
-                new FxConverter(new BigDecimal("5.00")), currentUser, DEC_6_2026);
+        return new ProjectionService(new ScheduledPaymentQueries(schedule), new PaymentRecordQueries(records), new AssetService(assetRepository, currentSpace, currentUser, DEC_6_2026),
+                new FxConverter(new BigDecimal("5.00")), currentSpace, DEC_6_2026);
     }
 
     @Test
@@ -117,7 +120,7 @@ class ProjectionServiceTest {
 
     @Test
     void reportsFirstNegativeDay() {
-        when(assetRepository.findByUserIdOrderByIdAsc(1L)).thenReturn(List.of());
+        when(assetRepository.findBySpaceIdOrderByIdAsc(1L)).thenReturn(List.of());
 
         Projection p = service().project(7);
 
@@ -133,7 +136,7 @@ class ProjectionServiceTest {
 
     private static ScheduledPayment payment(Long id, String name, int day, String amount, CurrencyCode currency,
                                             PaymentType type) {
-        ScheduledPayment p = new ScheduledPayment(1L, name, day, new BigDecimal(amount), currency, null, type);
+        ScheduledPayment p = new ScheduledPayment(1L, 1L, name, day, new BigDecimal(amount), currency, null, type);
         ReflectionTestUtils.setField(p, "id", id);
         return p;
     }

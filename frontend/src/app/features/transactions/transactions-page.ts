@@ -25,6 +25,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { toIsoDate } from '../../shared/utils/format';
+import { SpaceService, inSpace } from '../../core/services/space.service';
 
 const CREDIT_KINDS = new Set(['PAYMENT', 'REFUND']);
 
@@ -50,6 +51,7 @@ const CREDIT_KINDS = new Set(['PAYMENT', 'REFUND']);
 })
 export class TransactionsPage {
   private readonly api = inject(TransactionsApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly accountsApi = inject(AccountsApi);
   private readonly notifications = inject(NotificationService);
 
@@ -66,10 +68,10 @@ export class TransactionsPage {
     initialValue: this.filters.getRawValue(),
   });
 
-  readonly accounts = rxResource({ stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
+  readonly accounts = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
   readonly transactionsResource = rxResource({
-    params: () => this.filter() as TransactionFilter,
-    stream: ({ params }) => this.api.list(params),
+    params: () => inSpace(this.activeSpace.activeId(), this.filter() as TransactionFilter),
+    stream: ({ params }) => this.api.list(params.value),
   });
 
   /** Local, editable copy of the server list (reset on every reload). */

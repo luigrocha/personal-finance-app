@@ -15,6 +15,7 @@ import { ProgressBar } from '../../shared/components/progress-bar/progress-bar';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { currentYearMonth } from '../../shared/utils/format';
+import { SpaceService } from '../../core/services/space.service';
 
 export interface BudgetRow {
   category: Category;
@@ -41,11 +42,12 @@ export interface BudgetRow {
 })
 export class BudgetsPage {
   private readonly budgetsApi = inject(BudgetsApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly dashboardApi = inject(DashboardApi);
   private readonly notifications = inject(NotificationService);
 
-  readonly budgets = rxResource({ stream: () => this.budgetsApi.list(), defaultValue: [] as Budget[] });
-  readonly month = rxResource({ stream: () => this.dashboardApi.month(currentYearMonth()) });
+  readonly budgets = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.budgetsApi.list(), defaultValue: [] as Budget[] });
+  readonly month = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.dashboardApi.month(currentYearMonth()) });
 
   /** One numeric control per category, keyed by the enum value. */
   readonly form = new FormRecord<FormControl<number | null>>(

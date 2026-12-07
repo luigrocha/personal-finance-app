@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../../core/config/api-base-url';
 import { Transaction } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { ReviewPage } from './review-page';
+import { provideActiveSpace } from '../../../testing/space';
 
 const tx = (id: number, description: string, amount: number, date = '2026-12-04'): Transaction => ({
   id, accountId: 1, statementId: 10, date, description, amount, currency: 'BRL', category: 'OTHER',
@@ -28,6 +29,7 @@ describe('ReviewPage', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: API_BASE_URL, useValue: '/api' },
+        provideActiveSpace(),
         { provide: NotificationService, useValue: notifications },
       ],
     });
@@ -35,7 +37,7 @@ describe('ReviewPage', () => {
     fixture = TestBed.createComponent(ReviewPage);
     el = fixture.nativeElement;
     fixture.detectChanges();
-    http.expectOne('/api/transactions?reviewed=false').flush(PENDING);
+    http.expectOne('/api/spaces/1/transactions?reviewed=false').flush(PENDING);
     await fixture.whenStable();
   });
 
@@ -50,7 +52,7 @@ describe('ReviewPage', () => {
 
   it('confirms one movement and removes it from the inbox', async () => {
     (rows()[1].querySelector('[data-testid="confirm-one"]') as HTMLButtonElement).click();
-    const req = http.expectOne('/api/transactions/review');
+    const req = http.expectOne('/api/spaces/1/transactions/review');
     expect(req.request.body).toEqual({ ids: [2], category: null, createRule: false });
     req.flush([{ ...PENDING[1], reviewed: true }]);
     await fixture.whenStable();
@@ -64,7 +66,7 @@ describe('ReviewPage', () => {
     page.bulkCategory = 'GROCERIES';
     page.learn = true;
     page.confirmSelected();
-    const req = http.expectOne('/api/transactions/review');
+    const req = http.expectOne('/api/spaces/1/transactions/review');
     expect(req.request.body).toEqual({ ids: [1, 2, 3], category: 'GROCERIES', createRule: true });
     req.flush(PENDING.map((t) => ({ ...t, category: 'GROCERIES', reviewed: true })));
     await fixture.whenStable();
@@ -75,7 +77,7 @@ describe('ReviewPage', () => {
 
   it('changing a row category confirms it and creates a rule', () => {
     fixture.componentInstance.recategorize(PENDING[0], 'DINING_OUT');
-    const req = http.expectOne('/api/transactions/review');
+    const req = http.expectOne('/api/spaces/1/transactions/review');
     expect(req.request.body).toEqual({ ids: [1], category: 'DINING_OUT', createRule: true });
     req.flush([{ ...PENDING[0], category: 'DINING_OUT', reviewed: true }]);
   });

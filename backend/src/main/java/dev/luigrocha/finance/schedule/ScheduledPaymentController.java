@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/scheduled-payments")
+@RequestMapping("/api/v1/spaces/{spaceId}/scheduled-payments")
 @Tag(name = "Payments calendar")
 public class ScheduledPaymentController {
 
@@ -31,9 +31,11 @@ public class ScheduledPaymentController {
     }
 
     @PostMapping
-    public ResponseEntity<ScheduledPaymentDto> create(@Valid @RequestBody ScheduledPaymentRequest request) {
+    public ResponseEntity<ScheduledPaymentDto> create(@PathVariable Long spaceId,
+                                                      @Valid @RequestBody ScheduledPaymentRequest request) {
         ScheduledPaymentDto created = service.create(request);
-        return ResponseEntity.created(URI.create("/api/v1/scheduled-payments/" + created.id())).body(created);
+        return ResponseEntity.created(URI.create("/api/v1/spaces/" + spaceId + "/scheduled-payments/" + created.id()))
+                .body(created);
     }
 
     @PutMapping("/{id}")

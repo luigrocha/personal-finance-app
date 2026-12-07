@@ -3,6 +3,7 @@ package dev.luigrocha.finance.transaction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -18,6 +19,7 @@ import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,11 +42,18 @@ class TransactionReviewTest {
     void setUp() {
         Account own = mock(Account.class);
         when(own.getId()).thenReturn(1L);
-        when(accounts.currentUserAccounts()).thenReturn(List.of(own));
+        when(accounts.currentSpaceAccounts()).thenReturn(List.of(own));
         market1 = tx(10L, 1L, "MERCADO DEMO", LocalDate.of(2026, 12, 2));
         market2 = tx(11L, 1L, "MERCADO DEMO", LocalDate.of(2026, 12, 4));
         other = tx(12L, 1L, "LOJA TESTE", LocalDate.of(2026, 12, 3));
         foreign = tx(13L, 99L, "ALHEIO", LocalDate.of(2026, 12, 3));
+        List<Transaction> all = List.of(market1, market2, other, foreign);
+        // Like the real query: only ids that belong to the given (current space's) accounts come back.
+        when(repository.findByIdInAndAccountIdIn(anyCollection(), anyCollection())).thenAnswer(inv -> {
+            Collection<Long> ids = inv.getArgument(0);
+            Collection<Long> accountIds = inv.getArgument(1);
+            return all.stream().filter(t -> ids.contains(t.getId()) && accountIds.contains(t.getAccountId())).toList();
+        });
     }
 
     @Test
@@ -58,8 +67,6 @@ class TransactionReviewTest {
 
     @Test
     void confirmsWithoutChangingCategoriesWhenNoneIsGiven() {
-        when(repository.findAllById(List.of(10L, 12L))).thenReturn(List.of(market1, other));
-
         List<TransactionDto> result = service.review(new ReviewRequest(List.of(10L, 12L), null, true));
 
         assertThat(result).extracting(TransactionDto::id).containsExactly(12L, 10L); // newest first (Dec 3, Dec 2)
@@ -70,8 +77,6 @@ class TransactionReviewTest {
 
     @Test
     void setsCategoryAndLearnsOneRulePerDescription() {
-        when(repository.findAllById(List.of(10L, 11L))).thenReturn(List.of(market1, market2));
-
         service.review(new ReviewRequest(List.of(10L, 11L, 10L), Category.GROCERIES, true));
 
         assertThat(market1.getCategory()).isEqualTo(Category.GROCERIES);
@@ -83,9 +88,7 @@ class TransactionReviewTest {
     }
 
     @Test
-    void anotherUsersTransactionIs404AndNothingChanges() {
-        when(repository.findAllById(List.of(10L, 13L))).thenReturn(List.of(market1, foreign));
-
+    void anotherSpacesTransactionIs404AndNothingChanges() {
         assertThatThrownBy(() -> service.review(new ReviewRequest(List.of(10L, 13L), Category.GROCERIES, false)))
                 .isInstanceOf(NotFoundException.class);
         assertThat(market1.isReviewed()).isFalse();

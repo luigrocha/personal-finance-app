@@ -17,6 +17,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { assetTotals } from '../../shared/utils/assets';
 import { currentYearMonth } from '../../shared/utils/format';
 import { AssetDialog, AssetDialogData } from './asset-dialog';
+import { SpaceService } from '../../core/services/space.service';
 
 @Component({
   selector: 'app-patrimonio-page',
@@ -96,13 +97,14 @@ import { AssetDialog, AssetDialogData } from './asset-dialog';
 })
 export class PatrimonioPage {
   private readonly api = inject(AssetsApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly dashboardApi = inject(DashboardApi);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
 
-  readonly assets = rxResource({ stream: () => this.api.list(), defaultValue: [] as Asset[] });
+  readonly assets = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.list(), defaultValue: [] as Asset[] });
   /** Only used for the BRL/USD rate. */
-  private readonly month = rxResource({ stream: () => this.dashboardApi.month(currentYearMonth()) });
+  private readonly month = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.dashboardApi.month(currentYearMonth()) });
 
   readonly list = computed(() => (this.assets.hasValue() ? this.assets.value() : []));
   readonly fx = computed(() => (this.month.hasValue() ? this.month.value().fxUsd : null));

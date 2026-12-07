@@ -17,6 +17,9 @@ public class CategoryRule {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
     @Column(nullable = false, length = 500)
     private String pattern;
 
@@ -30,7 +33,8 @@ public class CategoryRule {
     protected CategoryRule() {
     }
 
-    public CategoryRule(String pattern, Category category, int priority) {
+    public CategoryRule(Long spaceId, String pattern, Category category, int priority) {
+        this.spaceId = spaceId;
         this.pattern = pattern;
         this.category = category;
         this.priority = priority;
@@ -38,6 +42,10 @@ public class CategoryRule {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getSpaceId() {
+        return spaceId;
     }
 
     public String getPattern() {

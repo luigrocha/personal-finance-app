@@ -35,7 +35,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-finance}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-finance}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      APP_FX_USD_BRL: ${APP_FX_USD_BRL:-5.05}
+      APP_FX_USD: ${APP_FX_USD:-5.05}
       # Login with Google (ADR 0009). Secrets only in .env, never in the repo.
       APP_SECURITY_MODE: ${APP_SECURITY_MODE:-oauth}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

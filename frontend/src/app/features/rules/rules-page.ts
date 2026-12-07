@@ -12,6 +12,7 @@ import { CATEGORIES, Category, CategoryRule } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { regexValidator } from './regex.validator';
+import { SpaceService } from '../../core/services/space.service';
 
 @Component({
   selector: 'app-rules-page',
@@ -22,11 +23,12 @@ import { regexValidator } from './regex.validator';
 })
 export class RulesPage {
   private readonly api = inject(CategoryRulesApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly notifications = inject(NotificationService);
 
   protected readonly categories = CATEGORIES;
 
-  readonly rules = rxResource({ stream: () => this.api.list(), defaultValue: [] as CategoryRule[] });
+  readonly rules = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.list(), defaultValue: [] as CategoryRule[] });
   readonly sortedRules = computed(() => [...this.rules.value()].sort((a, b) => a.priority - b.priority));
 
   readonly form = new FormGroup({

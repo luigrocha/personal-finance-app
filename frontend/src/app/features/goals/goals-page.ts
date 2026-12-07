@@ -18,6 +18,7 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { ContributionDialog } from './contribution-dialog';
 import { GoalDialog, GoalDialogData } from './goal-dialog';
 import { goalSourceLine, goalStatusLine, monthlyPlanBrl } from './goal-view';
+import { SpaceService } from '../../core/services/space.service';
 
 @Component({
   selector: 'app-goals-page',
@@ -113,15 +114,16 @@ import { goalSourceLine, goalStatusLine, monthlyPlanBrl } from './goal-view';
 })
 export class GoalsPage {
   private readonly api = inject(GoalsApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly assetsApi = inject(AssetsApi);
   private readonly dashboardApi = inject(DashboardApi);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
 
-  readonly goals = rxResource({ stream: () => this.api.list(), defaultValue: [] as Goal[] });
-  private readonly assets = rxResource({ stream: () => this.assetsApi.list(), defaultValue: [] as Asset[] });
+  readonly goals = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.list(), defaultValue: [] as Goal[] });
+  private readonly assets = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.assetsApi.list(), defaultValue: [] as Asset[] });
   /** Only used for the BRL/USD rate. */
-  private readonly overview = rxResource({ stream: () => this.dashboardApi.overview(3) });
+  private readonly overview = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.dashboardApi.overview(3) });
 
   readonly list = computed(() => (this.goals.hasValue() ? this.goals.value() : []));
   readonly plan = computed(() => monthlyPlanBrl(this.list(), this.overview.hasValue() ? this.overview.value().fxUsd : null));

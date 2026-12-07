@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-di
 import { currentYearMonth, shiftYearMonth } from '../../shared/utils/format';
 import { PayDialog } from './pay-dialog';
 import { PaymentsPage } from './payments-page';
+import { provideActiveSpace } from '../../../testing/space';
 
 const month = currentYearMonth();
 const PAYMENTS: ScheduledPayment[] = [
@@ -48,6 +49,7 @@ describe('PaymentsPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
+        provideActiveSpace(),
         { provide: NotificationService, useValue: notifications },
         { provide: MatDialog, useValue: dialog },
       ],
@@ -56,11 +58,11 @@ describe('PaymentsPage', () => {
     fixture = TestBed.createComponent(PaymentsPage);
     el = fixture.nativeElement;
     fixture.detectChanges();
-    http.expectOne('/api/scheduled-payments').flush(PAYMENTS);
-    http.expectOne('/api/accounts').flush([]);
-    http.expectOne('/api/assets').flush(someAssets());
-    http.expectOne(`/api/payment-records?month=${month}`).flush(RECORDS);
-    http.expectOne(`/api/dashboard/month?month=${month}`).flush(aMonthSummary({ fxUsd: 5 }));
+    http.expectOne('/api/spaces/1/scheduled-payments').flush(PAYMENTS);
+    http.expectOne('/api/spaces/1/accounts').flush([]);
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
+    http.expectOne(`/api/spaces/1/payment-records?month=${month}`).flush(RECORDS);
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${month}`).flush(aMonthSummary({ fxUsd: 5 }));
     await fixture.whenStable();
   });
 
@@ -96,7 +98,7 @@ describe('PaymentsPage', () => {
     el.querySelector<HTMLButtonElement>('app-month-picker button')!.click();
     fixture.detectChanges();
     const previous = shiftYearMonth(month, -1);
-    http.expectOne(`/api/payment-records?month=${previous}`).flush([]);
+    http.expectOne(`/api/spaces/1/payment-records?month=${previous}`).flush([]);
     await fixture.whenStable();
     expect(chip('Arriendo')?.textContent?.trim()).toBe('Pendiente');
     expect(row('Salario').querySelector('[data-testid="mark-paid"]')?.textContent).toContain('Marcar como recibido');
@@ -109,12 +111,12 @@ describe('PaymentsPage', () => {
     expect(dialog.open.mock.calls[0][0]).toBe(PayDialog);
     expect(dialog.open.mock.calls[0][1].data).toMatchObject({ period: month, payment: { id: 6 } });
     expect(dialog.open.mock.calls[0][1].data.assets).toHaveLength(3);
-    const post = http.expectOne({ method: 'POST', url: '/api/scheduled-payments/6/pay' });
+    const post = http.expectOne({ method: 'POST', url: '/api/spaces/1/scheduled-payments/6/pay' });
     expect(post.request.body).toEqual(body);
     post.flush(record(106, 6, `${month}-07`, 200, 1), { status: 201, statusText: 'Created' });
     TestBed.tick();
-    http.expectOne(`/api/payment-records?month=${month}`).flush([...RECORDS, record(106, 6, `${month}-07`, 200, 1)]);
-    http.expectOne('/api/assets').flush(someAssets());
+    http.expectOne(`/api/spaces/1/payment-records?month=${month}`).flush([...RECORDS, record(106, 6, `${month}-07`, 200, 1)]);
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
     await fixture.whenStable();
     expect(chip('Luz')?.textContent).toContain('✓ Pagado 07/');
     expect(notifications.success).toHaveBeenCalledWith('"Luz" marcado como pagado');
@@ -134,10 +136,10 @@ describe('PaymentsPage', () => {
 
     dialogResult(true);
     row('Arriendo').querySelector<HTMLButtonElement>('[data-testid="undo"]')!.click();
-    http.expectOne({ method: 'DELETE', url: '/api/payment-records/103' }).flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne({ method: 'DELETE', url: '/api/spaces/1/payment-records/103' }).flush(null, { status: 204, statusText: 'No Content' });
     TestBed.tick();
-    http.expectOne(`/api/payment-records?month=${month}`).flush(RECORDS.slice(0, 1));
-    http.expectOne('/api/assets').flush(someAssets());
+    http.expectOne(`/api/spaces/1/payment-records?month=${month}`).flush(RECORDS.slice(0, 1));
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
     await fixture.whenStable();
     expect(chip('Arriendo')?.textContent?.trim()).toBe('Pendiente');
     expect(notifications.success).toHaveBeenCalledWith('Registro deshecho');
@@ -146,7 +148,7 @@ describe('PaymentsPage', () => {
   it('offers the CSV register as a link and downloads it through the API', () => {
     const link = el.querySelector<HTMLAnchorElement>('[data-testid="export-csv"]')!;
     expect(link.textContent).toContain('Descargar registro (CSV)');
-    expect(link.getAttribute('href')).toBe('/api/payment-records/export.csv');
+    expect(link.getAttribute('href')).toBe('/api/spaces/1/payment-records/export.csv');
 
     const createObjectURL = vi.fn(() => 'blob:csv');
     const revokeObjectURL = vi.fn();
@@ -155,7 +157,7 @@ describe('PaymentsPage', () => {
     const event = new MouseEvent('click', { bubbles: true, cancelable: true });
     link.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    http.expectOne('/api/payment-records/export.csv').flush('period,paid_on,name,type,amount,currency\n');
+    http.expectOne('/api/spaces/1/payment-records/export.csv').flush('period,paid_on,name,type,amount,currency\n');
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
     click.mockRestore();

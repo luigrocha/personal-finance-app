@@ -14,6 +14,7 @@ import { filter } from 'rxjs';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { formatMoney } from '../../shared/utils/format';
+import { SpaceService } from '../../core/services/space.service';
 
 /** Sentence at the top: total per month and per year, and how many went up. */
 export function recurringLead(monthly: number, annual: number, active: number, increases: number, fxUsd: number): string {
@@ -179,10 +180,11 @@ export function planSentence(r: RecurringReport): string | null {
 })
 export class RecurringPage {
   private readonly api = inject(RecurringApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
 
-  readonly report = rxResource({ stream: () => this.api.report(6) });
+  readonly report = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.report(6) });
   readonly lead = computed(() => {
     if (!this.report.hasValue()) return '';
     const r = this.report.value();

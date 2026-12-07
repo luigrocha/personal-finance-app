@@ -8,6 +8,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { NotificationService } from '../../core/services/notification.service';
 import { RecurringPage, planSentence, recurringLead } from './recurring-page';
+import { provideActiveSpace } from '../../../testing/space';
 
 const charge = (over: Partial<RecurringCharge>): RecurringCharge => ({
   key: 'X', name: 'X', category: 'SUBSCRIPTIONS', currency: 'BRL', months: 6, lastDate: '2026-12-06', amount: 10,
@@ -68,6 +69,7 @@ describe('RecurringPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
+        provideActiveSpace(),
         { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } },
         { provide: MatDialog, useValue: dialog },
       ],
@@ -76,7 +78,7 @@ describe('RecurringPage', () => {
     fixture = TestBed.createComponent(RecurringPage);
     el = fixture.nativeElement;
     fixture.detectChanges();
-    http.expectOne('/api/recurring?months=6').flush(REPORT);
+    http.expectOne('/api/spaces/1/recurring?months=6').flush(REPORT);
     await fixture.whenStable();
   });
 
@@ -101,12 +103,12 @@ describe('RecurringPage', () => {
 
   it('cancels a charge and reloads the report', async () => {
     fixture.componentInstance.decide(REPORT.charges[1], 'CANCEL');
-    const req = http.expectOne('/api/recurring/decisions');
+    const req = http.expectOne('/api/spaces/1/recurring/decisions');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ key: 'STREAMING', currency: 'BRL', decision: 'CANCEL', newAmount: null, note: null });
     req.flush({ decision: 'CANCEL', newAmount: null, note: null, decidedOn: '2026-12-07' });
     TestBed.tick();
-    http.expectOne('/api/recurring?months=6').flush({
+    http.expectOne('/api/spaces/1/recurring?months=6').flush({
       ...REPORT,
       plannedMonthly: 141.8,
       plannedSavings: 44.9,
@@ -120,10 +122,10 @@ describe('RecurringPage', () => {
   it('downgrades with the price from the dialog', () => {
     dialog.open.mockReturnValueOnce({ afterClosed: () => of({ newAmount: 20.9, note: 'con anuncios' }) });
     fixture.componentInstance.downgrade(REPORT.charges[1]);
-    const req = http.expectOne('/api/recurring/decisions');
+    const req = http.expectOne('/api/spaces/1/recurring/decisions');
     expect(req.request.body).toEqual({ key: 'STREAMING', currency: 'BRL', decision: 'DOWNGRADE', newAmount: 20.9, note: 'con anuncios' });
     req.flush({ decision: 'DOWNGRADE', newAmount: 20.9, note: 'con anuncios', decidedOn: '2026-12-07' });
     TestBed.tick();
-    http.expectOne('/api/recurring?months=6').flush(REPORT);
+    http.expectOne('/api/spaces/1/recurring?months=6').flush(REPORT);
   });
 });

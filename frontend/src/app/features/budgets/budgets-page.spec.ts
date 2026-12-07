@@ -7,6 +7,7 @@ import { Budget, CATEGORIES } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { currentYearMonth } from '../../shared/utils/format';
 import { BudgetsPage } from './budgets-page';
+import { provideActiveSpace } from '../../../testing/space';
 
 describe('BudgetsPage', () => {
   let fixture: ComponentFixture<BudgetsPage>;
@@ -26,6 +27,7 @@ describe('BudgetsPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
+        provideActiveSpace(),
         { provide: NotificationService, useValue: notifications },
       ],
     });
@@ -41,8 +43,8 @@ describe('BudgetsPage', () => {
   afterEach(() => http.verify());
 
   function flushLoad() {
-    http.expectOne('/api/budgets').flush(budgets);
-    http.expectOne(`/api/dashboard/month?month=${currentYearMonth()}`).flush(aMonthSummary());
+    http.expectOne('/api/spaces/1/budgets').flush(budgets);
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${currentYearMonth()}`).flush(aMonthSummary());
   }
 
   const input = (category: string) =>
@@ -79,8 +81,8 @@ describe('BudgetsPage', () => {
 
     const puts = http.match((r) => r.method === 'PUT');
     expect(puts.map((r) => [r.request.url, r.request.body])).toEqual([
-      ['/api/budgets/ONLINE_SHOPPING', { monthlyLimit: 350 }],
-      ['/api/budgets/TRAVEL', { monthlyLimit: 800 }],
+      ['/api/spaces/1/budgets/ONLINE_SHOPPING', { monthlyLimit: 350 }],
+      ['/api/spaces/1/budgets/TRAVEL', { monthlyLimit: 800 }],
     ]);
     puts.forEach((r) => r.flush({}));
     TestBed.tick(); // lets both resources issue their reload requests

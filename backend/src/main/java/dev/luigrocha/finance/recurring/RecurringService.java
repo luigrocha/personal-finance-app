@@ -11,6 +11,8 @@ import dev.luigrocha.finance.recurring.RecurringCharge.MonthAmount;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionQueries;
+import dev.luigrocha.finance.space.CurrentSpace;
+import dev.luigrocha.finance.space.SpaceDeleting;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -26,6 +28,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,18 +55,20 @@ public class RecurringService {
     private final AccountService accounts;
     private final RecurringDecisionRepository decisions;
     private final BudgetQueries budgets;
+    private final CurrentSpace currentSpace;
     private final CurrentUser currentUser;
     private final FxConverter fx;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
     public RecurringService(TransactionQueries transactions, AccountService accounts,
-                            RecurringDecisionRepository decisions, BudgetQueries budgets, CurrentUser currentUser,
-                            FxConverter fx, Clock clock) {
+                            RecurringDecisionRepository decisions, BudgetQueries budgets, CurrentSpace currentSpace,
+                            CurrentUser currentUser, FxConverter fx, Clock clock) {
         this.transactions = transactions;
         this.accounts = accounts;
         this.decisions = decisions;
         this.budgets = budgets;
+        this.currentSpace = currentSpace;
         this.currentUser = currentUser;
         this.fx = fx;
         this.clock = clock;
@@ -71,10 +77,10 @@ public class RecurringService {
     /** Stores (or replaces) what the user decided for one recurring charge. */
     @Transactional
     public DecisionDto decide(DecisionRequest r) {
-        Long userId = currentUser.id();
+        Long spaceId = currentSpace.id();
         String key = r.key().trim().toUpperCase(Locale.ROOT);
-        RecurringDecision d = decisions.findByUserIdAndChargeKeyAndCurrency(userId, key, r.currency())
-                .orElseGet(() -> new RecurringDecision(userId, key, r.currency()));
+        RecurringDecision d = decisions.findBySpaceIdAndChargeKeyAndCurrency(spaceId, key, r.currency())
+                .orElseGet(() -> new RecurringDecision(spaceId, currentUser.id(), key, r.currency()));
         d.decide(r.decision(), r.newAmount(), r.note() == null || r.note().isBlank() ? null : r.note().trim(),
                 java.time.LocalDate.now(clock));
         return DecisionDto.from(decisions.save(d));
@@ -83,7 +89,8 @@ public class RecurringService {
     /** Removes the decision (back to "not decided"); missing decisions are ignored. */
     @Transactional
     public void undecide(String key, CurrencyCode currency) {
-        decisions.findByUserIdAndChargeKeyAndCurrency(currentUser.id(), key.trim().toUpperCase(Locale.ROOT), currency)
+        decisions.findBySpaceIdAndChargeKeyAndCurrency(currentSpace.id(), key.trim().toUpperCase(Locale.ROOT),
+                        currency)
                 .ifPresent(decisions::delete);
     }
 
@@ -94,7 +101,7 @@ public class RecurringService {
         }
         YearMonth to = YearMonth.now(clock);
         YearMonth from = to.minusMonths(months - 1L);
-        List<Long> own = accounts.currentUserAccounts().stream().map(Account::getId).toList();
+        List<Long> own = accounts.currentSpaceAccounts().stream().map(Account::getId).toList();
         List<Transaction> rows = own.isEmpty() ? List.of()
                 : transactions.between(own, from.atDay(1), to.atEndOfMonth(),
                         TransactionKind.PAYMENT);
@@ -103,7 +110,7 @@ public class RecurringService {
                 .filter(t -> t.getKind() == TransactionKind.PURCHASE || t.getKind() == TransactionKind.REFUND)
                 .collect(Collectors.groupingBy(t -> normalize(t.getDescription()) + "|" + t.getCurrency()));
 
-        Map<String, RecurringDecision> decided = decisions.findByUserId(currentUser.id()).stream()
+        Map<String, RecurringDecision> decided = decisions.findBySpaceId(currentSpace.id()).stream()
                 .collect(Collectors.toMap(d -> d.getChargeKey() + "|" + d.getCurrency(), d -> d, (a, b) -> a));
         List<RecurringCharge> charges = new ArrayList<>();
         java.time.LocalDate today = java.time.LocalDate.now(clock);
@@ -119,11 +126,18 @@ public class RecurringService {
                 .filter(c -> c.priceChange() != null && c.priceChange().signum() > 0).count();
         BigDecimal planned = active.stream().map(RecurringCharge::plannedBase).reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal limit = budgets.forCategory(currentUser.id(), Category.SUBSCRIPTIONS)
+        BigDecimal limit = budgets.forCategory(currentSpace.id(), Category.SUBSCRIPTIONS)
                 .map(b -> fx.toBase(b.getMonthlyLimit(), b.getCurrency())).orElse(null);
         return new RecurringReport(from, to, CurrencyCode.BRL, fx.usdRate(), monthly,
                 monthly.multiply(BigDecimal.valueOf(12)), increases, planned, monthly.subtract(planned), limit,
                 charges);
+    }
+
+    @EventListener
+    @Order(SpaceDeleting.LEAVES)
+    @Transactional
+    public void onSpaceDeleting(SpaceDeleting event) {
+        decisions.deleteBySpaceId(event.spaceId());
     }
 
     private java.util.Optional<RecurringCharge> toCharge(String key, List<Transaction> txs, java.time.LocalDate today,

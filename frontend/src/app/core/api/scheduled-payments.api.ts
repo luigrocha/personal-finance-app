@@ -1,14 +1,17 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { API_BASE_URL } from '../config/api-base-url';
+import { SpaceService } from '../services/space.service';
 import { ScheduledPayment, ScheduledPaymentInput } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class ScheduledPaymentsApi {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
-  private readonly url = `${this.baseUrl}/scheduled-payments`;
+  private readonly space = inject(SpaceService);
+  /** Read at call time: it follows the active space. */
+  private get url(): string {
+    return this.space.url('/scheduled-payments');
+  }
 
   list(): Observable<ScheduledPayment[]> {
     return this.http.get<ScheduledPayment[]>(this.url);

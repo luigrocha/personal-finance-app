@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Session login rules with {@code app.security.mode=dev-login} (same filter chain as {@code oauth}). */
 @WebMvcTest({MeController.class, AuthController.class, DevLoginController.class})
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 @TestPropertySource(properties = "app.security.mode=dev-login")
 class AuthSecurityTest {

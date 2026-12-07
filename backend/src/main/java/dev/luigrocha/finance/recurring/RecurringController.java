@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/recurring")
+@RequestMapping("/api/v1/spaces/{spaceId}/recurring")
 @Tag(name = "Recurring charges")
 public class RecurringController {
 

@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,7 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(TripController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 class TripControllerTest {
 
@@ -45,7 +46,7 @@ class TripControllerTest {
     void listMatchesContract() throws Exception {
         when(service.list()).thenReturn(List.of(TRIP));
 
-        mvc.perform(get("/api/v1/trips"))
+        mvc.perform(get("/api/v1/spaces/1/trips"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].status").value("ONGOING"))
                 .andExpect(jsonPath("$[0].day").value(6))
@@ -57,16 +58,16 @@ class TripControllerTest {
     void createReturns201() throws Exception {
         when(service.create(any())).thenReturn(TRIP);
 
-        mvc.perform(post("/api/v1/trips").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/trips").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Demo trip","startDate":"2026-12-16","endDate":"2027-01-14","currency":"USD",
                          "lines":[{"name":"Gifts","limit":200}]}"""))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "/api/v1/trips/9"));
+                .andExpect(header().string("Location", "/api/v1/spaces/1/trips/9"));
     }
 
     @Test
     void endBeforeStartIs400() throws Exception {
-        mvc.perform(post("/api/v1/trips").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/trips").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"X","startDate":"2027-01-14","endDate":"2026-12-16","currency":"USD",
                          "lines":[{"name":"Gifts","limit":200}]}"""))
                 .andExpect(status().isBadRequest());
@@ -77,7 +78,7 @@ class TripControllerTest {
     void addsAnExpense() throws Exception {
         when(service.addExpense(eq(9L), any())).thenReturn(TRIP);
 
-        mvc.perform(post("/api/v1/trips/9/expenses").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/spaces/1/trips/9/expenses").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lineId\":2,\"date\":\"2026-12-20\",\"description\":\"Gifts\",\"amount\":90}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.spent").value(240.00));

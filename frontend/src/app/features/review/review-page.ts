@@ -12,6 +12,7 @@ import { CATEGORIES, Category, Transaction } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { SpaceService } from '../../core/services/space.service';
 
 /** Imported purchases wait here until confirmed; a corrected category can become a rule. */
 @Component({
@@ -117,11 +118,12 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 })
 export class ReviewPage {
   private readonly api = inject(TransactionsApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly notifications = inject(NotificationService);
 
   protected readonly categories = CATEGORIES;
 
-  readonly pending = rxResource({ stream: () => this.api.list({ reviewed: false }), defaultValue: [] as Transaction[] });
+  readonly pending = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.list({ reviewed: false }), defaultValue: [] as Transaction[] });
   readonly list = computed(() => (this.pending.hasValue() ? this.pending.value() : []));
   /** BRL total of the inbox; refunds subtract. */
   readonly total = computed(() =>

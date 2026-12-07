@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import dev.luigrocha.finance.dashboard.MonthSummary.BudgetStatus;
@@ -31,7 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(DashboardController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 class DashboardControllerTest {
 
@@ -57,7 +58,7 @@ class DashboardControllerTest {
                 List.of(new CategoryAmount(Category.GROCERIES, new BigDecimal("980.25"))),
                 new BigDecimal("4200.00")));
 
-        mvc.perform(get("/api/v1/dashboard/month").param("month", "2026-12"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/month").param("month", "2026-12"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.month").value("2026-12"))
                 .andExpect(jsonPath("$.fxUsd").value(5.05))
@@ -71,7 +72,7 @@ class DashboardControllerTest {
 
     @Test
     void invalidMonthIs400() throws Exception {
-        mvc.perform(get("/api/v1/dashboard/month").param("month", "december"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/month").param("month", "december"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -80,7 +81,7 @@ class DashboardControllerTest {
         when(service.trend(12, Basis.BILLING)).thenReturn(List.of(new TrendPoint("2026-01", new BigDecimal("5100.00"),
                 new BigDecimal("1800.00"), new BigDecimal("700.00"), new BigDecimal("2600.00"))));
 
-        mvc.perform(get("/api/v1/dashboard/trend"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/trend"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].month").value("2026-01"))
                 .andExpect(jsonPath("$[0].installmentsPrevious").value(1800.00))
@@ -104,7 +105,7 @@ class DashboardControllerTest {
                 new Kpis(new BigDecimal("1500.00"), new BigDecimal("9000.00"), new BigDecimal("120000.00"),
                         new BigDecimal("15000.00"), new BigDecimal("1.34"))));
 
-        mvc.perform(get("/api/v1/dashboard/overview"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/overview"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.period.from").value("2026-09"))
                 .andExpect(jsonPath("$.period.to").value("2026-12"))
@@ -128,10 +129,10 @@ class DashboardControllerTest {
     void overviewOutOfRangeMonthsIs400() throws Exception {
         when(overviewService.overview(25)).thenThrow(new BadRequestException("'months' must be between 1 and 24"));
 
-        mvc.perform(get("/api/v1/dashboard/overview").param("months", "25"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/overview").param("months", "25"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("'months' must be between 1 and 24"));
-        mvc.perform(get("/api/v1/dashboard/overview").param("months", "abc"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/overview").param("months", "abc"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -144,7 +145,7 @@ class DashboardControllerTest {
                 java.util.List.of(new Projection.Event(d, 2L, "Phone", dev.luigrocha.finance.schedule.PaymentType.UTILITY,
                         CurrencyCode.BRL, new BigDecimal("100.00"), new BigDecimal("-100.00"), true))));
 
-        mvc.perform(get("/api/v1/dashboard/projection"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/projection"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.start").value("2026-12-06"))
                 .andExpect(jsonPath("$.startBalance").value(1000.00))

@@ -29,6 +29,7 @@ import { groupPayments } from './payment-groups';
 import { PaymentDialog, PaymentDialogData } from './payment-dialog';
 import { PayDialog, PayDialogData } from './pay-dialog';
 import { PaymentStatus, isIncome, monthTotals, paymentStatus } from '../../shared/utils/payment-status';
+import { SpaceService, inSpace } from '../../core/services/space.service';
 
 const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
   CARD_BILL: 'credit_card',
@@ -48,6 +49,7 @@ const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
 })
 export class PaymentsPage {
   private readonly api = inject(ScheduledPaymentsApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly accountsApi = inject(AccountsApi);
   private readonly recordsApi = inject(PaymentRecordsApi);
   private readonly assetsApi = inject(AssetsApi);
@@ -59,25 +61,26 @@ export class PaymentsPage {
   protected readonly typeIcons = TYPE_ICONS;
   protected readonly days = Array.from({ length: 31 }, (_, i) => i + 1);
   protected readonly today = new Date().getDate();
-  protected readonly exportUrl = this.recordsApi.exportUrl;
+  /** Plain link target (the click downloads through the API); empty until a space is active. */
+  protected readonly exportUrl = computed(() => (this.activeSpace.activeId() === undefined ? '' : this.recordsApi.exportUrl()));
   protected readonly isIncome = isIncome;
 
-  readonly payments = rxResource({ stream: () => this.api.list(), defaultValue: [] as ScheduledPayment[] });
-  readonly accounts = rxResource({ stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
-  readonly assets = rxResource({ stream: () => this.assetsApi.list(), defaultValue: [] as Asset[] });
+  readonly payments = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.list(), defaultValue: [] as ScheduledPayment[] });
+  readonly accounts = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
+  readonly assets = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.assetsApi.list(), defaultValue: [] as Asset[] });
 
   /** Month whose paid / pending status is shown (`YYYY-MM`), current month by default. */
   readonly month = signal(currentYearMonth());
   readonly isCurrentMonth = computed(() => this.month() === currentYearMonth());
 
   readonly records = rxResource({
-    params: () => this.month(),
-    stream: ({ params }) => this.recordsApi.list(params),
+    params: () => inSpace(this.activeSpace.activeId(), this.month()),
+    stream: ({ params }) => this.recordsApi.list(params.value),
     defaultValue: [] as PaymentRecord[],
   });
 
   /** BRL per 1 USD, taken from the current month summary. */
-  private readonly summary = rxResource({ stream: () => this.dashboardApi.month(currentYearMonth()) });
+  private readonly summary = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.dashboardApi.month(currentYearMonth()) });
   readonly fxUsd = computed(() => (this.summary.hasValue() ? this.summary.value().fxUsd : 0));
 
   private readonly recordList = computed(() => (this.records.hasValue() ? this.records.value() : []));

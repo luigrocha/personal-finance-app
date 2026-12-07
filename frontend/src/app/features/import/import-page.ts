@@ -19,6 +19,7 @@ import {
 } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { SpaceService } from '../../core/services/space.service';
 
 type ImportForm = FormGroup<{
   institution: FormControl<ImportableInstitution | null>;
@@ -46,6 +47,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 })
 export class ImportPage {
   private readonly accountsApi = inject(AccountsApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly statementsApi = inject(StatementsApi);
   private readonly notifications = inject(NotificationService);
   private readonly fb = inject(NonNullableFormBuilder);
@@ -59,8 +61,8 @@ export class ImportPage {
     file: new FormControl<File | null>(null, Validators.required),
   });
 
-  readonly accounts = rxResource({ stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
-  readonly statements = rxResource({ stream: () => this.statementsApi.list(), defaultValue: [] as StatementSummary[] });
+  readonly accounts = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
+  readonly statements = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.statementsApi.list(), defaultValue: [] as StatementSummary[] });
 
   private readonly selectedInstitution = toSignal(
     this.form.controls.institution.valueChanges.pipe(startWith(this.form.controls.institution.value)),

@@ -14,6 +14,7 @@ import dev.luigrocha.finance.category.CategoryRuleService;
 import dev.luigrocha.finance.category.CreateCategoryRuleRequest;
 import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.error.NotFoundException;
+import dev.luigrocha.finance.space.SpaceDeleting;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -21,6 +22,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,8 +67,9 @@ public class TransactionService {
 
     @Transactional
     public TransactionDto recategorize(Long id, UpdateTransactionRequest request) {
-        Transaction tx = repository.findById(id)
-                .filter(t -> ownAccountIds().contains(t.getAccountId()))
+        Set<Long> own = ownAccountIds();
+        Transaction tx = (own.isEmpty() ? java.util.Optional.<Transaction>empty()
+                : repository.findByIdAndAccountIdIn(id, own))
                 .orElseThrow(() -> new NotFoundException("Transaction", id));
         tx.recategorize(request.category());
         if (request.shouldCreateRule()) {
@@ -84,15 +88,14 @@ public class TransactionService {
 
     /**
      * Confirms transactions in bulk, optionally setting a category first (and learning a rule per description).
-     * Ids that are unknown or belong to another user → 404 and nothing changes.
+     * Ids that are unknown or belong to another space → 404 and nothing changes.
      */
     @Transactional
     public List<TransactionDto> review(ReviewRequest request) {
         Set<Long> own = ownAccountIds();
         List<Long> ids = request.ids().stream().distinct().toList();
-        List<Transaction> found = repository.findAllById(ids).stream()
-                .filter(t -> own.contains(t.getAccountId()))
-                .toList();
+        List<Transaction> found = own.isEmpty() || ids.isEmpty() ? List.of()
+                : repository.findByIdInAndAccountIdIn(ids, own);
         if (found.size() != ids.size()) {
             Set<Long> ok = found.stream().map(Transaction::getId).collect(Collectors.toSet());
             Long missing = ids.stream().filter(id -> !ok.contains(id)).findFirst().orElse(null);
@@ -118,7 +121,18 @@ public class TransactionService {
                 .toList();
     }
 
+    /** The space is being deleted: its movements go before its statements and accounts. */
+    @EventListener
+    @Order(SpaceDeleting.TRANSACTIONS)
+    @Transactional
+    public void onSpaceDeleting(SpaceDeleting event) {
+        List<Long> accountIds = accounts.accountIdsOf(event.spaceId());
+        if (!accountIds.isEmpty()) {
+            repository.deleteByAccountIdIn(accountIds);
+        }
+    }
+
     private Set<Long> ownAccountIds() {
-        return accounts.currentUserAccounts().stream().map(Account::getId).collect(Collectors.toSet());
+        return accounts.currentSpaceAccounts().stream().map(Account::getId).collect(Collectors.toSet());
     }
 }

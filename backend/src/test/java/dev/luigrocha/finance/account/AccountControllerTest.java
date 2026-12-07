@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(AccountController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 class AccountControllerTest {
 
@@ -33,7 +34,7 @@ class AccountControllerTest {
         when(service.create(any())).thenReturn(new AccountDto(7L, "Santander Unique", AccountType.CREDIT_CARD,
                 Institution.SANTANDER, CurrencyCode.BRL, AccountOwner.SELF));
 
-        mvc.perform(post("/api/v1/accounts").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/accounts").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Santander Unique","type":"CREDIT_CARD","institution":"SANTANDER","currency":"BRL"}"""))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(7))
@@ -42,7 +43,7 @@ class AccountControllerTest {
 
     @Test
     void rejectsMissingName() throws Exception {
-        mvc.perform(post("/api/v1/accounts").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/accounts").contentType(MediaType.APPLICATION_JSON).content("""
                         {"type":"CREDIT_CARD","institution":"SANTANDER","currency":"BRL"}"""))
                 .andExpect(status().isBadRequest());
     }

@@ -46,7 +46,7 @@ class StatementImportIntegrationTest {
 
     @BeforeEach
     void createAccount() {
-        santander = accounts.save(new Account(1L, "Santander Unique", AccountType.CREDIT_CARD,
+        santander = accounts.save(new Account(1L, 1L, "Santander Unique", AccountType.CREDIT_CARD,
                 Institution.SANTANDER, CurrencyCode.BRL, AccountOwner.SELF));
     }
 
@@ -61,7 +61,7 @@ class StatementImportIntegrationTest {
                 .andExpect(jsonPath("$.reconciled").value(true))
                 .andExpect(jsonPath("$.warnings", hasSize(0)));
 
-        mvc.perform(get("/api/v1/transactions").param("accountId", santander.getId().toString())
+        mvc.perform(get("/api/v1/spaces/1/transactions").param("accountId", santander.getId().toString())
                         .param("category", "ONLINE_SHOPPING"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
@@ -69,23 +69,23 @@ class StatementImportIntegrationTest {
                 .andExpect(jsonPath("$[0].kind").value("INSTALLMENT"))
                 .andExpect(jsonPath("$[0].installment.number").value(6));
 
-        mvc.perform(get("/api/v1/transactions").param("category", "FEES_INTEREST"))
+        mvc.perform(get("/api/v1/spaces/1/transactions").param("category", "FEES_INTEREST"))
                 .andExpect(jsonPath("$", hasSize(3)));
 
         // purchase basis: by purchase date (November)
-        mvc.perform(get("/api/v1/dashboard/month").param("month", "2026-11").param("basis", "PURCHASE"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/month").param("month", "2026-11").param("basis", "PURCHASE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.expenses").value(2464.20));
 
         // billing basis (default): the same charges land in the statement's due month (December)
-        mvc.perform(get("/api/v1/dashboard/month").param("month", "2026-12"))
+        mvc.perform(get("/api/v1/spaces/1/dashboard/month").param("month", "2026-12"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.expenses").value(2464.20))
                 .andExpect(jsonPath("$.budgets", hasSize(6)))
                 // MAGAZINE 249.90 x 8 + RENNER 189.90 x 2 + ANUIDADE 45.00 x 8
                 .andExpect(jsonPath("$.futureInstallments").value(2739.00));
 
-        mvc.perform(get("/api/v1/statements").param("accountId", santander.getId().toString()))
+        mvc.perform(get("/api/v1/spaces/1/statements").param("accountId", santander.getId().toString()))
                 .andExpect(jsonPath("$", hasSize(1)));
     }
 
@@ -116,7 +116,7 @@ class StatementImportIntegrationTest {
 
     @Test
     void unknownAccountIs404() throws Exception {
-        mvc.perform(multipart("/api/v1/statements/import")
+        mvc.perform(multipart("/api/v1/spaces/1/statements/import")
                         .file(new MockMultipartFile("file", "f.pdf", MediaType.APPLICATION_PDF_VALUE, new byte[] {1}))
                         .param("institution", "SANTANDER").param("accountId", "9999"))
                 .andExpect(status().isNotFound());
@@ -130,7 +130,7 @@ class StatementImportIntegrationTest {
     }
 
     private ResultActions upload(byte[] content, Institution institution) throws Exception {
-        return mvc.perform(multipart("/api/v1/statements/import")
+        return mvc.perform(multipart("/api/v1/spaces/1/statements/import")
                 .file(new MockMultipartFile("file", "statement.pdf", MediaType.APPLICATION_PDF_VALUE, content))
                 .param("institution", institution.name())
                 .param("accountId", santander.getId().toString()));

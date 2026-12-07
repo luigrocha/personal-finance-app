@@ -6,13 +6,14 @@ import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/category-rules")
+@RequestMapping("/api/v1/spaces/{spaceId}/category-rules")
 @Tag(name = "Category rules")
 public class CategoryRuleController {
 
@@ -28,8 +29,10 @@ public class CategoryRuleController {
     }
 
     @PostMapping
-    public ResponseEntity<CategoryRuleDto> create(@Valid @RequestBody CreateCategoryRuleRequest request) {
+    public ResponseEntity<CategoryRuleDto> create(@PathVariable Long spaceId,
+                                                  @Valid @RequestBody CreateCategoryRuleRequest request) {
         CategoryRuleDto created = service.create(request);
-        return ResponseEntity.created(URI.create("/api/v1/category-rules/" + created.id())).body(created);
+        return ResponseEntity.created(URI.create("/api/v1/spaces/" + spaceId + "/category-rules/" + created.id()))
+                .body(created);
     }
 }

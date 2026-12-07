@@ -17,6 +17,7 @@ import dev.luigrocha.finance.common.money.CurrencyCode;
 import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.dashboard.Overview;
 import dev.luigrocha.finance.dashboard.OverviewService;
+import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -38,16 +39,18 @@ class GoalServiceTest {
     private final AssetRepository assetRepository = mock(AssetRepository.class);
     private final OverviewService overview = mock(OverviewService.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final CurrentSpace currentSpace = mock(CurrentSpace.class);
     private Asset cash;
     private Asset usdSavings;
 
     @BeforeEach
     void setUp() {
         when(currentUser.id()).thenReturn(1L);
+        when(currentSpace.id()).thenReturn(1L);
         cash = asset(5L, "Cash", CurrencyCode.BRL, "3000.00", Liquidity.HIGH);
         usdSavings = asset(6L, "USD savings", CurrencyCode.USD, "200.00", Liquidity.MEDIUM);
-        when(assetRepository.findByUserIdOrderByIdAsc(1L)).thenReturn(List.of(cash, usdSavings));
-        when(assetRepository.findByIdAndUserId(6L, 1L)).thenReturn(Optional.of(usdSavings));
+        when(assetRepository.findBySpaceIdOrderByIdAsc(1L)).thenReturn(List.of(cash, usdSavings));
+        when(assetRepository.findByIdAndSpaceId(6L, 1L)).thenReturn(Optional.of(usdSavings));
         Overview ov = mock(Overview.class);
         when(ov.normalMonth()).thenReturn(new Overview.NormalMonth(new BigDecimal("9000"), new BigDecimal("4000"),
                 new BigDecimal("2000"), new BigDecimal("6000.00"), new BigDecimal("3000"), new BigDecimal("0.33")));
@@ -60,8 +63,8 @@ class GoalServiceTest {
     }
 
     private GoalService service() {
-        return new GoalService(repository, new AssetService(assetRepository, currentUser, DEC_6_2026), overview,
-                new FxConverter(new BigDecimal("5.00")), currentUser, DEC_6_2026);
+        return new GoalService(repository, new AssetService(assetRepository, currentSpace, currentUser, DEC_6_2026), overview,
+                new FxConverter(new BigDecimal("5.00")), currentSpace, currentUser, DEC_6_2026);
     }
 
     @Test
@@ -113,10 +116,10 @@ class GoalServiceTest {
 
     @Test
     void contributionAddsToManualGoalAndNeverGoesNegative() {
-        SavingsGoal goal = new SavingsGoal(1L, "Trip", GoalKind.SAVINGS, CurrencyCode.BRL, new BigDecimal("1000"),
+        SavingsGoal goal = new SavingsGoal(1L, 1L, "Trip", GoalKind.SAVINGS, CurrencyCode.BRL, new BigDecimal("1000"),
                 null, null, null, new BigDecimal("100.00"), TODAY);
         ReflectionTestUtils.setField(goal, "id", 7L);
-        when(repository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(goal));
+        when(repository.findByIdAndSpaceId(7L, 1L)).thenReturn(Optional.of(goal));
 
         assertThat(service().contribute(7L, new ContributionRequest(new BigDecimal("50.00"))).saved())
                 .isEqualByComparingTo("150.00");
@@ -126,12 +129,12 @@ class GoalServiceTest {
 
     @Test
     void contributionIsRejectedForLinkedOrEmergencyGoals() {
-        SavingsGoal linked = new SavingsGoal(1L, "L", GoalKind.SAVINGS, CurrencyCode.BRL, BigDecimal.TEN, null, null,
+        SavingsGoal linked = new SavingsGoal(1L, 1L, "L", GoalKind.SAVINGS, CurrencyCode.BRL, BigDecimal.TEN, null, null,
                 6L, null, TODAY);
-        SavingsGoal emergency = new SavingsGoal(1L, "E", GoalKind.EMERGENCY, CurrencyCode.BRL, null, 3, null, null,
+        SavingsGoal emergency = new SavingsGoal(1L, 1L, "E", GoalKind.EMERGENCY, CurrencyCode.BRL, null, 3, null, null,
                 null, TODAY);
-        when(repository.findByIdAndUserId(8L, 1L)).thenReturn(Optional.of(linked));
-        when(repository.findByIdAndUserId(9L, 1L)).thenReturn(Optional.of(emergency));
+        when(repository.findByIdAndSpaceId(8L, 1L)).thenReturn(Optional.of(linked));
+        when(repository.findByIdAndSpaceId(9L, 1L)).thenReturn(Optional.of(emergency));
 
         assertThatThrownBy(() -> service().contribute(8L, new ContributionRequest(BigDecimal.ONE)))
                 .isInstanceOf(BadRequestException.class);
@@ -158,7 +161,7 @@ class GoalServiceTest {
     }
 
     private static Asset asset(Long id, String name, CurrencyCode currency, String value, Liquidity liquidity) {
-        Asset a = new Asset(1L, name, AssetType.CASH, currency, new BigDecimal(value), liquidity, TODAY);
+        Asset a = new Asset(1L, 1L, name, AssetType.CASH, currency, new BigDecimal(value), liquidity, TODAY);
         ReflectionTestUtils.setField(a, "id", id);
         return a;
     }

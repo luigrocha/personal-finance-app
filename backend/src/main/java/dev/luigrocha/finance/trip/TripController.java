@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/trips")
+@RequestMapping("/api/v1/spaces/{spaceId}/trips")
 @Tag(name = "Trips")
 public class TripController {
 
@@ -31,9 +31,10 @@ public class TripController {
     }
 
     @PostMapping
-    public ResponseEntity<TripDto> create(@Valid @RequestBody TripRequest request) {
+    public ResponseEntity<TripDto> create(@PathVariable Long spaceId, @Valid @RequestBody TripRequest request) {
         TripDto created = service.create(request);
-        return ResponseEntity.created(URI.create("/api/v1/trips/" + created.id())).body(created);
+        return ResponseEntity.created(URI.create("/api/v1/spaces/" + spaceId + "/trips/" + created.id()))
+                .body(created);
     }
 
     @PutMapping("/{id}")

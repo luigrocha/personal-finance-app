@@ -2,6 +2,9 @@
 
 Shared contract between `backend/` (Spring Boot) and `frontend/` (Angular). Base path: `/api/v1`. JSON, camelCase. Money as decimal numbers with 2 decimals; currency as ISO code (`BRL`, `USD`). Dates `YYYY-MM-DD`.
 
+> **Since v1.7 every data route lives under `/spaces/{spaceId}`** (see "Spaces (v1.7)" at the end): the paths
+> below are relative to `/api/v1/spaces/{spaceId}`, except `/me`, `/auth/**` and `/spaces` itself.
+
 Auth: session cookie after a login with Google, see [Auth (v1.7)](#auth-v17) and ADR 0009.
 
 ## Accounts
@@ -261,5 +264,49 @@ refuses to start with it in production; otherwise the endpoint does not exist). 
 
 First login of a Google account: the user linked to its `sub`; else, if the verified email equals
 `app.bootstrap.owner-email`, the existing user `app.demo-user-id` (the owner keeps his data); else a new user
-(event `UserSignedUp`).
+(event `UserSignedUp`, which creates the user's personal space).
+
+# v1.7 — Spaces (multi-tenancy)
+
+A space ("espacio") is the boundary of the data ([ADR 0010](adr/0010-spaces-tenancy.md)). Every user has a
+personal space; shared spaces have members. **All data routes moved** from `/api/v1/<resource>` to
+`/api/v1/spaces/{spaceId}/<resource>` (accounts, assets, budgets, category-rules, dashboard, goals,
+scheduled-payments, payment-records and their export, recurring, statements and import, transactions, trips).
+Bodies and responses are unchanged. A space the caller is not a member of (or that does not exist) is
+**404** for every route under it, never 403.
+
+## Spaces
+`GET /spaces` → the caller's spaces, personal first
+```json
+[{ "id": 1, "name": "Personal", "personal": true, "baseCurrency": "BRL", "role": "OWNER" },
+ { "id": 7, "name": "Casa (compartido)", "personal": false, "baseCurrency": "BRL", "role": "OWNER" }]
+```
+`role`: `OWNER | ADMIN | EDITOR | VIEWER` (the caller's role; only `OWNER` is created for now).
+
+`POST /spaces` `{ "name": "Casa", "baseCurrency": "BRL" }` → `201` + `Location`, a shared space with the
+caller as `OWNER`. It starts with a copy of the default categorization rules and no other data.
+
+`GET /spaces/{spaceId}` → the space with the caller's role.
+
+`PATCH /spaces/{spaceId}` `{ "name": "Casa 2027" }` → the renamed space. Owners and admins only (`403`).
+
+`DELETE /spaces/{spaceId}` → `204`; deletes the space **and all its data**. Only the owner (`403`
+otherwise); a personal space cannot be deleted (`409`).
+
+## Moved routes (v1.6 → v1.7)
+| Before | Now |
+|---|---|
+| `/api/v1/accounts` | `/api/v1/spaces/{spaceId}/accounts` |
+| `/api/v1/assets[/{id}]` | `/api/v1/spaces/{spaceId}/assets[/{id}]` |
+| `/api/v1/budgets[/{category}]` | `/api/v1/spaces/{spaceId}/budgets[/{category}]` |
+| `/api/v1/category-rules` | `/api/v1/spaces/{spaceId}/category-rules` |
+| `/api/v1/dashboard/{month,trend,overview,projection}` | `/api/v1/spaces/{spaceId}/dashboard/...` |
+| `/api/v1/goals[/{id}[/contributions]]` | `/api/v1/spaces/{spaceId}/goals/...` |
+| `/api/v1/scheduled-payments[/{id}[/pay]]` | `/api/v1/spaces/{spaceId}/scheduled-payments/...` |
+| `/api/v1/payment-records[/{id}, /export.csv]` | `/api/v1/spaces/{spaceId}/payment-records/...` |
+| `/api/v1/recurring[/decisions]` | `/api/v1/spaces/{spaceId}/recurring/...` |
+| `/api/v1/statements[/import]` | `/api/v1/spaces/{spaceId}/statements/...` |
+| `/api/v1/transactions[/{id}, /review, /review/count]` | `/api/v1/spaces/{spaceId}/transactions/...` |
+| `/api/v1/trips[/{id}[/expenses[/{expenseId}]]]` | `/api/v1/spaces/{spaceId}/trips/...` |
+| `/api/v1/me` | unchanged |
 

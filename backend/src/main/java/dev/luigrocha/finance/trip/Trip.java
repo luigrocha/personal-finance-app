@@ -25,8 +25,12 @@ public class Trip {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
+    /** Who created the row (column {@code user_id}, kept from before spaces; never used for access control). */
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private Long createdBy;
 
     @Column(nullable = false)
     private String name;
@@ -48,8 +52,10 @@ public class Trip {
     protected Trip() {
     }
 
-    public Trip(Long userId, String name, LocalDate startDate, LocalDate endDate, CurrencyCode currency) {
-        this.userId = userId;
+    public Trip(Long spaceId, Long createdBy, String name, LocalDate startDate, LocalDate endDate,
+                CurrencyCode currency) {
+        this.spaceId = spaceId;
+        this.createdBy = createdBy;
         update(name, startDate, endDate, currency);
     }
 
@@ -70,8 +76,12 @@ public class Trip {
         return id;
     }
 
-    public Long getUserId() {
-        return userId;
+    public Long getSpaceId() {
+        return spaceId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
     }
 
     public String getName() {

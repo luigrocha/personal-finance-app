@@ -21,8 +21,12 @@ public class SavingsGoal {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
+    /** Who created the row (column {@code user_id}, kept from before spaces; never used for access control). */
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private Long createdBy;
 
     @Column(nullable = false)
     private String name;
@@ -57,10 +61,12 @@ public class SavingsGoal {
     }
 
     @SuppressWarnings("java:S107")
-    public SavingsGoal(Long userId, String name, GoalKind kind, CurrencyCode currency, BigDecimal targetAmount,
+    public SavingsGoal(Long spaceId, Long createdBy, String name, GoalKind kind, CurrencyCode currency,
+                       BigDecimal targetAmount,
                        Integer targetMonths, LocalDate targetDate, Long assetId, BigDecimal savedAmount,
                        LocalDate createdAt) {
-        this.userId = userId;
+        this.spaceId = spaceId;
+        this.createdBy = createdBy;
         this.createdAt = createdAt;
         update(name, kind, currency, targetAmount, targetMonths, targetDate, assetId, savedAmount);
     }
@@ -88,8 +94,12 @@ public class SavingsGoal {
         return id;
     }
 
-    public Long getUserId() {
-        return userId;
+    public Long getSpaceId() {
+        return spaceId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
     }
 
     public String getName() {

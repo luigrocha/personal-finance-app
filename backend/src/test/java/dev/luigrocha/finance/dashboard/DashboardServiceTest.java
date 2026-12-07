@@ -29,6 +29,7 @@ import dev.luigrocha.finance.statement.StatementRepository;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionRepository;
+import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -52,6 +53,7 @@ class DashboardServiceTest {
     private final BudgetRepository budgets = mock(BudgetRepository.class);
     private final ScheduledPaymentRepository scheduled = mock(ScheduledPaymentRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final CurrentSpace currentSpace = mock(CurrentSpace.class);
 
     private DashboardService service;
 
@@ -59,18 +61,19 @@ class DashboardServiceTest {
     void setUp() {
         service = new DashboardService(new DashboardData(accounts, new TransactionQueries(transactions), new StatementQueries(statements),
                 new BudgetQueries(budgets), new ScheduledPaymentQueries(scheduled),
-                new FxConverter(new BigDecimal("5.05")), currentUser, DEC_4_2026));
+                new FxConverter(new BigDecimal("5.05")), currentSpace, DEC_4_2026));
         when(currentUser.id()).thenReturn(1L);
+        when(currentSpace.id()).thenReturn(1L);
         Account brl = account(1L, CurrencyCode.BRL);
         Account usd = account(2L, CurrencyCode.USD);
-        when(accounts.currentUserAccounts()).thenReturn(List.of(brl, usd));
-        when(budgets.findByUserIdOrderByIdAsc(1L)).thenReturn(List.of(
-                new Budget(1L, Category.ONLINE_SHOPPING, new BigDecimal("300.00"), CurrencyCode.BRL),
-                new Budget(1L, Category.CLOTHING, new BigDecimal("300.00"), CurrencyCode.BRL)));
-        when(scheduled.findByUserIdAndType(1L, PaymentType.INCOME)).thenReturn(List.of(
-                new ScheduledPayment(1L, "Salary", 30, new BigDecimal("8700.00"), CurrencyCode.BRL, null,
+        when(accounts.currentSpaceAccounts()).thenReturn(List.of(brl, usd));
+        when(budgets.findBySpaceIdOrderByIdAsc(1L)).thenReturn(List.of(
+                new Budget(1L, 1L, Category.ONLINE_SHOPPING, new BigDecimal("300.00"), CurrencyCode.BRL),
+                new Budget(1L, 1L, Category.CLOTHING, new BigDecimal("300.00"), CurrencyCode.BRL)));
+        when(scheduled.findBySpaceIdAndType(1L, PaymentType.INCOME)).thenReturn(List.of(
+                new ScheduledPayment(1L, 1L, "Salary", 30, new BigDecimal("8700.00"), CurrencyCode.BRL, null,
                         PaymentType.INCOME),
-                new ScheduledPayment(1L, "Freelance", 2, new BigDecimal("700.00"), CurrencyCode.USD, null,
+                new ScheduledPayment(1L, 1L, "Freelance", 2, new BigDecimal("700.00"), CurrencyCode.USD, null,
                         PaymentType.INCOME)));
     }
 
@@ -159,12 +162,12 @@ class DashboardServiceTest {
                         LocalDate.of(2026, 11, 20)),
                 tx(1L, "-1000.00", CurrencyCode.BRL, Category.OTHER, TransactionKind.PAYMENT,
                         LocalDate.of(2026, 11, 7))));
-        when(scheduled.findByUserIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(
-                new ScheduledPayment(1L, "Rent", 7, new BigDecimal("2000.00"), CurrencyCode.BRL, null,
+        when(scheduled.findBySpaceIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(
+                new ScheduledPayment(1L, 1L, "Rent", 7, new BigDecimal("2000.00"), CurrencyCode.BRL, null,
                         PaymentType.RENT),
-                new ScheduledPayment(1L, "Condominio", 10, new BigDecimal("700.00"), CurrencyCode.BRL, null,
+                new ScheduledPayment(1L, 1L, "Condominio", 10, new BigDecimal("700.00"), CurrencyCode.BRL, null,
                         PaymentType.OTHER),
-                new ScheduledPayment(1L, "Card bill", 7, new BigDecimal("999.00"), CurrencyCode.BRL, 1L,
+                new ScheduledPayment(1L, 1L, "Card bill", 7, new BigDecimal("999.00"), CurrencyCode.BRL, 1L,
                         PaymentType.CARD_BILL)));
 
         MonthSummary summary = service.monthSummary(YearMonth.of(2026, 12));
@@ -184,7 +187,7 @@ class DashboardServiceTest {
     }
 
     private static Account account(Long id, CurrencyCode currency) {
-        Account a = new Account(1L, "Card " + id, null, null, currency, null);
+        Account a = new Account(1L, 1L, "Card " + id, null, null, currency, null);
         ReflectionTestUtils.setField(a, "id", id);
         return a;
     }

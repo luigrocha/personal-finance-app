@@ -3,12 +3,16 @@ package dev.luigrocha.finance.schedule;
 import dev.luigrocha.finance.account.AccountService;
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.schedule.ScheduledPaymentDto.PaidThisMonth;
+import dev.luigrocha.finance.space.CurrentSpace;
+import dev.luigrocha.finance.space.SpaceDeleting;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,16 +23,19 @@ public class ScheduledPaymentService {
     private final AccountService accounts;
     private final PaymentStatusLookup paymentStatus;
     private final ApplicationEventPublisher events;
+    private final CurrentSpace currentSpace;
     private final CurrentUser currentUser;
     private final Clock clock;
 
+    @SuppressWarnings("java:S107")
     public ScheduledPaymentService(ScheduledPaymentRepository repository, AccountService accounts,
                                    PaymentStatusLookup paymentStatus, ApplicationEventPublisher events,
-                                   CurrentUser currentUser, Clock clock) {
+                                   CurrentSpace currentSpace, CurrentUser currentUser, Clock clock) {
         this.repository = repository;
         this.accounts = accounts;
         this.paymentStatus = paymentStatus;
         this.events = events;
+        this.currentSpace = currentSpace;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -37,7 +44,7 @@ public class ScheduledPaymentService {
     @Transactional(readOnly = true)
     public List<ScheduledPaymentDto> list() {
         Map<Long, PaidThisMonth> paid = paidThisMonth();
-        return repository.findByUserIdOrderByDayOfMonthAscIdAsc(currentUser.id()).stream()
+        return repository.findBySpaceIdOrderByDayOfMonthAscIdAsc(currentSpace.id()).stream()
                 .map(p -> ScheduledPaymentDto.from(p, paid.get(p.getId())))
                 .toList();
     }
@@ -45,8 +52,8 @@ public class ScheduledPaymentService {
     @Transactional
     public ScheduledPaymentDto create(ScheduledPaymentRequest r) {
         validateAccount(r.accountId());
-        ScheduledPayment saved = repository.save(new ScheduledPayment(currentUser.id(), r.name().trim(),
-                r.dayOfMonth(), r.amount(), r.currency(), r.accountId(), r.type()));
+        ScheduledPayment saved = repository.save(new ScheduledPayment(currentSpace.id(), currentUser.id(),
+                r.name().trim(), r.dayOfMonth(), r.amount(), r.currency(), r.accountId(), r.type()));
         return ScheduledPaymentDto.from(saved, null);
     }
 
@@ -62,16 +69,23 @@ public class ScheduledPaymentService {
     public void delete(Long id) {
         ScheduledPayment payment = require(id);
         // Listeners run in this transaction: if undoing the records fails, the payment is not deleted either.
-        events.publishEvent(new ScheduledPaymentDeleted(payment.getUserId(), payment.getId()));
+        events.publishEvent(new ScheduledPaymentDeleted(payment.getSpaceId(), payment.getId()));
         repository.delete(payment);
     }
 
+    @EventListener
+    @Order(SpaceDeleting.SCHEDULED_PAYMENTS)
+    @Transactional
+    public void onSpaceDeleting(SpaceDeleting event) {
+        repository.deleteBySpaceId(event.spaceId());
+    }
+
     private Map<Long, PaidThisMonth> paidThisMonth() {
-        return paymentStatus.paidIn(currentUser.id(), YearMonth.now(clock));
+        return paymentStatus.paidIn(currentSpace.id(), YearMonth.now(clock));
     }
 
     private ScheduledPayment require(Long id) {
-        return repository.findByIdAndUserId(id, currentUser.id())
+        return repository.findByIdAndSpaceId(id, currentSpace.id())
                 .orElseThrow(() -> new NotFoundException("Scheduled payment", id));
     }
 

@@ -21,8 +21,12 @@ public class Budget {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
+    /** Who created the row (column {@code user_id}, kept from before spaces; never used for access control). */
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private Long createdBy;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -38,8 +42,9 @@ public class Budget {
     protected Budget() {
     }
 
-    public Budget(Long userId, Category category, BigDecimal monthlyLimit, CurrencyCode currency) {
-        this.userId = userId;
+    public Budget(Long spaceId, Long createdBy, Category category, BigDecimal monthlyLimit, CurrencyCode currency) {
+        this.spaceId = spaceId;
+        this.createdBy = createdBy;
         this.category = category;
         this.monthlyLimit = monthlyLimit;
         this.currency = currency;
@@ -53,8 +58,12 @@ public class Budget {
         return id;
     }
 
-    public Long getUserId() {
-        return userId;
+    public Long getSpaceId() {
+        return spaceId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
     }
 
     public Category getCategory() {

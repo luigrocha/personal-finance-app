@@ -20,6 +20,7 @@ import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionRepository;
+import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -43,6 +44,7 @@ class RecurringServiceTest {
     private final RecurringDecisionRepository decisions = mock(RecurringDecisionRepository.class);
     private final BudgetRepository budgets = mock(BudgetRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final CurrentSpace currentSpace = mock(CurrentSpace.class);
     private final List<Transaction> rows = new ArrayList<>();
     private final List<RecurringDecision> stored = new ArrayList<>();
     private RecurringService service;
@@ -51,16 +53,17 @@ class RecurringServiceTest {
     void setUp() {
         Account own = mock(Account.class);
         when(own.getId()).thenReturn(1L);
-        when(accounts.currentUserAccounts()).thenReturn(List.of(own));
+        when(accounts.currentSpaceAccounts()).thenReturn(List.of(own));
         when(repository.findByAccountIdInAndDateBetweenAndKindNot(anyCollection(), any(), any(), any()))
                 .thenReturn(rows);
         when(currentUser.id()).thenReturn(1L);
-        when(decisions.findByUserId(1L)).thenReturn(stored);
+        when(currentSpace.id()).thenReturn(1L);
+        when(decisions.findBySpaceId(1L)).thenReturn(stored);
         when(decisions.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(budgets.findByUserIdAndCategory(1L, Category.SUBSCRIPTIONS)).thenReturn(Optional.of(
-                new Budget(1L, Category.SUBSCRIPTIONS, new BigDecimal("50.00"), CurrencyCode.BRL)));
+        when(budgets.findBySpaceIdAndCategory(1L, Category.SUBSCRIPTIONS)).thenReturn(Optional.of(
+                new Budget(1L, 1L, Category.SUBSCRIPTIONS, new BigDecimal("50.00"), CurrencyCode.BRL)));
         service = new RecurringService(new TransactionQueries(repository), accounts, decisions, new BudgetQueries(budgets),
-                currentUser,
+                currentSpace, currentUser,
                 new FxConverter(new BigDecimal("5.00")), DEC_10_2026);
     }
 
@@ -160,7 +163,7 @@ class RecurringServiceTest {
 
     @Test
     void storesADecisionByNormalizedKey() {
-        when(decisions.findByUserIdAndChargeKeyAndCurrency(1L, "NETFLIX", CurrencyCode.BRL)).thenReturn(Optional.empty());
+        when(decisions.findBySpaceIdAndChargeKeyAndCurrency(1L, "NETFLIX", CurrencyCode.BRL)).thenReturn(Optional.empty());
 
         DecisionDto dto = service.decide(new DecisionRequest(" netflix ", CurrencyCode.BRL, Decision.DOWNGRADE,
                 new BigDecimal("20.90"), "plan con anuncios"));
@@ -190,7 +193,7 @@ class RecurringServiceTest {
     }
 
     private static RecurringDecision decided(String key, Decision decision, String newAmount, LocalDate on) {
-        RecurringDecision d = new RecurringDecision(1L, key, CurrencyCode.BRL);
+        RecurringDecision d = new RecurringDecision(1L, 1L, key, CurrencyCode.BRL);
         d.decide(decision, newAmount == null ? null : new BigDecimal(newAmount), null, on);
         return d;
     }

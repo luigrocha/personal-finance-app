@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
+import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -24,12 +25,14 @@ class AssetServiceTest {
 
     private final AssetRepository repository = mock(AssetRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final CurrentSpace currentSpace = mock(CurrentSpace.class);
     private AssetService service;
 
     @BeforeEach
     void setUp() {
-        service = new AssetService(repository, currentUser, DEC_4_2026);
+        service = new AssetService(repository, currentSpace, currentUser, DEC_4_2026);
         when(currentUser.id()).thenReturn(1L);
+        when(currentSpace.id()).thenReturn(1L);
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -44,9 +47,9 @@ class AssetServiceTest {
 
     @Test
     void updateRefreshesUpdatedAt() {
-        Asset existing = new Asset(1L, "Old", AssetType.SAVINGS, CurrencyCode.BRL, BigDecimal.TEN, Liquidity.MEDIUM,
+        Asset existing = new Asset(1L, 1L, "Old", AssetType.SAVINGS, CurrencyCode.BRL, BigDecimal.TEN, Liquidity.MEDIUM,
                 LocalDate.of(2026, 1, 1));
-        when(repository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(existing));
+        when(repository.findByIdAndSpaceId(7L, 1L)).thenReturn(Optional.of(existing));
 
         AssetDto dto = service.update(7L, new AssetRequest("New", AssetType.INVESTMENT, CurrencyCode.USD,
                 new BigDecimal("50.00"), Liquidity.LOW));
@@ -58,7 +61,7 @@ class AssetServiceTest {
 
     @Test
     void assetsOfOtherUsersAreNotFound() {
-        when(repository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.empty());
+        when(repository.findByIdAndSpaceId(7L, 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.delete(7L)).isInstanceOf(NotFoundException.class)
                 .hasMessage("Asset 7 not found");

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Asset, CategoryRule, DashboardOverview, RecurringReport, Trip, TripExpense, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
+import { Account, Asset, CategoryRule, Space, DashboardOverview, RecurringReport, Trip, TripExpense, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
 import { MockBackend } from './mock-backend';
 
 describe('MockBackend', () => {
@@ -21,7 +21,7 @@ describe('MockBackend', () => {
       avatarUrl: null,
       baseCurrency: 'BRL',
     });
-    const accounts = get('/accounts').body as { name: string }[];
+    const accounts = get('/spaces/1/accounts').body as { name: string }[];
     expect(accounts.filter((a) => a.name.includes('4000')).every((a) => a.name.includes('4000 XXXX XXXX 0000'))).toBe(true);
   });
 
@@ -32,16 +32,16 @@ describe('MockBackend', () => {
   });
 
   it('derives a consistent month summary', () => {
-    const s = get('/dashboard/month', { month: '2026-12' }).body as MonthSummary;
+    const s = get('/spaces/1/dashboard/month', { month: '2026-12' }).body as MonthSummary;
     expect(s.month).toBe('2026-12');
     expect(s.balance).toBeCloseTo(s.income - s.expenses, 1);
     expect(s.budgets.every((b) => b.expectedPct === 0.48)).toBe(true); // 15/31
-    const past = get('/dashboard/month', { month: '2026-10' }).body as MonthSummary;
+    const past = get('/spaces/1/dashboard/month', { month: '2026-10' }).body as MonthSummary;
     expect(past.budgets[0].expectedPct).toBe(1);
   });
 
   it('returns a 12-month trend whose parts add up', () => {
-    const trend = get('/dashboard/trend', { months: '12' }).body as TrendPoint[];
+    const trend = get('/spaces/1/dashboard/trend', { months: '12' }).body as TrendPoint[];
     expect(trend).toHaveLength(12);
     expect(trend.at(-1)?.month).toBe('2026-12');
     for (const p of trend) {
@@ -50,11 +50,11 @@ describe('MockBackend', () => {
   });
 
   it('filters transactions and patches categories', () => {
-    const list = get('/transactions', { from: '2026-12-01', category: 'GROCERIES' }).body as Transaction[];
+    const list = get('/spaces/1/transactions', { from: '2026-12-01', category: 'GROCERIES' }).body as Transaction[];
     expect(list.length).toBeGreaterThan(0);
     expect(list.every((t) => t.category === 'GROCERIES' && t.date >= '2026-12-01')).toBe(true);
 
-    const res = backend.handle({ method: 'PATCH', path: `/transactions/${list[0].id}`, params: {}, body: { category: 'OTHER' } });
+    const res = backend.handle({ method: 'PATCH', path: `/spaces/1/transactions/${list[0].id}`, params: {}, body: { category: 'OTHER' } });
     expect((res.body as Transaction).category).toBe('OTHER');
   });
 
@@ -63,13 +63,13 @@ describe('MockBackend', () => {
     form.append('file', new File(['x'], 'unsupported.pdf'));
     form.append('institution', 'NUBANK');
     form.append('accountId', '2');
-    const res = backend.handle({ method: 'POST', path: '/statements/import', params: {}, body: form });
+    const res = backend.handle({ method: 'POST', path: '/spaces/1/statements/import', params: {}, body: form });
     expect(res.status).toBe(422);
     expect((res.body as ProblemDetail).title).toBe('Unsupported statement layout');
   });
 
   it('derives a consistent "normal month" overview', () => {
-    const o = get('/dashboard/overview', { months: '4' }).body as DashboardOverview;
+    const o = get('/spaces/1/dashboard/overview', { months: '4' }).body as DashboardOverview;
     expect(o.period).toEqual({ from: '2026-08', to: '2026-11', months: 4 });
     const sum = (kind: string) => o.flow.filter((l) => l.kind === kind).reduce((s, l) => s + l.amountBase, 0);
     expect(o.normalMonth.income).toBeCloseTo(sum('INCOME'), 1);
@@ -85,34 +85,34 @@ describe('MockBackend', () => {
     }
     expect(o.cutBack.balanceWithCaps).toBeCloseTo(o.normalMonth.balance + o.cutBack.totalSavings, 1);
     expect(o.kpis.reserveMonths).toBeCloseTo(o.kpis.liquidAssets / o.normalMonth.expenses, 2);
-    expect((get('/dashboard/overview', { months: '12' }).body as DashboardOverview).period.months).toBe(12);
+    expect((get('/spaces/1/dashboard/overview', { months: '12' }).body as DashboardOverview).period.months).toBe(12);
   });
 
   it('supports CRUD on assets and reflects it in net worth', () => {
-    const before = (get('/dashboard/overview').body as DashboardOverview).kpis.netWorth;
+    const before = (get('/spaces/1/dashboard/overview').body as DashboardOverview).kpis.netWorth;
     const created = backend.handle({
       method: 'POST',
-      path: '/assets',
+      path: '/spaces/1/assets',
       params: {},
       body: { name: 'Demo', type: 'CASH', currency: 'BRL', value: 1000, liquidity: 'HIGH' },
     });
     expect(created.status).toBe(201);
     const id = (created.body as Asset).id;
-    expect((get('/dashboard/overview').body as DashboardOverview).kpis.netWorth).toBeCloseTo(before + 1000, 2);
-    const updated = backend.handle({ method: 'PUT', path: `/assets/${id}`, params: {}, body: { name: 'Demo 2', type: 'CASH', currency: 'BRL', value: 10, liquidity: 'HIGH' } });
+    expect((get('/spaces/1/dashboard/overview').body as DashboardOverview).kpis.netWorth).toBeCloseTo(before + 1000, 2);
+    const updated = backend.handle({ method: 'PUT', path: `/spaces/1/assets/${id}`, params: {}, body: { name: 'Demo 2', type: 'CASH', currency: 'BRL', value: 10, liquidity: 'HIGH' } });
     expect((updated.body as Asset).name).toBe('Demo 2');
-    expect(backend.handle({ method: 'DELETE', path: `/assets/${id}`, params: {}, body: null }).status).toBe(204);
-    const assets = get('/assets').body as Asset[];
+    expect(backend.handle({ method: 'DELETE', path: `/spaces/1/assets/${id}`, params: {}, body: null }).status).toBe(204);
+    const assets = get('/spaces/1/assets').body as Asset[];
     expect(assets.some((a) => a.id === id)).toBe(false);
     expect(assets.filter((a) => a.type === 'DEBT').every((a) => a.value < 0)).toBe(true);
   });
 
   it('exposes a synthetic payment register and paidThisMonth', () => {
-    const dec = get('/payment-records').body as PaymentRecord[];
+    const dec = get('/spaces/1/payment-records').body as PaymentRecord[];
     expect(dec.length).toBeGreaterThan(0);
     expect(dec.every((r) => r.period === '2026-12' && r.paidOn <= '2026-12-15')).toBe(true);
-    expect((get('/payment-records', { month: '2026-11' }).body as PaymentRecord[]).length).toBe(9);
-    const payments = get('/scheduled-payments').body as ScheduledPayment[];
+    expect((get('/spaces/1/payment-records', { month: '2026-11' }).body as PaymentRecord[]).length).toBe(9);
+    const payments = get('/spaces/1/scheduled-payments').body as ScheduledPayment[];
     const salary = payments.find((p) => p.id === 1)!;
     expect(salary.paidThisMonth).toEqual({ recordId: dec.find((r) => r.scheduledPaymentId === 1)!.id, paidOn: '2026-12-05' });
     expect(payments.find((p) => p.name === 'Condominio')!.paidThisMonth).toBeNull();
@@ -120,11 +120,11 @@ describe('MockBackend', () => {
   });
 
   it('marks as paid, adjusts the asset, rejects duplicates and reverts on DELETE', () => {
-    const asset = () => (get('/assets').body as Asset[]).find((a) => a.id === 2)!; // USD savings
+    const asset = () => (get('/spaces/1/assets').body as Asset[]).find((a) => a.id === 2)!; // USD savings
     const before = asset().value;
     const res = backend.handle({
       method: 'POST',
-      path: '/scheduled-payments/6/pay',
+      path: '/spaces/1/scheduled-payments/6/pay',
       params: {},
       body: { paidOn: '2026-12-14', amount: 252.5, fromAssetId: 2, note: ' ok ' },
     });
@@ -132,26 +132,26 @@ describe('MockBackend', () => {
     const rec = res.body as PaymentRecord;
     expect(rec).toMatchObject({ scheduledPaymentId: 6, name: 'Luz', period: '2026-12', amount: 252.5, currency: 'BRL', fromAssetId: 2, note: 'ok' });
     expect(asset().value).toBeCloseTo(before - 50, 2); // 252.5 BRL / 5.05
-    expect((get('/scheduled-payments').body as ScheduledPayment[]).find((p) => p.id === 6)!.paidThisMonth?.recordId).toBe(rec.id);
+    expect((get('/spaces/1/scheduled-payments').body as ScheduledPayment[]).find((p) => p.id === 6)!.paidThisMonth?.recordId).toBe(rec.id);
 
-    const dup = backend.handle({ method: 'POST', path: '/scheduled-payments/6/pay', params: {}, body: {} });
+    const dup = backend.handle({ method: 'POST', path: '/spaces/1/scheduled-payments/6/pay', params: {}, body: {} });
     expect(dup.status).toBe(409);
 
-    expect(backend.handle({ method: 'DELETE', path: `/payment-records/${rec.id}`, params: {}, body: null }).status).toBe(204);
+    expect(backend.handle({ method: 'DELETE', path: `/spaces/1/payment-records/${rec.id}`, params: {}, body: null }).status).toBe(204);
     expect(asset().value).toBeCloseTo(before, 2);
-    expect(backend.handle({ method: 'DELETE', path: `/payment-records/${rec.id}`, params: {}, body: null }).status).toBe(404);
+    expect(backend.handle({ method: 'DELETE', path: `/spaces/1/payment-records/${rec.id}`, params: {}, body: null }).status).toBe(404);
   });
 
   it('defaults the pay body and increases the asset for income', () => {
-    const before = (get('/assets').body as Asset[]).find((a) => a.id === 1)!.value;
-    const res = backend.handle({ method: 'POST', path: '/scheduled-payments/9/pay', params: {}, body: { fromAssetId: 1 } });
+    const before = (get('/spaces/1/assets').body as Asset[]).find((a) => a.id === 1)!.value;
+    const res = backend.handle({ method: 'POST', path: '/spaces/1/scheduled-payments/9/pay', params: {}, body: { fromAssetId: 1 } });
     expect(res.body).toMatchObject({ paidOn: '2026-12-15', period: '2026-12', amount: 250, currency: 'USD', note: null });
-    expect((get('/assets').body as Asset[]).find((a) => a.id === 1)!.value).toBeCloseTo(before + 250 * 5.05, 2);
-    expect(backend.handle({ method: 'POST', path: '/scheduled-payments/999/pay', params: {}, body: {} }).status).toBe(404);
+    expect((get('/spaces/1/assets').body as Asset[]).find((a) => a.id === 1)!.value).toBeCloseTo(before + 250 * 5.05, 2);
+    expect(backend.handle({ method: 'POST', path: '/spaces/1/scheduled-payments/999/pay', params: {}, body: {} }).status).toBe(404);
   });
 
   it('exports the register as CSV, newest first', () => {
-    const csv = get('/payment-records/export.csv').body as string;
+    const csv = get('/spaces/1/payment-records/export.csv').body as string;
     const lines = csv.trim().split('\n');
     expect(lines[0]).toBe('period,paid_on,name,type,amount,currency');
     expect(lines[1]).toMatch(/^2026-12,2026-12-\d\d,/);
@@ -161,11 +161,11 @@ describe('MockBackend', () => {
   });
 
   it('returns 404 for unknown routes', () => {
-    expect(get('/nope').status).toBe(404);
+    expect(get('/spaces/1/nope').status).toBe(404);
   });
 
   it('computes goals like the API and accepts manual contributions', () => {
-    const goals = get('/goals').body as Goal[];
+    const goals = get('/spaces/1/goals').body as Goal[];
     expect(goals.map((g) => g.savedSource)).toEqual(['LIQUID_ASSETS', 'MANUAL', 'MANUAL']);
     const emergency = goals[0];
     expect(emergency.target).toBeCloseTo((emergency.monthlyExpenses ?? 0) * 3, 1);
@@ -173,24 +173,24 @@ describe('MockBackend', () => {
     expect(trip.targetDate).toBe('2027-05-01');
     expect(trip.monthsLeft).toBe(5);
     expect(trip.monthlyNeeded).toBeCloseTo((1800 - 540) / 5, 2);
-    const after = backend.handle({ method: 'POST', path: '/goals/2/contributions', params: {}, body: { amount: 60 } });
+    const after = backend.handle({ method: 'POST', path: '/spaces/1/goals/2/contributions', params: {}, body: { amount: 60 } });
     expect((after.body as Goal).saved).toBe(600);
-    expect(backend.handle({ method: 'POST', path: '/goals/1/contributions', params: {}, body: { amount: 1 } }).status).toBe(400);
+    expect(backend.handle({ method: 'POST', path: '/spaces/1/goals/1/contributions', params: {}, body: { amount: 1 } }).status).toBe(400);
   });
 
   it('creates, updates and deletes goals', () => {
-    const created = backend.handle({ method: 'POST', path: '/goals', params: {}, body: { name: 'Auto', kind: 'SAVINGS', currency: 'BRL', targetAmount: 5000, targetDate: '2027-06-15', savedAmount: 1000 } });
+    const created = backend.handle({ method: 'POST', path: '/spaces/1/goals', params: {}, body: { name: 'Auto', kind: 'SAVINGS', currency: 'BRL', targetAmount: 5000, targetDate: '2027-06-15', savedAmount: 1000 } });
     expect(created.status).toBe(201);
     const goal = created.body as Goal;
     expect(goal.progress).toBe(0.2);
     expect(goal.monthsLeft).toBe(6);
-    const updated = backend.handle({ method: 'PUT', path: `/goals/${goal.id}`, params: {}, body: { name: 'Auto', kind: 'SAVINGS', currency: 'BRL', targetAmount: 4000 } });
+    const updated = backend.handle({ method: 'PUT', path: `/spaces/1/goals/${goal.id}`, params: {}, body: { name: 'Auto', kind: 'SAVINGS', currency: 'BRL', targetAmount: 4000 } });
     expect((updated.body as Goal).progress).toBe(0.25);
-    expect(backend.handle({ method: 'DELETE', path: `/goals/${goal.id}`, params: {}, body: null }).status).toBe(204);
+    expect(backend.handle({ method: 'DELETE', path: `/spaces/1/goals/${goal.id}`, params: {}, body: null }).status).toBe(204);
   });
 
   it('projects the liquid balance from unpaid scheduled payments', () => {
-    const p = get('/dashboard/projection', { days: '45' }).body as Projection;
+    const p = get('/spaces/1/dashboard/projection', { days: '45' }).body as Projection;
     expect(p.points).toHaveLength(45);
     expect(p.points[0].date).toBe('2026-12-15');
     // "Condominio" (day 10) is left unpaid in the demo register: counted today as overdue.
@@ -204,23 +204,23 @@ describe('MockBackend', () => {
   });
 
   it('keeps the current month in the review inbox and confirms in bulk', () => {
-    const count = () => (get('/transactions/review/count').body as { pending: number }).pending;
-    const pending = get('/transactions', { reviewed: 'false' }).body as Transaction[];
+    const count = () => (get('/spaces/1/transactions/review/count').body as { pending: number }).pending;
+    const pending = get('/spaces/1/transactions', { reviewed: 'false' }).body as Transaction[];
     expect(pending.length).toBeGreaterThan(0);
     expect(count()).toBe(pending.length);
     expect(pending.every((t) => t.date.startsWith('2026-12') && t.kind !== 'PAYMENT')).toBe(true);
     const [first, second] = pending;
-    const done = backend.handle({ method: 'POST', path: '/transactions/review', params: {}, body: { ids: [first.id, second.id], category: 'GROCERIES', createRule: true } });
+    const done = backend.handle({ method: 'POST', path: '/spaces/1/transactions/review', params: {}, body: { ids: [first.id, second.id], category: 'GROCERIES', createRule: true } });
     expect((done.body as Transaction[]).every((t) => t.reviewed && t.category === 'GROCERIES')).toBe(true);
     expect(count()).toBe(pending.length - 2);
-    const rules = get('/category-rules').body as CategoryRule[];
+    const rules = get('/spaces/1/category-rules').body as CategoryRule[];
     expect(rules.some((r) => r.category === 'GROCERIES' && r.priority === 200)).toBe(true);
-    expect(backend.handle({ method: 'POST', path: '/transactions/review', params: {}, body: { ids: [] } }).status).toBe(400);
-    expect(backend.handle({ method: 'POST', path: '/transactions/review', params: {}, body: { ids: [999999] } }).status).toBe(404);
+    expect(backend.handle({ method: 'POST', path: '/spaces/1/transactions/review', params: {}, body: { ids: [] } }).status).toBe(400);
+    expect(backend.handle({ method: 'POST', path: '/spaces/1/transactions/review', params: {}, body: { ids: [999999] } }).status).toBe(404);
   });
 
   it('detects the demo subscriptions, the price increase and the cancelled one', () => {
-    const r = get('/recurring', { months: '6' }).body as RecurringReport;
+    const r = get('/spaces/1/recurring', { months: '6' }).body as RecurringReport;
     expect(r.charges.map((c) => c.key)).toEqual(expect.arrayContaining(['ACADEMIA EXEMPLO', 'TELEFONIA DEMO MOVEL', 'STREAMING FICTICIO', 'MUSICA EXEMPLO', 'NUVEM DEMO']));
     expect(r.charges.at(-1)?.key).toBe('NUVEM DEMO'); // missing ones go last
     const byKey = new Map(r.charges.map((c) => [c.key, c]));
@@ -234,38 +234,81 @@ describe('MockBackend', () => {
   });
 
   it('applies recurring decisions to the planned month', () => {
-    const before = get('/recurring').body as RecurringReport;
+    const before = get('/spaces/1/recurring').body as RecurringReport;
     expect(before.plannedSavings).toBe(0);
     expect(before.budgetLimit).toBe(250);
     const streaming = before.charges.find((c) => c.key === 'STREAMING FICTICIO')!;
     expect(streaming.hint).toBe('PRICE_UP');
-    backend.handle({ method: 'PUT', path: '/recurring/decisions', params: {}, body: { key: 'STREAMING FICTICIO', currency: 'BRL', decision: 'DOWNGRADE', newAmount: 19.9 } });
-    backend.handle({ method: 'PUT', path: '/recurring/decisions', params: {}, body: { key: 'ACADEMIA EXEMPLO', currency: 'BRL', decision: 'CANCEL' } });
-    const after = get('/recurring').body as RecurringReport;
+    backend.handle({ method: 'PUT', path: '/spaces/1/recurring/decisions', params: {}, body: { key: 'STREAMING FICTICIO', currency: 'BRL', decision: 'DOWNGRADE', newAmount: 19.9 } });
+    backend.handle({ method: 'PUT', path: '/spaces/1/recurring/decisions', params: {}, body: { key: 'ACADEMIA EXEMPLO', currency: 'BRL', decision: 'CANCEL' } });
+    const after = get('/spaces/1/recurring').body as RecurringReport;
     expect(after.plannedSavings).toBeCloseTo(44.9 - 19.9 + 119.9, 2);
     // Charged on day 2, decided on the 15th: not "still charged after cancelling" yet.
     expect(after.charges.find((c) => c.key === 'ACADEMIA EXEMPLO')!.hint).toBeNull();
     expect(after.charges.find((c) => c.key === 'ACADEMIA EXEMPLO')!.decision?.decision).toBe('CANCEL');
-    expect(backend.handle({ method: 'PUT', path: '/recurring/decisions', params: {}, body: { key: 'X', currency: 'BRL', decision: 'DOWNGRADE' } }).status).toBe(400);
-    backend.handle({ method: 'DELETE', path: '/recurring/decisions', params: { key: 'ACADEMIA EXEMPLO', currency: 'BRL' }, body: null });
-    expect((get('/recurring').body as RecurringReport).charges.find((c) => c.key === 'ACADEMIA EXEMPLO')!.decision).toBeNull();
+    expect(backend.handle({ method: 'PUT', path: '/spaces/1/recurring/decisions', params: {}, body: { key: 'X', currency: 'BRL', decision: 'DOWNGRADE' } }).status).toBe(400);
+    backend.handle({ method: 'DELETE', path: '/spaces/1/recurring/decisions', params: { key: 'ACADEMIA EXEMPLO', currency: 'BRL' }, body: null });
+    expect((get('/spaces/1/recurring').body as RecurringReport).charges.find((c) => c.key === 'ACADEMIA EXEMPLO')!.decision).toBeNull();
   });
 
   it('tracks a trip, its pace and its expenses', () => {
-    const [trip] = get('/trips').body as Trip[];
+    const [trip] = get('/spaces/1/trips').body as Trip[];
     expect(trip.status).toBe('ONGOING');
     expect(trip.day).toBe(6);
     expect(trip.totalDays).toBe(16);
     expect(trip.lines.find((l) => l.name === 'Regalos')!.overPace).toBe(true);
-    const updated = backend.handle({ method: 'POST', path: `/trips/${trip.id}/expenses`, params: {}, body: { lineId: trip.lines[1].id, date: '2026-12-15', description: 'Taxi', amount: 20 } }).body as Trip;
+    const updated = backend.handle({ method: 'POST', path: `/spaces/1/trips/${trip.id}/expenses`, params: {}, body: { lineId: trip.lines[1].id, date: '2026-12-15', description: 'Taxi', amount: 20 } }).body as Trip;
     expect(updated.spent).toBeCloseTo(trip.spent + 20, 2);
-    const list = get(`/trips/${trip.id}/expenses`).body as TripExpense[];
+    const list = get(`/spaces/1/trips/${trip.id}/expenses`).body as TripExpense[];
     expect(list[0].description).toBe('Taxi');
     expect(list[0].lineName).toBe('Transporte');
-    const back = backend.handle({ method: 'DELETE', path: `/trips/${trip.id}/expenses/${list[0].id}`, params: {}, body: null }).body as Trip;
+    const back = backend.handle({ method: 'DELETE', path: `/spaces/1/trips/${trip.id}/expenses/${list[0].id}`, params: {}, body: null }).body as Trip;
     expect(back.spent).toBeCloseTo(trip.spent, 2);
-    const created = backend.handle({ method: 'POST', path: '/trips', params: {}, body: { name: 'Otro', startDate: '2027-02-01', endDate: '2027-02-03', currency: 'BRL', lines: [{ name: 'A', limit: 100 }] } });
+    const created = backend.handle({ method: 'POST', path: '/spaces/1/trips', params: {}, body: { name: 'Otro', startDate: '2027-02-01', endDate: '2027-02-03', currency: 'BRL', lines: [{ name: 'A', limit: 100 }] } });
     expect(created.status).toBe(201);
     expect((created.body as Trip).status).toBe('UPCOMING');
+  });
+
+  describe('spaces', () => {
+    it('lists the two demo spaces, personal first', () => {
+      const spaces = get('/spaces').body as Space[];
+      expect(spaces.map((s) => [s.id, s.name, s.personal])).toEqual([
+        [1, 'Personal', true],
+        [2, 'Casa (compartido)', false],
+      ]);
+    });
+
+    it('keeps distinct data per space', () => {
+      const personal = (get('/spaces/1/accounts').body as Account[]).map((a) => a.name);
+      const household = (get('/spaces/2/accounts').body as Account[]).map((a) => a.name);
+      expect(household).toContain('Cuenta conjunta Demo');
+      expect(personal.some((n) => household.includes(n))).toBe(false);
+      const householdTx = get('/spaces/2/transactions').body as Transaction[];
+      expect(householdTx.length).toBeGreaterThan(0);
+      expect(householdTx.every((t) => t.accountId === 1)).toBe(true);
+
+      backend.handle({ method: 'POST', path: '/spaces/2/assets', params: {}, body: { name: 'Solo en casa', type: 'CASH', currency: 'BRL', value: 1, liquidity: 'HIGH' } });
+      expect((get('/spaces/2/assets').body as Asset[]).some((a) => a.name === 'Solo en casa')).toBe(true);
+      expect((get('/spaces/1/assets').body as Asset[]).some((a) => a.name === 'Solo en casa')).toBe(false);
+    });
+
+    it('answers 404 for unknown spaces and unprefixed data routes', () => {
+      expect(get('/spaces/999/accounts').status).toBe(404);
+      expect(get('/accounts').status).toBe(404);
+    });
+
+    it('creates, renames and deletes a shared space (never the personal one)', () => {
+      const created = backend.handle({ method: 'POST', path: '/spaces', params: {}, body: { name: ' Viaje ', baseCurrency: 'USD' } });
+      expect(created.status).toBe(201);
+      const space = created.body as Space;
+      expect(space).toMatchObject({ name: 'Viaje', personal: false, role: 'OWNER' });
+      expect(get(`/spaces/${space.id}/accounts`).body).toEqual([]);
+
+      const renamed = backend.handle({ method: 'PATCH', path: `/spaces/${space.id}`, params: {}, body: { name: 'Viaje 2027' } });
+      expect((renamed.body as Space).name).toBe('Viaje 2027');
+      expect(backend.handle({ method: 'DELETE', path: `/spaces/${space.id}`, params: {}, body: null }).status).toBe(204);
+      expect(get(`/spaces/${space.id}`).status).toBe(404);
+      expect(backend.handle({ method: 'DELETE', path: '/spaces/1', params: {}, body: null }).status).toBe(409);
+    });
   });
 });

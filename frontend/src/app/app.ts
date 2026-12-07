@@ -1,19 +1,20 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { catchError, filter, from, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, combineLatest, filter, from, map, of, startWith, switchMap } from 'rxjs';
 import { TransactionsApi } from './core/api/transactions.api';
 import { AuthService } from './core/auth/auth.service';
 import { initials } from './core/auth/initials';
 import { UserMenu } from './core/auth/user-menu';
 import { environment } from '../environments/environment';
 import { LoadingService } from './core/services/loading.service';
+import { SpaceService } from './core/services/space.service';
 import { ShortcutReader } from './core/services/shortcuts';
 import { ThemeService } from './core/services/theme.service';
 import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
@@ -39,6 +40,27 @@ import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
 export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly loading = inject(LoadingService);
+  protected readonly spaces = inject(SpaceService);
+
+  constructor() {
+    // The active space must be known before any data request; pages wait for it (see SpaceService).
+    // Spaces follow the session: loaded when a user logs in (also dev login, without a page reload), cleared on logout.
+    void this.auth.check();
+    effect(() => {
+      const userId = this.auth.user()?.id;
+      untracked(() => {
+        if (userId !== undefined) {
+          this.spaces.loadOnce();
+        } else if (this.auth.isAnonymous()) {
+          this.spaces.setSpaces([]);
+        }
+      });
+    });
+  }
+
+  protected onSpaceChange(event: Event): void {
+    this.spaces.select(Number((event.target as HTMLSelectElement).value));
+  }
   protected readonly navGroups = NAV_GROUPS;
   protected readonly primaryNav = NAV_ITEMS.filter((i) => i.primary);
   protected itemsOf(group: NavGroup) {
@@ -103,13 +125,19 @@ export class App {
     this.injector.get(MatDialog).open(ShortcutsDialog, { width: '420px', maxWidth: '96vw' });
   }
 
-  /** Pending review count for the nav badge, refreshed on every navigation. */
+  /** Pending review count of the active space for the nav badge, refreshed on every navigation and space switch. */
   protected readonly reviewCount = toSignal(
-    this.router.events.pipe(
-      filter((e) => e instanceof NavigationEnd),
-      startWith(null),
-      // Only with a session: on /login (or before logging in) the API would answer 401.
-      switchMap(() => (this.router.url.startsWith('/login') ? of(null) : from(this.auth.check()))),
+    combineLatest([
+      toObservable(this.spaces.activeId),
+      this.router.events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        startWith(null),
+      ),
+    ]).pipe(
+      // Only with a session and an active space: on /login (or before logging in) the API would answer 401.
+      switchMap(([spaceId]) =>
+        spaceId === undefined || this.router.url.startsWith('/login') ? of(null) : from(this.auth.check()),
+      ),
       switchMap((user) =>
         user
           ? this.transactionsApi.reviewCount().pipe(

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import java.math.BigDecimal;
 import java.util.List;
@@ -21,7 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(BudgetController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 class BudgetControllerTest {
 
@@ -36,7 +37,7 @@ class BudgetControllerTest {
         when(service.list()).thenReturn(List.of(
                 new BudgetDto(1L, Category.ONLINE_SHOPPING, new BigDecimal("300.00"), CurrencyCode.BRL)));
 
-        mvc.perform(get("/api/v1/budgets"))
+        mvc.perform(get("/api/v1/spaces/1/budgets"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].category").value("ONLINE_SHOPPING"))
                 .andExpect(jsonPath("$[0].monthlyLimit").value(300.00))
@@ -48,7 +49,7 @@ class BudgetControllerTest {
         when(service.upsert(Category.GROCERIES, new UpdateBudgetRequest(new BigDecimal("850.50"))))
                 .thenReturn(new BudgetDto(3L, Category.GROCERIES, new BigDecimal("850.50"), CurrencyCode.BRL));
 
-        mvc.perform(put("/api/v1/budgets/GROCERIES")
+        mvc.perform(put("/api/v1/spaces/1/budgets/GROCERIES")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyLimit\": 850.50}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.monthlyLimit").value(850.50));
@@ -56,7 +57,7 @@ class BudgetControllerTest {
 
     @Test
     void negativeLimitIsRejected() throws Exception {
-        mvc.perform(put("/api/v1/budgets/GROCERIES")
+        mvc.perform(put("/api/v1/spaces/1/budgets/GROCERIES")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"monthlyLimit\": -1}"))
                 .andExpect(status().isBadRequest());
     }

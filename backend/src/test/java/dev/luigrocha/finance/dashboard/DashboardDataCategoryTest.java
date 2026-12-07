@@ -23,7 +23,7 @@ class DashboardDataCategoryTest {
             "Gym, OTHER, OTHER"
     })
     void mapsFixedPaymentsToCategories(String name, PaymentType type, Category expected) {
-        ScheduledPayment p = new ScheduledPayment(1L, name, 5, new BigDecimal("10.00"), CurrencyCode.BRL, null, type);
+        ScheduledPayment p = new ScheduledPayment(1L, 1L, name, 5, new BigDecimal("10.00"), CurrencyCode.BRL, null, type);
         assertThat(DashboardData.categoryOf(p)).isEqualTo(expected);
     }
 }

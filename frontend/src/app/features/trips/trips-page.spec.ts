@@ -8,6 +8,7 @@ import { Trip } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { defaultExpenseDate, tripSpentLine, tripStatusLine } from './trip-view';
 import { TripsPage } from './trips-page';
+import { provideActiveSpace } from '../../../testing/space';
 
 const TRIP: Trip = {
   id: 9, name: 'Viaje demo', startDate: '2026-12-16', endDate: '2027-01-14', currency: 'USD', status: 'ONGOING', day: 6,
@@ -43,6 +44,7 @@ describe('TripsPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
+        provideActiveSpace(),
         { provide: NotificationService, useValue: notifications },
         { provide: MatDialog, useValue: { open: vi.fn() } },
       ],
@@ -51,12 +53,12 @@ describe('TripsPage', () => {
     fixture = TestBed.createComponent(TripsPage);
     el = fixture.nativeElement;
     fixture.detectChanges();
-    http.expectOne('/api/trips').flush([TRIP]);
-    http.expectOne('/api/dashboard/overview?months=3').flush(anOverview({ fxUsd: 5 }));
+    http.expectOne('/api/spaces/1/trips').flush([TRIP]);
+    http.expectOne('/api/spaces/1/dashboard/overview?months=3').flush(anOverview({ fxUsd: 5 }));
     // The expenses resource starts once the trip list arrives and a trip is selected.
     await new Promise((r) => setTimeout(r));
     TestBed.tick();
-    http.expectOne('/api/trips/9/expenses').flush([{ id: 1, lineId: 2, lineName: 'Regalos', date: '2026-12-20', description: 'Recuerdos', amount: 90 }]);
+    http.expectOne('/api/spaces/1/trips/9/expenses').flush([{ id: 1, lineId: 2, lineName: 'Regalos', date: '2026-12-20', description: 'Recuerdos', amount: 90 }]);
     await fixture.whenStable();
   });
 
@@ -73,11 +75,11 @@ describe('TripsPage', () => {
     const page = fixture.componentInstance;
     page.expenseForm.setValue({ lineId: 1, amount: 35.5, description: ' Taxi ', date: '2026-12-21' });
     page.addExpense(TRIP);
-    const req = http.expectOne('/api/trips/9/expenses');
+    const req = http.expectOne('/api/spaces/1/trips/9/expenses');
     expect(req.request.body).toEqual({ lineId: 1, date: '2026-12-21', description: 'Taxi', amount: 35.5 });
     req.flush({ ...TRIP, spent: 275.5, remaining: 924.5 });
     TestBed.tick();
-    http.expectOne('/api/trips/9/expenses').flush([]);
+    http.expectOne('/api/spaces/1/trips/9/expenses').flush([]);
     await fixture.whenStable();
     expect(notifications.success).toHaveBeenCalledWith('Gasto anotado');
     expect(page.trip()!.spent).toBe(275.5);
@@ -87,10 +89,10 @@ describe('TripsPage', () => {
     const page = fixture.componentInstance;
     page.expenseForm.setValue({ lineId: 1, amount: 10, description: 'X', date: '2026-11-01' });
     page.addExpense(TRIP);
-    const req = http.expectOne('/api/trips/9/expenses');
+    const req = http.expectOne('/api/spaces/1/trips/9/expenses');
     expect(req.request.body.date).not.toBe('2026-11-01');
     req.flush(TRIP);
     TestBed.tick();
-    http.expectOne('/api/trips/9/expenses').flush([]);
+    http.expectOne('/api/spaces/1/trips/9/expenses').flush([]);
   });
 });

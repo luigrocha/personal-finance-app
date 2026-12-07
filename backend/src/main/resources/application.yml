@@ -14,7 +14,9 @@ spring:
         jdbc:
           time_zone: UTC
   flyway:
-    locations: classpath:db/migration
+    # db/vendor/{vendor}: database-specific migrations, e.g. V11 Row-Level Security on PostgreSQL only (ADR 0012).
+    # Not below db/migration, which Flyway scans recursively. H2 has no such folder (Flyway logs a warning).
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
   mvc:
     problemdetails:
       enabled: true
@@ -77,6 +79,9 @@ app:
   security:
     # permit-all | oauth | dev-login (ADR 0009)
     mode: ${APP_SECURITY_MODE:oauth}
+    rls:
+      # PostgreSQL Row-Level Security safety net (Flyway V11, ADR 0012): set app.space_id per request.
+      enabled: ${APP_RLS_ENABLED:true}
     session:
       # Absolute lifetime of a login, however active (ADR 0012). Inactivity timeout: SESSION_TIMEOUT above.
       max-age: ${SESSION_MAX_AGE:30d}

@@ -38,13 +38,13 @@ import {
   DEMO_FX_USD,
   DEMO_MEMBERS,
   DEMO_SPACES,
-  DEMO_USER,
   DemoDataset,
   DemoGoal,
   DemoTrip,
   EMPTY_DATASET,
   demoPaymentRecords,
 } from './fixtures';
+import { Persona, PersonaKey, PERSONAS, personaOf, personaUser, readPersona } from '../demo/personas';
 import { MockMembers, problem, requirementOf } from './mock-permissions';
 import { detectRecurring } from './recurring-detect';
 
@@ -114,12 +114,25 @@ export class MockBackend {
   private spaces: Space[] = [];
   private readonly backends = new Map<number, MockSpaceBackend>();
   private readonly members = new Map<number, MockMembers>();
-  /** Member the demo acts as, per space (default: the demo user). Dev hook for a future persona switcher. */
+  /** Member the demo acts as, per space (default: the persona's membership). Dev hook, see {@link actAs}. */
   private readonly acting = new Map<number, number>();
+  /** Who is "logged in": the demo user (owner) or another demo persona (see core/demo/personas.ts). */
+  private persona: Persona = PERSONAS[0];
   private nextSpaceId = 100;
 
   constructor() {
     this.reset(new Date());
+    // The persona chosen in this tab survives a reload (the switcher stores it in sessionStorage).
+    this.persona = readPersona();
+  }
+
+  /**
+   * Answers as another demo persona from now on: `/me`, the spaces they belong to, their permissions (`/spaces/{id}/me`)
+   * and their visible accounts. Called by the persona switcher (environments/demo-hooks.mock.ts).
+   */
+  setPersona(key: PersonaKey): void {
+    this.persona = personaOf(key);
+    this.acting.clear();
   }
 
   /** Regenerates every space relative to `today` (useful in tests). */
@@ -129,6 +142,7 @@ export class MockBackend {
     this.backends.clear();
     this.members.clear();
     this.acting.clear();
+    this.persona = PERSONAS[0];
     for (const space of DEMO_SPACES) {
       this.backends.set(space.id, new MockSpaceBackend(space.dataset, today));
       this.members.set(space.id, new MockMembers(DEMO_MEMBERS[space.id] ?? [], space.id));
@@ -150,13 +164,13 @@ export class MockBackend {
   }
 
   private actingMember(spaceId: number): number | undefined {
-    return this.acting.get(spaceId) ?? this.members.get(spaceId)?.memberOfUser(DEMO_USER.id);
+    return this.acting.get(spaceId) ?? this.members.get(spaceId)?.memberOfUser(this.persona.userId);
   }
 
   handle(req: MockRequest): MockResponse {
     const { method, path } = req;
     if (method === 'GET' && path === '/me') {
-      return ok(DEMO_USER);
+      return ok(personaUser(this.persona));
     }
     if (method === 'GET' && path === '/auth/providers') {
       // The demo has no real login: the demo user is always "logged in".
@@ -227,7 +241,7 @@ export class MockBackend {
     const space: Space = { id: this.nextSpaceId++, name: body.name.trim(), personal: false, baseCurrency: body.baseCurrency, role: 'OWNER' };
     this.spaces.push(space);
     this.backends.set(space.id, new MockSpaceBackend(EMPTY_DATASET, this.today));
-    this.members.set(space.id, MockMembers.ownedByDemoUser(space.id));
+    this.members.set(space.id, MockMembers.ownedByDemoUser(space.id, personaUser(this.persona)));
     return { status: 201, body: { ...space } };
   }
 }
@@ -272,16 +286,28 @@ class MockSpaceBackend {
   }
 
   /**
-   * @param visibleAccounts accounts the acting member may see (undefined = all). The mock only filters the
-   *   accounts list and the transactions by it; the backend filters every account-linked read.
+   * @param visibleAccounts accounts the acting member may see (undefined = all). Like the backend (ADR 0011,
+   *   "visible accounts"), the mock filters the account-linked reads by it: the accounts list, transactions, review
+   *   count, statements, the month summary and recurring detection. (The backend also filters trend/overview and
+   *   scheduled payments charged to hidden accounts; the demo data does not need it.)
    */
   handle(req: MockRequest, visibleAccounts?: number[]): MockResponse {
     const { method, path } = req;
     if (visibleAccounts && method === 'GET') {
-      if (path === '/accounts') return ok(this.data.accounts.filter((a) => visibleAccounts.includes(a.id)));
-      if (path === '/transactions') {
-        const list = this.listTransactions(req.params);
-        return ok(list.filter((t) => visibleAccounts.includes(t.accountId)));
+      const visible = (accountId: number) => visibleAccounts.includes(accountId);
+      switch (path) {
+        case '/accounts':
+          return ok(this.data.accounts.filter((a) => visible(a.id)));
+        case '/transactions':
+          return ok(this.listTransactions(req.params).filter((t) => visible(t.accountId)));
+        case '/transactions/review/count':
+          return ok({ pending: this.transactions.filter((t) => !t.reviewed && visible(t.accountId)).length });
+        case '/statements':
+          return ok(this.listStatements(req.params['accountId']).filter((s) => visible(s.accountId)));
+        case '/dashboard/month':
+          return ok(this.monthSummary(req.params['month'] ?? ym(this.today.getFullYear(), this.today.getMonth()), visible));
+        case '/recurring':
+          return ok(this.recurring(req.params, this.transactions.filter((t) => visible(t.accountId))));
       }
     }
     const idMatch = /^\/(transactions|scheduled-payments|assets|payment-records|goals|trips)\/(\d+)$/.exec(path);
@@ -323,10 +349,8 @@ class MockSpaceBackend {
           return ok(this.projection(Number(req.params['days'] ?? 90)));
         case '/goals':
           return ok(this.goals.map((g) => this.goalDto(g)));
-        case '/recurring': {
-          const limit = this.budgets.find((b) => b.category === 'SUBSCRIPTIONS')?.monthlyLimit ?? null;
-          return ok(detectRecurring(this.transactions, this.today, Number(req.params['months'] ?? 6), DEMO_FX_USD, this.decisions, limit));
-        }
+        case '/recurring':
+          return ok(this.recurring(req.params, this.transactions));
         case '/trips':
           return ok(this.trips.map((t) => this.tripDto(t)));
         case '/transactions/review/count':
@@ -794,8 +818,13 @@ class MockSpaceBackend {
     return { status: 201, body: summary };
   }
 
-  private monthSummary(month: string): MonthSummary {
-    const txs = this.transactions.filter((t) => t.date.startsWith(month));
+  private recurring(params: Record<string, string | null>, transactions: Transaction[]) {
+    const limit = this.budgets.find((b) => b.category === 'SUBSCRIPTIONS')?.monthlyLimit ?? null;
+    return detectRecurring(transactions, this.today, Number(params['months'] ?? 6), DEMO_FX_USD, this.decisions, limit);
+  }
+
+  private monthSummary(month: string, visible: (accountId: number) => boolean = () => true): MonthSummary {
+    const txs = this.transactions.filter((t) => t.date.startsWith(month) && visible(t.accountId));
     const byCat = new Map<Category, number>();
     let expenses = 0;
     for (const t of txs) {

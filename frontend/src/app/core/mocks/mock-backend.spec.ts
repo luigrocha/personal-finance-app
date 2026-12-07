@@ -285,7 +285,8 @@ describe('MockBackend', () => {
       expect(personal.some((n) => household.includes(n))).toBe(false);
       const householdTx = get('/spaces/2/transactions').body as Transaction[];
       expect(householdTx.length).toBeGreaterThan(0);
-      expect(householdTx.every((t) => t.accountId === 1)).toBe(true);
+      expect(householdTx.every((t) => t.accountId === 1 || t.accountId === 2)).toBe(true);
+      expect(householdTx.some((t) => t.accountId === 2)).toBe(true); // the joint account pays by debit
 
       backend.handle({ method: 'POST', path: '/spaces/2/assets', params: {}, body: { name: 'Solo en casa', type: 'CASH', currency: 'BRL', value: 1, liquidity: 'HIGH' } });
       expect((get('/spaces/2/assets').body as Asset[]).some((a) => a.name === 'Solo en casa')).toBe(true);
@@ -363,6 +364,77 @@ describe('MockBackend', () => {
       expect(send('DELETE', '/spaces/2/members/22').status).toBe(204);
       // back to the demo user, who no longer sees Ana in the list
       expect((get('/spaces/2/members').body as Member[]).map((m) => m.memberId)).toEqual([21, 23]);
+    });
+  });
+
+  describe('demo personas', () => {
+    const send = (method: string, path: string, body: unknown = null) => backend.handle({ method, path, params: {}, body });
+
+    it('answers /me, /spaces and /spaces/{id}/me as the persona', () => {
+      backend.setPersona('viewer');
+      expect(get('/me').body).toMatchObject({ id: 3, displayName: 'Bruno Ejemplo', email: 'bruno.ejemplo@example.com' });
+      // Bruno only belongs to the shared space: the personal space of the demo user does not exist for him
+      expect(get('/spaces').body).toEqual([expect.objectContaining({ id: 2, name: 'Casa (compartido)', role: 'VIEWER' })]);
+      expect(get('/spaces/1/accounts').status).toBe(404);
+      expect(get('/spaces/2/me').body).toMatchObject({ memberId: 23, role: 'VIEWER', effective: { PAYMENTS: 'EDIT', IMPORT: 'NONE', MEMBERS: 'NONE' } });
+
+      backend.setPersona('owner');
+      expect(get('/me').body).toMatchObject({ id: 1, displayName: 'Demo User' });
+      expect((get('/spaces').body as Space[]).map((s) => s.id)).toEqual([1, 2]);
+    });
+
+    it('rejects writes without EDIT with 403, per persona', () => {
+      backend.setPersona('viewer');
+      expect(send('POST', '/spaces/2/transactions/review', { ids: [1] }).status).toBe(403);
+      expect(send('PUT', '/spaces/2/budgets/GROCERIES', { monthlyLimit: 1 }).status).toBe(403);
+      expect(send('PATCH', '/spaces/2/members/22', { role: 'VIEWER' }).status).toBe(403);
+      const payment = (get('/spaces/2/scheduled-payments').body as ScheduledPayment[])[0];
+      expect(send('POST', `/spaces/2/scheduled-payments/${payment.id}/pay`, {}).status).not.toBe(403);
+
+      backend.setPersona('editor');
+      expect(send('PUT', '/spaces/2/budgets/GROCERIES', { monthlyLimit: 1 }).status).toBe(200);
+      expect(send('POST', '/spaces/2/assets', { name: 'x' }).status).toBe(403); // ASSETS: VIEW for an editor
+      expect(get('/spaces/2/members').status).toBe(403);
+    });
+
+    it('filters every account-linked read by the visible accounts of the persona', () => {
+      const month = '2026-12';
+      const owner = {
+        month: get('/spaces/2/dashboard/month', { month }).body as MonthSummary,
+        statements: get('/spaces/2/statements').body as { accountId: number }[],
+        recurring: get('/spaces/2/recurring').body as RecurringReport,
+      };
+      backend.setPersona('editor'); // Ana: only account 2
+      const txs = get('/spaces/2/transactions').body as Transaction[];
+      expect(txs.length).toBeGreaterThan(0);
+      expect(txs.every((t) => t.accountId === 2)).toBe(true);
+      const pending = txs.filter((t) => !t.reviewed).length;
+      expect(get('/spaces/2/transactions/review/count').body).toEqual({ pending });
+      const statements = get('/spaces/2/statements').body as { accountId: number }[];
+      expect(statements.every((s) => s.accountId === 2)).toBe(true);
+      expect(statements.length).toBeLessThanOrEqual(owner.statements.length);
+
+      const summary = get('/spaces/2/dashboard/month', { month }).body as MonthSummary;
+      const expenses = txs
+        .filter((t) => t.date.startsWith(month))
+        .reduce((sum, t) => sum + (['PURCHASE', 'INSTALLMENT', 'NEW_INSTALLMENT_PURCHASE', 'FEE', 'INTEREST'].includes(t.kind) ? t.amount : t.kind === 'REFUND' ? -t.amount : 0), 0);
+      expect(summary.expenses).toBeCloseTo(expenses, 1);
+      expect(summary.expenses).toBeLessThan(owner.month.expenses);
+
+      const keys = (r: RecurringReport) => r.charges.map((c) => c.key);
+      expect(keys(owner.recurring)).toEqual(expect.arrayContaining(['STREAMING CASA DEMO', 'INTERNET CASA DEMO']));
+      const recurring = get('/spaces/2/recurring').body as RecurringReport;
+      expect(keys(recurring)).toContain('INTERNET CASA DEMO');
+      expect(keys(recurring)).not.toContain('STREAMING CASA DEMO'); // charged to the card Ana does not see
+    });
+
+    it('a persona who creates a space owns it', () => {
+      backend.setPersona('editor');
+      const created = send('POST', '/spaces', { name: 'De Ana', baseCurrency: 'BRL' }).body as Space;
+      expect(get(`/spaces/${created.id}/me`).body).toMatchObject({ role: 'OWNER' });
+      expect((get(`/spaces/${created.id}/members`).body as Member[])[0]).toMatchObject({ displayName: 'Ana Ejemplo' });
+      backend.setPersona('owner');
+      expect(get(`/spaces/${created.id}`).status).toBe(404);
     });
   });
 });

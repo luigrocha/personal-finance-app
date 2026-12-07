@@ -11,7 +11,12 @@ html {
         tertiary: mat.$green-palette,
         theme-type: color-scheme,
       ),
-      typography: Roboto,
+      // No web font download: Roboto where the device has it (Android, ChromeOS), the system UI font elsewhere.
+      // On a slow phone connection the two Roboto files competed with the app bundle for bandwidth.
+      typography: (
+        plain-family: (Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif),
+        brand-family: (Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif),
+      ),
       density: 0,
     )
   );
@@ -22,6 +27,7 @@ html {
   --pf-positive: light-dark(#146c3e, #6fdc9c);
   --pf-negative: light-dark(#ba1a1a, #ffb4ab);
   --pf-warning: light-dark(#8a5a00, #ffb95c);
+  --pf-chart-1: light-dark(#257de0, #338ced);
 }
 
 body {

@@ -1,10 +1,10 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component, Injector, computed, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { catchError, filter, map, of, startWith, switchMap } from 'rxjs';
@@ -22,7 +22,7 @@ import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
     RouterLink,
     RouterLinkActive,
     MatToolbarModule,
-    MatSidenavModule,
+    NgTemplateOutlet,
     MatIconModule,
     MatButtonModule,
     MatProgressBarModule,
@@ -39,6 +39,26 @@ export class App {
   protected readonly primaryNav = NAV_ITEMS.filter((i) => i.primary);
   protected itemsOf(group: NavGroup) {
     return NAV_ITEMS.filter((i) => i.group === group);
+  }
+
+  private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
+
+  /** Mobile menu: a modal <dialog> (focus trap, Esc and inert background come from the browser). */
+  protected openDrawer(): void {
+    const dialog = this.drawer()?.nativeElement;
+    if (dialog && !dialog.open) dialog.showModal();
+  }
+
+  protected closeDrawer(): void {
+    this.drawer()?.nativeElement.close();
+  }
+
+  /** A click on the backdrop lands on the <dialog> itself, outside its content box. */
+  protected onDrawerClick(event: MouseEvent): void {
+    const dialog = event.currentTarget as HTMLDialogElement;
+    const r = dialog.getBoundingClientRect();
+    const outside = event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    if (event.target === dialog && outside) dialog.close();
   }
 
   private readonly transactionsApi = inject(TransactionsApi);

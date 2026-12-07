@@ -86,7 +86,7 @@ describe('DashboardPage', () => {
 
   /** Clicks a mode toggle. Switching to "normal" issues requests, so the caller flushes and awaits. */
   async function selectMode(mode: 'normal' | 'month') {
-    el.querySelector<HTMLButtonElement>(`[data-testid="mode-${mode}"] button`)!.click();
+    el.querySelector<HTMLButtonElement>(`[data-testid="mode-${mode}"]`)!.click();
     fixture.detectChanges();
     if (mode === 'month') await fixture.whenStable();
   }
@@ -142,9 +142,9 @@ describe('DashboardPage', () => {
 
     it('requests a new average when N changes', async () => {
       await flushInitial();
-      const options = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="months-toggle"] mat-button-toggle'));
+      const options = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="months-toggle"] button'));
       expect(options.map((o) => o.textContent?.trim())).toEqual(['3', '4', '6', '12']);
-      options[3].querySelector('button')!.click();
+      (options[3] as HTMLButtonElement).click();
       fixture.detectChanges();
       http.expectOne('/api/dashboard/overview?months=12').flush(anOverview({ period: { from: '2026-01', to: '2026-12', months: 12 } }));
       await fixture.whenStable();

@@ -1,36 +1,25 @@
 <header class="page-header">
   <h1 i18n="@@dashboard.title">Resumen</h1>
-  <mat-button-toggle-group
+  <app-segmented
     class="mode-toggle"
-    [value]="mode()"
-    (change)="mode.set($event.value)"
-    hideSingleSelectionIndicator
-    aria-label="Vista del resumen"
-    i18n-aria-label="@@dashboard.mode"
-  >
-    <mat-button-toggle value="normal" data-testid="mode-normal">
-      <span i18n="@@dashboard.modeNormal">Mes normal</span>
-      <span class="wide-only" i18n="@@dashboard.modeNormalAvg"> (promedio de {{ months() }} meses)</span>
-    </mat-button-toggle>
-    <mat-button-toggle value="month" data-testid="mode-month" i18n="@@dashboard.modeMonth">Mes específico</mat-button-toggle>
-  </mat-button-toggle-group>
+    [options]="modeOptions()"
+    [(value)]="mode"
+    ariaLabel="Vista del resumen"
+    i18n-ariaLabel="@@dashboard.mode"
+  />
 </header>
 
 <div class="mode-bar">
   @if (mode() === 'normal') {
     <span class="muted" id="months-label" i18n="@@dashboard.monthsLabel">Promedio de</span>
-    <mat-button-toggle-group
+    <app-segmented
       class="months-toggle"
+      [options]="monthChoices"
       [value]="months()"
-      (change)="setMonths($event.value)"
-      hideSingleSelectionIndicator
-      aria-labelledby="months-label"
+      (valueChange)="setMonths($event)"
+      labelledBy="months-label"
       data-testid="months-toggle"
-    >
-      @for (n of monthOptions; track n) {
-        <mat-button-toggle [value]="n">{{ n }}</mat-button-toggle>
-      }
-    </mat-button-toggle-group>
+    />
     <span class="muted" i18n="@@dashboard.monthsSuffix">meses (por factura)</span>
   } @else {
     <app-month-picker [(month)]="month" />
@@ -86,11 +75,7 @@
         <p class="empty-state" role="alert" i18n="@@dashboard.projectionError">No se pudo calcular la proyección.</p>
       } @else if (proj(); as p) {
         <p class="proj-lead" [class.is-negative]="!!p.firstNegative" data-testid="projection-lead">{{ projectionText() }}</p>
-        @defer (on viewport; on idle) {
-          <app-chart [options]="projectionOptions()" [height]="240" />
-        } @placeholder {
-          <div class="chart-placeholder" style="height: 240px" aria-hidden="true"></div>
-        }
+        <app-projection-chart [data]="p" [label]="projectionText()" data-testid="projection-chart" />
         @if (projectionEvents().length) {
           <ul class="proj-events" aria-label="Próximos movimientos" i18n-aria-label="@@dashboard.nextEvents">
             @for (e of projectionEvents(); track e.date + e.scheduledPaymentId) {
@@ -306,7 +291,7 @@
       <section class="card">
         <h2 i18n="@@dashboard.byCategory">Gasto por categoría</h2>
         @if (s.byCategory.length) {
-          @defer (on viewport; on idle) {
+          @defer (on viewport) {
             <app-chart [options]="categoryOptions()" [height]="categoryChartHeight()" />
           } @placeholder {
             <div class="chart-placeholder" [style.height.px]="categoryChartHeight()" aria-hidden="true"></div>
@@ -334,7 +319,7 @@
       @if (trend.isLoading() && !trend.value().length) {
         <div class="loading"><mat-spinner diameter="32" /></div>
       } @else {
-        @defer (on viewport; on idle) {
+        @defer (on viewport) {
           <app-chart [options]="trendOptions()" [height]="300" />
         } @placeholder {
           <div class="chart-placeholder" style="height: 300px" aria-hidden="true"></div>

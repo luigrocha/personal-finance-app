@@ -1,11 +1,10 @@
 import { PercentPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { Segmented, SegmentOption } from '../../shared/components/segmented/segmented';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { AssetsApi } from '../../core/api/assets.api';
 import { DashboardApi } from '../../core/api/dashboard.api';
@@ -25,7 +24,8 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { currentYearMonth } from '../../shared/utils/format';
 import { paidThisMonthCount } from '../../shared/utils/payment-status';
 import { buildCategoryOptions, buildTrendOptions, monthAxisLabel } from './dashboard-charts';
-import { buildProjectionOptions, projectionSentence, shortDate, upcomingEvents } from './projection-view';
+import { ProjectionChart } from './projection-chart';
+import { projectionSentence, shortDate, upcomingEvents } from './projection-view';
 import {
   OVERVIEW_MONTH_OPTIONS,
   buildOverviewKpis,
@@ -43,9 +43,9 @@ export type DashboardMode = 'normal' | 'month';
     PercentPipe,
     RouterLink,
     MatButtonModule,
-    MatButtonToggleModule,
+    Segmented,
+    ProjectionChart,
     MatIconModule,
-    MatSelectModule,
     MatProgressSpinnerModule,
     AssetsTable,
     Chart,
@@ -68,12 +68,24 @@ export class DashboardPage {
   private readonly paymentsApi = inject(ScheduledPaymentsApi);
   private readonly transactionsApi = inject(TransactionsApi);
 
-  protected readonly monthOptions = OVERVIEW_MONTH_OPTIONS;
+  protected readonly monthChoices: readonly SegmentOption<number>[] = OVERVIEW_MONTH_OPTIONS.map((n) => ({
+    value: n,
+    label: String(n),
+  }));
 
   /** "Mes normal" (averages, default) or "Mes específico" (one calendar month). */
   readonly mode = signal<DashboardMode>('normal');
   /** Number of billing months averaged in "normal" mode. */
   readonly months = signal<number>(4);
+  protected readonly modeOptions = computed<readonly SegmentOption<DashboardMode>[]>(() => [
+    {
+      value: 'normal',
+      label: $localize`:@@dashboard.modeNormal:Mes normal`,
+      wideLabel: $localize`:@@dashboard.modeNormalAvg: (promedio de ${this.months()}:months: meses)`,
+      testId: 'mode-normal',
+    },
+    { value: 'month', label: $localize`:@@dashboard.modeMonth:Mes específico`, testId: 'mode-month' },
+  ]);
   readonly month = signal(currentYearMonth());
 
   /** In normal mode the budgets card always shows the current month. */
@@ -117,10 +129,6 @@ export class DashboardPage {
   readonly projectionEvents = computed(() => {
     const p = this.proj();
     return p ? upcomingEvents(p) : [];
-  });
-  readonly projectionOptions = computed(() => {
-    const p = this.proj();
-    return p ? buildProjectionOptions(p, this.dark()) : {};
   });
   protected readonly shortDate = shortDate;
 

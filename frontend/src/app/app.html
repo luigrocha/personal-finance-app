@@ -1,44 +1,19 @@
-<mat-sidenav-container class="shell">
-  <mat-sidenav
-    #drawer
-    class="sidenav"
-    [mode]="isHandset() ? 'over' : 'side'"
-    [opened]="!isHandset()"
-    [attr.role]="isHandset() ? 'dialog' : 'navigation'"
-  >
-    <div class="brand">
-      <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
-      <span i18n="@@app.name">Finanzas personales</span>
-    </div>
-    <!-- Plain links instead of mat-nav-list: MatList pulls @angular/forms into the initial bundle. -->
-    <nav class="side-nav" aria-label="Secciones" i18n-aria-label="@@app.sections">
-      @for (group of navGroups; track group.id) {
-        <h2 class="nav-group">{{ group.label }}</h2>
-        @for (item of itemsOf(group.id); track item.path) {
-          <a
-            class="nav-item"
-            [routerLink]="item.path"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            [routerLinkActiveOptions]="{ exact: item.path === '/' }"
-            (click)="isHandset() && drawer.close()"
-          >
-            <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
-            <span class="label">{{ item.label }}</span>
-            @if (item.reviewBadge && reviewCount() > 0) {
-              <span class="badge" data-testid="nav-review-badge" [attr.aria-label]="reviewCount() + ' por revisar'">{{ reviewCount() }}</span>
-            }
-          </a>
-        }
-      }
-    </nav>
-    <p class="shortcut-hint" i18n="@@app.shortcutHint">Atajos: pulsa <kbd>?</kbd></p>
-  </mat-sidenav>
+<!-- Plain layout + native <dialog> instead of mat-sidenav: smaller initial bundle, same focus trap and Esc. -->
+<div class="shell">
+  @if (isHandset()) {
+    <dialog #drawer class="sidenav drawer" aria-label="Menú" i18n-aria-label="@@app.menu" tabindex="-1" (click)="onDrawerClick($event)" (keydown.escape)="closeDrawer()">
+      <ng-container [ngTemplateOutlet]="navTpl" />
+    </dialog>
+  } @else {
+    <aside class="sidenav">
+      <ng-container [ngTemplateOutlet]="navTpl" />
+    </aside>
+  }
 
-  <mat-sidenav-content class="content">
+  <div class="content">
     <mat-toolbar class="toolbar">
       @if (isHandset()) {
-        <button mat-icon-button type="button" (click)="drawer.toggle()" aria-label="Abrir menú" i18n-aria-label="@@app.openMenu">
+        <button mat-icon-button type="button" (click)="openDrawer()" aria-label="Abrir menú" i18n-aria-label="@@app.openMenu">
           <mat-icon>menu</mat-icon>
         </button>
       }
@@ -83,11 +58,40 @@
             <span>{{ item.label }}</span>
           </a>
         }
-        <button type="button" class="more" (click)="drawer.open()" data-testid="nav-more">
+        <button type="button" class="more" (click)="openDrawer()" data-testid="nav-more">
           <span class="icon-wrap"><mat-icon aria-hidden="true">menu</mat-icon></span>
           <span i18n="@@app.more">Más</span>
         </button>
       </nav>
     }
-  </mat-sidenav-content>
-</mat-sidenav-container>
+  </div>
+</div>
+
+<ng-template #navTpl>
+  <div class="brand">
+    <mat-icon aria-hidden="true">account_balance_wallet</mat-icon>
+    <span i18n="@@app.name">Finanzas personales</span>
+  </div>
+  <!-- Plain links instead of mat-nav-list: MatList pulls @angular/forms into the initial bundle. -->
+  <nav class="side-nav" aria-label="Secciones" i18n-aria-label="@@app.sections">
+    @for (group of navGroups; track group.id) {
+      <h2 class="nav-group">{{ group.label }}</h2>
+      @for (item of itemsOf(group.id); track item.path) {
+        <a
+          class="nav-item"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+          (click)="closeDrawer()"
+        >
+          <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+          <span class="label">{{ item.label }}</span>
+          @if (item.reviewBadge && reviewCount() > 0) {
+            <span class="badge" data-testid="nav-review-badge" [attr.aria-label]="reviewCount() + ' por revisar'">{{ reviewCount() }}</span>
+          }
+        </a>
+      }
+    }
+  </nav>
+  <p class="shortcut-hint" i18n="@@app.shortcutHint">Atajos: pulsa <kbd>?</kbd></p></ng-template>

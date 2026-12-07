@@ -1,5 +1,5 @@
 import { Projection } from '../../core/models';
-import { buildProjectionOptions, projectionSentence, upcomingEvents } from './projection-view';
+import { projectionSentence, upcomingEvents } from './projection-view';
 
 const P: Projection = {
   start: '2026-12-06', days: 30, currency: 'BRL', fxUsd: 5, startBalance: 1000, endBalance: 2500,
@@ -27,12 +27,5 @@ describe('projection view', () => {
 
   it('limits the upcoming list', () => {
     expect(upcomingEvents(P, 1)).toHaveLength(1);
-  });
-
-  it('marks the lowest point and the zero line on the chart', () => {
-    const o = buildProjectionOptions(P, false) as { series: { markPoint: { data: { coord: number[] }[] }; markLine: { data: { yAxis: number }[] }; data: number[] }[] };
-    expect(o.series[0].data).toEqual([1000, 300, 2500]);
-    expect(o.series[0].markPoint.data[0].coord).toEqual([1, 300]);
-    expect(o.series[0].markLine.data[0].yAxis).toBe(0);
   });
 });

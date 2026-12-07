@@ -64,20 +64,9 @@
 .mode-toggle {
   width: 100%;
 
-  mat-button-toggle {
-    flex: 1;
-  }
 
   @media (min-width: 600px) {
     width: auto;
-  }
-}
-
-.wide-only {
-  display: none;
-
-  @media (min-width: 600px) {
-    display: inline;
   }
 }
 
@@ -90,11 +79,8 @@
 }
 
 .months-toggle {
-  --mat-button-toggle-height: 36px;
-
-  mat-button-toggle {
-    min-width: 44px;
-  }
+  --segmented-height: 36px;
+  --segmented-min-width: 44px;
 }
 
 .overview-kpis {
@@ -159,6 +145,13 @@
   overflow: hidden;
   margin: 0 0 16px;
   font: var(--mat-sys-body-medium);
+
+  // Narrow phones: one line per link (height reserved for both, so nothing shifts when they arrive).
+  @media (max-width: 599px) {
+    height: 60px;
+    flex-direction: column;
+    gap: 4px;
+  }
 }
 
 .paid-line-inner {
@@ -167,7 +160,17 @@
   gap: 8px;
 
   mat-icon { color: var(--mat-sys-primary); }
-  a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  min-width: 0;
+  height: 28px;
+
+  a {
+    overflow: hidden;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .projection {

@@ -4,13 +4,55 @@
 }
 
 .shell {
-  height: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100%;
 }
 
 .sidenav {
   width: 248px;
-  border-right: none;
+  box-sizing: border-box;
   background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+}
+
+aside.sidenav {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(300px, 85vw);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 16px 16px 0;
+  overflow-y: auto;
+  transform: translateX(-100%);
+  transition: transform 200ms ease-out, overlay 200ms allow-discrete, display 200ms allow-discrete;
+
+  &[open] {
+    transform: none;
+
+    @starting-style {
+      transform: translateX(-100%);
+    }
+  }
+
+  &::backdrop {
+    background: rgb(0 0 0 / 32%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 .brand {
@@ -23,6 +65,7 @@
 }
 
 .content {
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   min-height: 100%;

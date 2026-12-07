@@ -111,6 +111,12 @@ test('mobile: "Más" opens the full menu', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'bottom bar is mobile only');
   await page.goto('/');
   await page.getByTestId('nav-more').click();
+  const menu = page.getByRole('dialog', { name: 'Menú' });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await page.getByTestId('nav-more').click();
   await page.getByRole('link', { name: 'Viajes' }).click();
+  await expect(menu).toBeHidden();
   await expect(page).toHaveURL(/\/viajes$/);
 });

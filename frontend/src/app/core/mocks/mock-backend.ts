@@ -1067,8 +1067,10 @@ function notFound(path: string): MockResponse {
   return { status: 404, body: problem };
 }
 
-function csvCell(value: string): string {
-  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+/** A text cell like the backend writes it: formulas (= + - @ tab CR first) neutralized with ', then quoted (security review #10). */
+export function csvCell(value: string): string {
+  const cell = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\n\r]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 }
 
 function toIso(d: Date): string {

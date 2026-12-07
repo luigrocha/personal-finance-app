@@ -138,6 +138,7 @@ A payment record says that a scheduled payment was paid (or an income received) 
 
 ## Register export (for syncing with other tools)
 - `GET /payment-records/export.csv` → `text/csv` with header `period,paid_on,name,type,amount,currency` (all records, newest first).
+  Text cells that start with `=`, `+`, `-`, `@`, tab or CR get a leading `'` so a spreadsheet never runs them as a formula (amounts stay numeric).
 - If the property `app.export.dir` is set, the backend also writes that same CSV to `<dir>/registro_pagos.csv` after every create/delete (best effort; failures are logged, never fail the request).
 
 ---

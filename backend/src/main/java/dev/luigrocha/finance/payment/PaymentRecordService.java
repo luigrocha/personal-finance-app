@@ -237,10 +237,18 @@ public class PaymentRecordService {
                 + period);
     }
 
+    /**
+     * One text cell (the payment's name; dates, enums and amounts are written as they are, so numbers stay numeric).
+     * A cell starting with {@code = + - @}, tab or CR would run as a formula in Excel or Sheets (CSV injection,
+     * security review #10): it gets a leading {@code '}. Then the usual RFC 4180 quoting.
+     */
     static String escape(String value) {
-        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
-            return '"' + value.replace("\"", "\"\"") + '"';
+        String cell = !value.isEmpty() && FORMULA_START.indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
+        if (cell.contains(",") || cell.contains("\"") || cell.contains("\n") || cell.contains("\r")) {
+            return '"' + cell.replace("\"", "\"\"") + '"';
         }
-        return value;
+        return cell;
     }
+
+    private static final String FORMULA_START = "=+-@\t\r";
 }

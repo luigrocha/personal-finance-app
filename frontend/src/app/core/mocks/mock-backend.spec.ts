@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Account, Asset, Member, CategoryRule, Space, DashboardOverview, RecurringReport, Trip, TripExpense, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
-import { MockBackend } from './mock-backend';
+import { MockBackend, csvCell } from './mock-backend';
 
 describe('MockBackend', () => {
   let backend: MockBackend;
@@ -158,6 +158,13 @@ describe('MockBackend', () => {
     expect(lines).toContain('2026-11,2026-11-28,Freelance Demo (Ecuador),INCOME,250.00,USD');
     const dates = lines.slice(1).map((l) => l.split(',')[1]);
     expect([...dates].sort().reverse()).toEqual(dates);
+  });
+
+  it('neutralizes spreadsheet formulas in CSV text cells, like the backend', () => {
+    expect(csvCell('=HYPERLINK("https://x.example")')).toBe(`"'=HYPERLINK(""https://x.example"")"`);
+    expect(['+1', '-1', '@A', '\tT'].map(csvCell)).toEqual(["'+1", "'-1", "'@A", "'\tT"]);
+    expect(csvCell('Luz, agua')).toBe('"Luz, agua"');
+    expect(csvCell('Arriendo')).toBe('Arriendo');
   });
 
   it('returns 404 for unknown routes', () => {

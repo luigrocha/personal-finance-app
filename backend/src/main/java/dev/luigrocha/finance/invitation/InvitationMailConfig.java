@@ -2,6 +2,7 @@ package dev.luigrocha.finance.invitation;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -22,6 +23,11 @@ import org.springframework.util.StringUtils;
 class InvitationMailConfig {
 
     private static final Logger log = LoggerFactory.getLogger(InvitationMailConfig.class);
+    /** Generic: user-controlled text (space name, display name) never goes in a header (security review 2, N4). */
+    static final String SUBJECT = "Te invitaron a un espacio en Finanzas personales";
+    static final int MAX_NAME = 80;
+    /** C0 and C1 control characters, DEL, and invisible format characters (bidi overrides, zero-width...). */
+    private static final Pattern UNSAFE = Pattern.compile("[\\p{Cc}\\p{Cf}\\u2028\\u2029]+");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.of("UTC"));
 
     @Bean
@@ -49,7 +55,9 @@ class InvitationMailConfig {
             message.setFrom(props.from());
         }
         message.setTo(mail.to());
-        message.setSubject(mail.invitedBy() + " te invita a «" + mail.spaceName() + "»");
+        message.setSubject(SUBJECT);
+        String invitedBy = clean(mail.invitedBy(), "Alguien");
+        String spaceName = clean(mail.spaceName(), "un espacio");
         message.setText("""
                 Hola:
 
@@ -59,8 +67,26 @@ class InvitationMailConfig {
                 %s
 
                 Si no esperabas esta invitación, ignora este correo.
-                """.formatted(mail.invitedBy(), mail.spaceName(), mail.role().label(),
+                """.formatted(invitedBy, spaceName, mail.role().label(),
                 DATE.format(mail.expiresAt()), mail.link()));
         return message;
+    }
+
+    /**
+     * User-controlled text in the message: control and invisible characters become a space (no header or line
+     * injection, no bidi tricks), whitespace is collapsed and the result is cut to {@value #MAX_NAME} characters.
+     */
+    static String clean(String value, String fallback) {
+        if (value == null) {
+            return fallback;
+        }
+        String cleaned = UNSAFE.matcher(value).replaceAll(" ").replaceAll("\\s+", " ").strip();
+        if (cleaned.isEmpty()) {
+            return fallback;
+        }
+        if (cleaned.codePointCount(0, cleaned.length()) > MAX_NAME) {
+            cleaned = cleaned.substring(0, cleaned.offsetByCodePoints(0, MAX_NAME - 1)).strip() + "…";
+        }
+        return cleaned;
     }
 }

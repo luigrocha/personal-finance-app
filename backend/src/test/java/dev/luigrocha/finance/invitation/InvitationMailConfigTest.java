@@ -27,9 +27,27 @@ class InvitationMailConfigTest {
                 "noreply@example.com"), mail);
         assertThat(message.getTo()).containsExactly("carla@example.com");
         assertThat(message.getFrom()).isEqualTo("noreply@example.com");
-        assertThat(message.getSubject()).isEqualTo("Ana Ejemplo te invita a «Casa (test)»");
+        assertThat(message.getSubject()).isEqualTo("Te invitaron a un espacio en Finanzas personales");
         assertThat(message.getText()).contains("como Lector").contains("http://localhost:4200/invitacion/tok")
                 .contains("08/01/2030");
+    }
+
+    @Test
+    void userTextIsStrippedOfControlCharactersAndCutAndNeverInTheSubject() {
+        // Security review 2, N4: space and display names are user-controlled.
+        String lure = "Tu banco:\r\nBcc: x@example.com\u0000\u0085\u202Everifica " + "x".repeat(200);
+        SimpleMailMessage message = InvitationMailConfig.message(new InvitationMailProperties(true, null),
+                new InvitationMailer.Mail("carla@example.com", lure, "Ana\nEjemplo\t\u200B", SpaceRole.VIEWER,
+                        "http://localhost:4200/invitacion/tok", Instant.parse("2030-01-08T10:00:00Z")));
+        assertThat(message.getSubject()).isEqualTo(InvitationMailConfig.SUBJECT).doesNotContain("banco");
+        assertThat(message.getText()).contains("Ana Ejemplo te invitó").contains("«Tu banco: Bcc: x@example.com")
+                .doesNotContain("\r").doesNotContain("\u0000").doesNotContain("\u0085").doesNotContain("\u202E")
+                .doesNotContain("\u200B").doesNotContain("x".repeat(80));
+        String clean = InvitationMailConfig.clean(lure, "-");
+        assertThat(clean.codePointCount(0, clean.length())).isEqualTo(InvitationMailConfig.MAX_NAME);
+        assertThat(clean).endsWith("…").matches("[^\\p{Cc}\\p{Cf}]*");
+        assertThat(InvitationMailConfig.clean("\u0007\r\n", "Alguien")).isEqualTo("Alguien");
+        assertThat(InvitationMailConfig.clean(null, "Alguien")).isEqualTo("Alguien");
     }
 
     @Test

@@ -37,6 +37,14 @@ describe('MembersPage invitations and history', () => {
   const notifications = { success: vi.fn(), error: vi.fn() };
   const dialog = { open: vi.fn() };
 
+  /** The page loads invitations and history asynchronously: wait for the request instead of racing it (slow CI). */
+  async function soon(url: string) {
+    return vi.waitFor(() => {
+      fixture.detectChanges();
+      return http.expectOne((r) => r.url === url);
+    });
+  }
+
   async function render(space: Space = SHARED, setUp?: (p: TestPermissions) => void, history: AuditEvent[] = []) {
     TestBed.configureTestingModule({
       imports: [MembersPage],
@@ -119,9 +127,8 @@ describe('MembersPage invitations and history', () => {
     expect(data.roles).toEqual(['EDITOR', 'VIEWER']);
     expect(data.canGrantAll).toBe(true);
     expect(data.accounts.length).toBe(2);
-    http.expectOne('/api/spaces/5/invitations').flush([]);
-    fixture.detectChanges();
-    http.expectOne((r) => r.url === '/api/spaces/5/audit').flush([]);
+    (await soon('/api/spaces/5/invitations')).flush([]);
+    (await soon('/api/spaces/5/audit')).flush([]);
   });
 
   it('a member limited to some accounts only shares those', async () => {
@@ -135,9 +142,8 @@ describe('MembersPage invitations and history', () => {
     const data = dialog.open.mock.calls[0][1].data as InviteDialogData;
     expect(data.canGrantAll).toBe(false);
     expect(data.accounts.map((a) => a.id)).toEqual([8]);
-    http.expectOne('/api/spaces/5/invitations').flush([]);
-    fixture.detectChanges();
-    http.expectOne((r) => r.url === '/api/spaces/5/audit').flush([]);
+    (await soon('/api/spaces/5/invitations')).flush([]);
+    (await soon('/api/spaces/5/audit')).flush([]);
   });
 
   it('hides invitations and history in a personal space', async () => {

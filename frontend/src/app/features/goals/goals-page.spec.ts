@@ -10,6 +10,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { toGoalInput } from './goal-dialog';
 import { goalSourceLine, goalStatusLine, monthlyPlanBrl } from './goal-view';
 import { GoalsPage } from './goals-page';
+import { provideActiveSpace } from '../../../testing/space';
 
 const EMERGENCY: Goal = {
   id: 1, name: 'Reserva', kind: 'EMERGENCY', currency: 'BRL', target: 18000, saved: 6000, remaining: 12000, progress: 0.3333,
@@ -62,6 +63,7 @@ describe('GoalsPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
+        provideActiveSpace(),
         { provide: NotificationService, useValue: notifications },
         { provide: MatDialog, useValue: dialog },
       ],
@@ -70,9 +72,9 @@ describe('GoalsPage', () => {
     fixture = TestBed.createComponent(GoalsPage);
     el = fixture.nativeElement;
     fixture.detectChanges();
-    http.expectOne('/api/goals').flush([EMERGENCY, TRIP]);
-    http.expectOne('/api/assets').flush(someAssets());
-    http.expectOne('/api/dashboard/overview?months=3').flush(anOverview({ fxUsd: 5 }));
+    http.expectOne('/api/spaces/1/goals').flush([EMERGENCY, TRIP]);
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
+    http.expectOne('/api/spaces/1/dashboard/overview?months=3').flush(anOverview({ fxUsd: 5 }));
     await fixture.whenStable();
   });
 
@@ -91,11 +93,11 @@ describe('GoalsPage', () => {
   it('registers a contribution and reloads', async () => {
     dialogResult(100);
     (el.querySelector('[data-goal="2"] [data-testid="contribute"]') as HTMLButtonElement).click();
-    const req = http.expectOne('/api/goals/2/contributions');
+    const req = http.expectOne('/api/spaces/1/goals/2/contributions');
     expect(req.request.body).toEqual({ amount: 100 });
     req.flush({ ...TRIP, saved: 500 });
     TestBed.tick(); // lets the resource issue its reload request
-    http.expectOne('/api/goals').flush([EMERGENCY, { ...TRIP, saved: 500 }]);
+    http.expectOne('/api/spaces/1/goals').flush([EMERGENCY, { ...TRIP, saved: 500 }]);
     await fixture.whenStable();
     expect(notifications.success).toHaveBeenCalledWith('Aporte registrado');
   });
@@ -103,11 +105,11 @@ describe('GoalsPage', () => {
   it('creates a goal from the dialog', async () => {
     dialogResult({ name: 'Auto', kind: 'SAVINGS', currency: 'BRL', targetAmount: 5000 });
     (el.querySelector('[data-testid="add-goal"]') as HTMLButtonElement).click();
-    const req = http.expectOne('/api/goals');
+    const req = http.expectOne('/api/spaces/1/goals');
     expect(req.request.method).toBe('POST');
     req.flush({ ...TRIP, id: 3, name: 'Auto' });
     TestBed.tick();
-    http.expectOne('/api/goals').flush([EMERGENCY, TRIP]);
+    http.expectOne('/api/spaces/1/goals').flush([EMERGENCY, TRIP]);
     await fixture.whenStable();
     expect(notifications.success).toHaveBeenCalledWith('Meta guardada');
   });

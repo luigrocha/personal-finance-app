@@ -21,6 +21,7 @@ import { ProgressBar } from '../../shared/components/progress-bar/progress-bar';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { TripDialog } from './trip-dialog';
 import { defaultExpenseDate, shortDay, tripSpentLine, tripStatusLine } from './trip-view';
+import { SpaceService, inSpace } from '../../core/services/space.service';
 
 const todayIso = () => {
   const d = new Date();
@@ -173,11 +174,12 @@ const todayIso = () => {
 })
 export class TripsPage {
   private readonly api = inject(TripsApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly dashboardApi = inject(DashboardApi);
   private readonly dialog = inject(MatDialog);
   private readonly notifications = inject(NotificationService);
 
-  readonly trips = rxResource({ stream: () => this.api.list(), defaultValue: [] as Trip[] });
+  readonly trips = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.list(), defaultValue: [] as Trip[] });
   readonly list = computed(() => (this.trips.hasValue() ? this.trips.value() : []));
   /** First ongoing trip, else the next upcoming one, else the most recent. */
   readonly selectedId = linkedSignal<Trip[], number | null>({
@@ -189,11 +191,11 @@ export class TripsPage {
   });
   readonly trip = computed(() => this.list().find((t) => t.id === this.selectedId()) ?? null);
   readonly expenses = rxResource({
-    params: () => this.selectedId() ?? undefined,
-    stream: ({ params }) => this.api.expenses(params),
+    params: () => inSpace(this.activeSpace.activeId(), this.selectedId() ?? undefined),
+    stream: ({ params }) => this.api.expenses(params.value),
   });
   readonly expenseList = computed<TripExpense[]>(() => (this.expenses.hasValue() ? this.expenses.value() : []));
-  private readonly overview = rxResource({ stream: () => this.dashboardApi.overview(3) });
+  private readonly overview = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.dashboardApi.overview(3) });
   private readonly fxUsd = computed(() => (this.overview.hasValue() ? this.overview.value().fxUsd : null));
   readonly saving = signal(false);
 

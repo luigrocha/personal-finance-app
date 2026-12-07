@@ -1,16 +1,17 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { catchError, filter, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, combineLatest, filter, map, of, startWith, switchMap } from 'rxjs';
 import { TransactionsApi } from './core/api/transactions.api';
 import { environment } from '../environments/environment';
 import { LoadingService } from './core/services/loading.service';
+import { SpaceService } from './core/services/space.service';
 import { ShortcutReader } from './core/services/shortcuts';
 import { ThemeService } from './core/services/theme.service';
 import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
@@ -35,6 +36,16 @@ import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
 export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly loading = inject(LoadingService);
+  protected readonly spaces = inject(SpaceService);
+
+  constructor() {
+    // The active space must be known before any data request; pages wait for it (see SpaceService).
+    this.spaces.load().subscribe();
+  }
+
+  protected onSpaceChange(event: Event): void {
+    this.spaces.select(Number((event.target as HTMLSelectElement).value));
+  }
   protected readonly navGroups = NAV_GROUPS;
   protected readonly primaryNav = NAV_ITEMS.filter((i) => i.primary);
   protected itemsOf(group: NavGroup) {
@@ -86,16 +97,22 @@ export class App {
     this.injector.get(MatDialog).open(ShortcutsDialog, { width: '420px', maxWidth: '96vw' });
   }
 
-  /** Pending review count for the nav badge, refreshed on every navigation. */
+  /** Pending review count of the active space for the nav badge, refreshed on every navigation and space switch. */
   protected readonly reviewCount = toSignal(
-    this.router.events.pipe(
-      filter((e) => e instanceof NavigationEnd),
-      startWith(null),
-      switchMap(() =>
-        this.transactionsApi.reviewCount().pipe(
-          map((r) => r.pending),
-          catchError(() => of(0)),
-        ),
+    combineLatest([
+      toObservable(this.spaces.activeId),
+      this.router.events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        startWith(null),
+      ),
+    ]).pipe(
+      switchMap(([spaceId]) =>
+        spaceId === undefined
+          ? of(0)
+          : this.transactionsApi.reviewCount().pipe(
+              map((r) => r.pending),
+              catchError(() => of(0)),
+            ),
       ),
     ),
     { initialValue: 0 },

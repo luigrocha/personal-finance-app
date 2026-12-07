@@ -143,7 +143,7 @@ Then import one of the [synthetic sample statements](samples/) from the *Import*
 
 ```bash
 curl -F file=@samples/nubank-example.pdf -F institution=NUBANK -F accountId=2 \
-     http://localhost:8080/api/v1/statements/import
+     http://localhost:8080/api/v1/spaces/1/statements/import
 ```
 
 ### Local development

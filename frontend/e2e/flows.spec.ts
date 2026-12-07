@@ -120,3 +120,27 @@ test('mobile: "Más" opens the full menu', async ({ page, isMobile }) => {
   await expect(menu).toBeHidden();
   await expect(page).toHaveURL(/\/viajes$/);
 });
+
+test('spaces: switch to the shared space and see its own data, remembered after a reload', async ({ page }) => {
+  await page.goto('/patrimonio');
+  const rows = page.getByTestId('asset-row');
+  await expect(rows.filter({ hasText: 'Reserva de emergencia (CDB Demo)' })).toBeVisible();
+  const switcher = page.getByTestId('space-switcher');
+  await expect(switcher).toHaveValue('1');
+
+  await switcher.selectOption({ label: 'Casa (compartido)' });
+  await expect(rows.filter({ hasText: 'Fondo común de la casa Demo' })).toBeVisible();
+  await expect(rows.filter({ hasText: 'Reserva de emergencia (CDB Demo)' })).toHaveCount(0);
+  await expect(rows).toHaveCount(2);
+
+  await page.goto('/payments');
+  await expect(page.getByTestId('payment-row').filter({ hasText: 'Alquiler Casa Demo' })).toBeVisible();
+  await expect(page.getByTestId('payment-row').filter({ hasText: 'Salario Demo' })).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByTestId('space-switcher')).toHaveValue('2');
+  await expect(page.getByTestId('payment-row').filter({ hasText: 'Alquiler Casa Demo' })).toBeVisible();
+
+  await page.getByTestId('space-switcher').selectOption({ label: 'Personal' });
+  await expect(page.getByTestId('payment-row').filter({ hasText: 'Salario Demo' })).toBeVisible();
+});

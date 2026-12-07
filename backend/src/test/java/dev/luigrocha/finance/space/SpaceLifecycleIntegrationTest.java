@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 class SpaceLifecycleIntegrationTest {
 
     private static final long OWNER = 1L;
-    private static final long OTHER = 1002L;
+    private static final long OTHER = 900002L;
 
     @Autowired
     private MockMvc mvc;

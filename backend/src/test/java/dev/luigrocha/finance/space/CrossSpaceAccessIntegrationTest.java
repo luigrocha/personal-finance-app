@@ -44,7 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 class CrossSpaceAccessIntegrationTest {
 
     private static final long USER_A = 1L;
-    private static final long USER_B = 1001L;
+    private static final long USER_B = 900001L;
 
     @Autowired
     private MockMvc mvc;

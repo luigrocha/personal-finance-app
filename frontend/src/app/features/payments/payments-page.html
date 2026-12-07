@@ -9,7 +9,7 @@
 <section class="card">
   <div class="month-bar">
     <app-month-picker [(month)]="month" data-testid="month-picker" />
-    <a class="csv-link" mat-button [href]="exportUrl" download="registro_pagos.csv" (click)="downloadCsv($event)" data-testid="export-csv">
+    <a class="csv-link" mat-button [href]="exportUrl()" download="registro_pagos.csv" (click)="downloadCsv($event)" data-testid="export-csv">
       <mat-icon>download</mat-icon>
       <span i18n="@@payments.exportCsv">Descargar registro (CSV)</span>
     </a>

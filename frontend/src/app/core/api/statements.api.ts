@@ -1,20 +1,20 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { API_BASE_URL } from '../config/api-base-url';
+import { SpaceService } from '../services/space.service';
 import { ImportableInstitution, StatementSummary } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class StatementsApi {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = inject(API_BASE_URL);
+  private readonly space = inject(SpaceService);
 
   list(accountId?: number | null): Observable<StatementSummary[]> {
     let params = new HttpParams();
     if (accountId != null) {
       params = params.set('accountId', accountId);
     }
-    return this.http.get<StatementSummary[]>(`${this.baseUrl}/statements`, { params });
+    return this.http.get<StatementSummary[]>(this.space.url('/statements'), { params });
   }
 
   import(file: File, institution: ImportableInstitution, accountId: number): Observable<StatementSummary> {
@@ -22,6 +22,6 @@ export class StatementsApi {
     body.append('file', file, file.name);
     body.append('institution', institution);
     body.append('accountId', String(accountId));
-    return this.http.post<StatementSummary>(`${this.baseUrl}/statements/import`, body);
+    return this.http.post<StatementSummary>(this.space.url('/statements/import'), body);
   }
 }

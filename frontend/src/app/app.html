@@ -22,6 +22,18 @@
         <span class="demo-chip" title="Datos sintéticos en memoria (sin backend)" i18n-title="@@app.mockTooltip" i18n="@@app.mockChip">Demo</span>
       }
       <span class="spacer"></span>
+      @if (spaces.count() > 1) {
+        <!-- Native <select>: MatSelect would pull @angular/forms and the CDK overlay into the initial bundle. -->
+        <label class="space-switcher">
+          <mat-icon aria-hidden="true">{{ spaces.active()?.personal ? 'person' : 'group' }}</mat-icon>
+          <span class="visually-hidden" i18n="@@app.space">Espacio</span>
+          <select data-testid="space-switcher" [value]="spaces.activeId()" (change)="onSpaceChange($event)">
+            @for (space of spaces.spaces(); track space.id) {
+              <option [value]="space.id" [selected]="space.id === spaces.activeId()">{{ space.name }}</option>
+            }
+          </select>
+        </label>
+      }
       <button
         mat-icon-button
         type="button"

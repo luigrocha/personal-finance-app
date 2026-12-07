@@ -34,6 +34,7 @@ import {
   flowTotal,
   leadSentence,
 } from './overview-view';
+import { SpaceService, inSpace } from '../../core/services/space.service';
 
 export type DashboardMode = 'normal' | 'month';
 
@@ -63,6 +64,7 @@ export type DashboardMode = 'normal' | 'month';
 })
 export class DashboardPage {
   private readonly api = inject(DashboardApi);
+  private readonly activeSpace = inject(SpaceService);
   private readonly assetsApi = inject(AssetsApi);
   private readonly theme = inject(ThemeService);
   private readonly paymentsApi = inject(ScheduledPaymentsApi);
@@ -92,22 +94,22 @@ export class DashboardPage {
   readonly summaryMonth = computed(() => (this.mode() === 'normal' ? currentYearMonth() : this.month()));
 
   readonly summary = rxResource({
-    params: () => this.summaryMonth(),
-    stream: ({ params }) => this.api.month(params),
+    params: () => inSpace(this.activeSpace.activeId(), this.summaryMonth()),
+    stream: ({ params }) => this.api.month(params.value),
   });
 
   readonly overview = rxResource({
-    params: () => (this.mode() === 'normal' ? this.months() : undefined),
-    stream: ({ params }) => this.api.overview(params),
+    params: () => inSpace(this.activeSpace.activeId(), this.mode() === 'normal' ? this.months() : undefined),
+    stream: ({ params }) => this.api.overview(params.value),
   });
 
   readonly assets = rxResource({
-    params: () => (this.mode() === 'normal' ? true : undefined),
+    params: () => inSpace(this.activeSpace.activeId(), this.mode() === 'normal' ? true : undefined),
     stream: () => this.assetsApi.list(),
   });
 
   /** Scheduled payments with their `paidThisMonth` status (v1.2). */
-  readonly scheduled = rxResource({ stream: () => this.paymentsApi.list() });
+  readonly scheduled = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.paymentsApi.list() });
 
   /** "Pagos de este mes: X de Y pagados"; null until loaded or when there are no outgoing payments. */
   readonly paidCount = computed(() => {
@@ -118,8 +120,8 @@ export class DashboardPage {
 
   /** Expected liquid balance for the next 90 days (v1.3). */
   readonly projection = rxResource({
-    params: () => (this.mode() === 'normal' ? 90 : undefined),
-    stream: ({ params }) => this.api.projection(params),
+    params: () => inSpace(this.activeSpace.activeId(), this.mode() === 'normal' ? 90 : undefined),
+    stream: ({ params }) => this.api.projection(params.value),
   });
   readonly proj = computed(() => (this.mode() === 'normal' && this.projection.hasValue() ? this.projection.value() : undefined));
   readonly projectionText = computed(() => {
@@ -133,10 +135,11 @@ export class DashboardPage {
   protected readonly shortDate = shortDate;
 
   /** Transactions waiting in the "Por revisar" inbox (v1.4); 0 hides the link. */
-  readonly reviewCount = rxResource({ stream: () => this.transactionsApi.reviewCount() });
+  readonly reviewCount = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.transactionsApi.reviewCount() });
   readonly toReview = computed(() => (this.reviewCount.hasValue() ? this.reviewCount.value().pending : 0));
 
   readonly trend = rxResource({
+    params: () => this.activeSpace.activeId(),
     stream: () => this.api.trend(12),
     defaultValue: [],
   });

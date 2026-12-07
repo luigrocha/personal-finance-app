@@ -84,6 +84,11 @@ aside.sidenav {
 
 .title {
   font: var(--mat-sys-title-medium);
+  /* Shrinks (with an ellipsis) so the toolbar never overflows on phones, e.g. with the space switcher. */
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .demo-chip {
@@ -263,5 +268,60 @@ aside.sidenav {
 
   @media (hover: none) {
     display: none;
+  }
+}
+
+/* Space switcher: a styled native <select> (no MatSelect in the initial bundle). */
+.space-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 999px;
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    flex-shrink: 0;
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  flex-shrink: 1;
+  min-width: 0;
+
+  select {
+    min-width: 0;
+    max-width: 11rem;
+    padding: 6px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-label-large);
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    option {
+      background: var(--mat-sys-surface-container);
+      color: var(--mat-sys-on-surface);
+    }
+  }
+}
+
+@media (max-width: 599.98px) {
+  .space-switcher {
+    padding-left: 6px;
+
+    select {
+      max-width: 7.5rem;
+    }
   }
 }

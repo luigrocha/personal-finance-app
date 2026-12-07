@@ -10,6 +10,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { currentYearMonth } from '../../shared/utils/format';
 import { toAssetInput } from './asset-dialog';
 import { PatrimonioPage } from './patrimonio-page';
+import { provideActiveSpace } from '../../../testing/space';
 
 describe('PatrimonioPage', () => {
   let fixture: ComponentFixture<PatrimonioPage>;
@@ -28,6 +29,7 @@ describe('PatrimonioPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
+        provideActiveSpace(),
         { provide: NotificationService, useValue: notifications },
         { provide: MatDialog, useValue: dialog },
       ],
@@ -36,8 +38,8 @@ describe('PatrimonioPage', () => {
     fixture = TestBed.createComponent(PatrimonioPage);
     el = fixture.nativeElement;
     fixture.detectChanges();
-    http.expectOne('/api/assets').flush(someAssets());
-    http.expectOne(`/api/dashboard/month?month=${currentYearMonth()}`).flush(aMonthSummary({ fxUsd: 5 }));
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${currentYearMonth()}`).flush(aMonthSummary({ fxUsd: 5 }));
     await fixture.whenStable();
   });
 
@@ -75,11 +77,11 @@ describe('PatrimonioPage', () => {
     const input: AssetInput = { name: 'CDB Demo', type: 'CASH', currency: 'BRL', value: 1000, liquidity: 'HIGH' };
     dialogResult(input);
     el.querySelector<HTMLButtonElement>('[data-testid="add-asset"]')!.click();
-    const post = http.expectOne({ method: 'POST', url: '/api/assets' });
+    const post = http.expectOne({ method: 'POST', url: '/api/spaces/1/assets' });
     expect(post.request.body).toEqual(input);
     post.flush({ id: 9, ...input, updatedAt: '2026-12-06' });
     TestBed.tick(); // lets the resource issue its reload request
-    http.expectOne('/api/assets').flush([...someAssets(), { id: 9, ...input, updatedAt: '2026-12-06' }]);
+    http.expectOne('/api/spaces/1/assets').flush([...someAssets(), { id: 9, ...input, updatedAt: '2026-12-06' }]);
     await fixture.whenStable();
     expect(rows()).toHaveLength(4);
     expect(notifications.success).toHaveBeenCalledWith('Activo guardado');
@@ -90,21 +92,21 @@ describe('PatrimonioPage', () => {
     dialogResult(input);
     rows()[0].querySelector<HTMLButtonElement>('button[aria-label^="Editar"]')!.click();
     expect(dialog.open.mock.calls[0][1].data.asset.id).toBe(1);
-    http.expectOne({ method: 'PUT', url: '/api/assets/1' }).flush({ id: 1, ...input, updatedAt: '2026-12-06' });
+    http.expectOne({ method: 'PUT', url: '/api/spaces/1/assets/1' }).flush({ id: 1, ...input, updatedAt: '2026-12-06' });
     TestBed.tick();
-    http.expectOne('/api/assets').flush(someAssets());
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
   });
 
   it('deletes after confirmation and does nothing when cancelled', () => {
     dialogResult(false);
     rows()[2].querySelector<HTMLButtonElement>('button[aria-label^="Eliminar"]')!.click();
-    http.expectNone({ method: 'DELETE', url: '/api/assets/3' });
+    http.expectNone({ method: 'DELETE', url: '/api/spaces/1/assets/3' });
 
     dialogResult(true);
     rows()[2].querySelector<HTMLButtonElement>('button[aria-label^="Eliminar"]')!.click();
-    http.expectOne({ method: 'DELETE', url: '/api/assets/3' }).flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne({ method: 'DELETE', url: '/api/spaces/1/assets/3' }).flush(null, { status: 204, statusText: 'No Content' });
     TestBed.tick();
-    http.expectOne('/api/assets').flush(someAssets().slice(0, 2));
+    http.expectOne('/api/spaces/1/assets').flush(someAssets().slice(0, 2));
     expect(notifications.success).toHaveBeenCalledWith('Activo eliminado');
   });
 });

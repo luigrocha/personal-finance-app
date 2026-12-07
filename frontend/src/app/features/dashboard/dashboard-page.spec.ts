@@ -10,6 +10,7 @@ import { Chart } from '../../shared/components/chart/chart';
 import { currentYearMonth, shiftYearMonth } from '../../shared/utils/format';
 import { ScheduledPayment } from '../../core/models';
 import { DashboardPage } from './dashboard-page';
+import { provideActiveSpace } from '../../../testing/space';
 
 const scheduled = (id: number, type: ScheduledPayment['type'], paid: boolean): ScheduledPayment => ({
   id,
@@ -49,7 +50,8 @@ describe('DashboardPage', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [DashboardPage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_BASE_URL, useValue: '/api' }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_BASE_URL, useValue: '/api' },
+        provideActiveSpace()],
     });
     TestBed.overrideComponent(DashboardPage, { remove: { imports: [Chart] }, add: { imports: [ChartStub] } });
     await TestBed.compileComponents();
@@ -63,13 +65,13 @@ describe('DashboardPage', () => {
   afterEach(() => http.verify());
 
   async function flushInitial() {
-    http.expectOne(`/api/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
-    http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
-    http.expectOne('/api/assets').flush(someAssets());
-    http.expectOne('/api/scheduled-payments').flush(SCHEDULED);
-    http.expectOne('/api/dashboard/projection?days=90').flush(PROJECTION);
-    http.expectOne('/api/transactions/review/count').flush({ pending: 7 });
-    http.expectOne('/api/dashboard/trend?months=12').flush([
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
+    http.expectOne('/api/spaces/1/dashboard/overview?months=4').flush(anOverview());
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
+    http.expectOne('/api/spaces/1/scheduled-payments').flush(SCHEDULED);
+    http.expectOne('/api/spaces/1/dashboard/projection?days=90').flush(PROJECTION);
+    http.expectOne('/api/spaces/1/transactions/review/count').flush({ pending: 7 });
+    http.expectOne('/api/spaces/1/dashboard/trend?months=12').flush([
       { month, total: 100, installmentsPrevious: 50, installmentsNew: 20, upfront: 30 },
     ]);
     await fixture.whenStable();
@@ -146,7 +148,7 @@ describe('DashboardPage', () => {
       expect(options.map((o) => o.textContent?.trim())).toEqual(['3', '4', '6', '12']);
       (options[3] as HTMLButtonElement).click();
       fixture.detectChanges();
-      http.expectOne('/api/dashboard/overview?months=12').flush(anOverview({ period: { from: '2026-01', to: '2026-12', months: 12 } }));
+      http.expectOne('/api/spaces/1/dashboard/overview?months=12').flush(anOverview({ period: { from: '2026-01', to: '2026-12', months: 12 } }));
       await fixture.whenStable();
       expect(fixture.componentInstance.months()).toBe(12);
       expect(el.textContent).toContain('(promedio de 12 meses)');
@@ -162,9 +164,9 @@ describe('DashboardPage', () => {
     expect(el.querySelectorAll('app-kpi-card[data-kpi]')).toHaveLength(0);
 
     await selectMode('normal');
-    http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
-    http.expectOne('/api/assets').flush(someAssets());
-    http.expectOne('/api/dashboard/projection?days=90').flush(PROJECTION);
+    http.expectOne('/api/spaces/1/dashboard/overview?months=4').flush(anOverview());
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
+    http.expectOne('/api/spaces/1/dashboard/projection?days=90').flush(PROJECTION);
     await fixture.whenStable();
     expect(el.querySelector('[data-testid="lead"]')).not.toBeNull();
     expect(el.querySelector('app-month-picker')).toBeNull();
@@ -215,7 +217,7 @@ describe('DashboardPage', () => {
     (el.querySelector('app-month-picker button') as HTMLButtonElement).click();
     fixture.detectChanges();
     const previous = shiftYearMonth(month, -1);
-    http.expectOne(`/api/dashboard/month?month=${previous}`).flush(aMonthSummary({ month: previous, budgets: [] }));
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${previous}`).flush(aMonthSummary({ month: previous, budgets: [] }));
     await fixture.whenStable();
     await renderDeferred();
     expect(el.querySelectorAll('[data-testid="budget-row"]')).toHaveLength(0);
@@ -223,13 +225,13 @@ describe('DashboardPage', () => {
   });
 
   it('shows a retry state on error', async () => {
-    http.expectOne(`/api/dashboard/month?month=${month}`).flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
-    http.expectOne('/api/dashboard/overview?months=4').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
-    http.expectOne('/api/assets').flush([]);
-    http.expectOne('/api/scheduled-payments').flush([]);
-    http.expectOne('/api/dashboard/projection?days=90').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
-    http.expectOne('/api/transactions/review/count').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
-    http.expectOne('/api/dashboard/trend?months=12').flush([]);
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${month}`).flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/spaces/1/dashboard/overview?months=4').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/spaces/1/assets').flush([]);
+    http.expectOne('/api/spaces/1/scheduled-payments').flush([]);
+    http.expectOne('/api/spaces/1/dashboard/projection?days=90').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/spaces/1/transactions/review/count').flush({ title: 'Boom' }, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/spaces/1/dashboard/trend?months=12').flush([]);
     await fixture.whenStable();
     const alerts = Array.from(el.querySelectorAll('[role="alert"]')).map((a) => a.textContent);
     expect(alerts.some((t) => t?.includes('No se pudo cargar el mes normal'))).toBe(true);
@@ -255,17 +257,17 @@ describe('DashboardPage', () => {
   });
 
   it('warns when the projection goes negative', async () => {
-    http.expectOne(`/api/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
-    http.expectOne('/api/dashboard/overview?months=4').flush(anOverview());
-    http.expectOne('/api/assets').flush(someAssets());
-    http.expectOne('/api/scheduled-payments').flush(SCHEDULED);
-    http.expectOne('/api/dashboard/projection?days=90').flush({
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
+    http.expectOne('/api/spaces/1/dashboard/overview?months=4').flush(anOverview());
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
+    http.expectOne('/api/spaces/1/scheduled-payments').flush(SCHEDULED);
+    http.expectOne('/api/spaces/1/dashboard/projection?days=90').flush({
       ...PROJECTION,
       firstNegative: '2026-12-07',
       lowest: { date: '2026-12-07', balance: -50 },
     });
-    http.expectOne('/api/transactions/review/count').flush({ pending: 0 });
-    http.expectOne('/api/dashboard/trend?months=12').flush([]);
+    http.expectOne('/api/spaces/1/transactions/review/count').flush({ pending: 0 });
+    http.expectOne('/api/spaces/1/dashboard/trend?months=12').flush([]);
     await fixture.whenStable();
     const lead = el.querySelector('[data-testid="projection-lead"]')!;
     expect(lead.classList).toContain('is-negative');

@@ -32,6 +32,10 @@ public class SpaceMember {
     @Column(name = "joined_at", nullable = false)
     private Instant joinedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_scope", nullable = false)
+    private AccountScope accountScope = AccountScope.ALL;
+
     protected SpaceMember() {
     }
 
@@ -60,5 +64,17 @@ public class SpaceMember {
 
     public Instant getJoinedAt() {
         return joinedAt;
+    }
+
+    public AccountScope getAccountScope() {
+        return accountScope;
+    }
+
+    void changeRole(SpaceRole newRole) {
+        this.role = newRole;
+    }
+
+    void changeAccountScope(AccountScope scope) {
+        this.accountScope = scope;
     }
 }

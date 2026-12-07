@@ -5,6 +5,7 @@
 import type { TripExpense } from '../models';
 import {
   Account,
+  AccountScope,
   Asset,
   Budget,
   Category,
@@ -12,6 +13,7 @@ import {
   CurrentUser,
   PaymentRecord,
   ScheduledPayment,
+  SectionLevels,
   Space,
   StatementSummary,
 } from '../models';
@@ -331,3 +333,28 @@ export const DEMO_SPACES: (Space & { dataset: DemoDataset })[] = [
   { id: 1, name: 'Personal', personal: true, baseCurrency: 'BRL', role: 'OWNER', dataset: PERSONAL_DATASET },
   { id: 2, name: 'Casa (compartido)', personal: false, baseCurrency: 'BRL', role: 'OWNER', dataset: HOUSEHOLD_DATASET },
 ];
+
+/** A member of a demo space (invented people; the demo user is OWNER everywhere). */
+export interface DemoMember {
+  memberId: number;
+  userId: number;
+  displayName: string;
+  email: string;
+  role: Space['role'];
+  overrides: Partial<SectionLevels>;
+  accountScope: AccountScope;
+  accountIds: number[];
+}
+
+/**
+ * Members per demo space: the household has an EDITOR who only sees the joint account and a VIEWER who may mark
+ * payments as paid (ADR 0011).
+ */
+export const DEMO_MEMBERS: Record<number, DemoMember[]> = {
+  1: [{ memberId: 1, userId: 1, displayName: 'Demo User', email: 'demo@example.com', role: 'OWNER', overrides: {}, accountScope: 'ALL', accountIds: [] }],
+  2: [
+    { memberId: 21, userId: 1, displayName: 'Demo User', email: 'demo@example.com', role: 'OWNER', overrides: {}, accountScope: 'ALL', accountIds: [] },
+    { memberId: 22, userId: 2, displayName: 'Ana Ejemplo', email: 'ana.ejemplo@example.com', role: 'EDITOR', overrides: {}, accountScope: 'SELECTED', accountIds: [2] },
+    { memberId: 23, userId: 3, displayName: 'Bruno Ejemplo', email: 'bruno.ejemplo@example.com', role: 'VIEWER', overrides: { PAYMENTS: 'EDIT' }, accountScope: 'ALL', accountIds: [] },
+  ],
+};

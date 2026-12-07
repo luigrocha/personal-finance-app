@@ -1,6 +1,10 @@
 package dev.luigrocha.finance.user;
 
 import dev.luigrocha.finance.common.error.NotFoundException;
+import java.util.Collection;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +23,13 @@ public class UserService {
     @Transactional(readOnly = true)
     public MeResponse me() {
         return profile(currentUser.id());
+    }
+
+    /** Public profiles of some users (members of a space), by id; unknown ids are skipped. */
+    @Transactional(readOnly = true)
+    public Map<Long, MeResponse> profiles(Collection<Long> ids) {
+        return users.findAllById(ids).stream().map(MeResponse::from)
+                .collect(Collectors.toMap(MeResponse::id, Function.identity()));
     }
 
     @Transactional(readOnly = true)

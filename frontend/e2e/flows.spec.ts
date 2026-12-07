@@ -160,3 +160,30 @@ test('spaces: switch to the shared space and see its own data, remembered after 
   await page.getByTestId('space-switcher').selectOption({ label: 'Personal' });
   await expect(page.getByTestId('payment-row').filter({ hasText: 'Salario Demo' })).toBeVisible();
 });
+
+test('members: change what a member of the shared space can do with payments', async ({ page }) => {
+  await page.goto('/miembros');
+  await page.getByTestId('space-switcher').selectOption({ label: 'Casa (compartido)' });
+  await expect(page.getByRole('heading', { name: 'Miembros y permisos' })).toBeVisible();
+  const rows = page.getByTestId('member-row');
+  await expect(rows).toHaveCount(3);
+  const bruno = rows.filter({ hasText: 'Bruno Ejemplo' });
+  await expect(bruno.getByTestId('member-role')).toHaveText('Lector');
+  await expect(rows.filter({ hasText: 'Ana Ejemplo' })).toContainText('Solo: Cuenta conjunta Demo');
+
+  await bruno.getByRole('button', { name: 'Editar permisos' }).click();
+  const payments = bruno.getByTestId('perm-PAYMENTS');
+  await expect(payments).toContainText('Personalizado');
+  await expect(payments.getByRole('radio', { name: 'Editar' })).toHaveAttribute('aria-checked', 'true');
+
+  await payments.getByRole('radio', { name: 'Ver' }).click();
+  await expect(payments).toContainText('Del rol');
+  await bruno.getByTestId('save-member').click();
+  await expect(page.getByText('Permisos de Bruno Ejemplo guardados')).toBeVisible();
+  await expect(bruno.locator('app-member-editor')).toHaveCount(0);
+
+  // saved in the (mock) backend: the editor reopens with the new level
+  await bruno.getByRole('button', { name: 'Editar permisos' }).click();
+  await expect(bruno.getByTestId('perm-PAYMENTS').getByRole('radio', { name: 'Ver' })).toHaveAttribute('aria-checked', 'true');
+  await expect(bruno.getByTestId('perm-PAYMENTS')).toContainText('Del rol');
+});

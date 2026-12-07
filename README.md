@@ -44,6 +44,9 @@ against the bank total, and rolled into budgets and forecasts.
 - **Dual-currency KPIs** (BRL base + USD), income, expenses, balance and savings rate.
 - **12-month trend** split into upfront purchases, previous installments and new installments.
 - **Installable PWA** that works on desktop and mobile, with an offline-friendly shell.
+- **Shared spaces with roles and permissions**: owner, admin, editor and viewer, per-section overrides
+  (e.g. a viewer who can mark payments as paid) and members limited to some accounts; managed from
+  "Miembros y permisos" ([ADR 0011](docs/adr/0011-roles-and-permissions.md)).
 - **Mock mode** for the frontend so the UI can be explored without the backend.
 
 ## Live demo

@@ -4,6 +4,7 @@ import dev.luigrocha.finance.common.error.NotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
@@ -40,7 +41,27 @@ class SpaceAccessInterceptor implements HandlerInterceptor {
         SpaceMembership membership = access.membershipOf(spaceId)
                 .orElseThrow(() -> new NotFoundException("Space", raw));
         request.setAttribute(CurrentSpace.ATTRIBUTE, membership);
+        request.setAttribute(CurrentSpace.PERMISSIONS, new Memo<>(() -> access.permissionsOf(membership)));
         return true;
+    }
+
+    /** Computes the value on first use, once (per request: the memo lives in a request attribute). */
+    static final class Memo<T> implements Supplier<T> {
+
+        private final Supplier<T> source;
+        private T value;
+
+        Memo(Supplier<T> source) {
+            this.source = source;
+        }
+
+        @Override
+        public T get() {
+            if (value == null) {
+                value = source.get();
+            }
+            return value;
+        }
     }
 
     private static Long parse(String raw) {

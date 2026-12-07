@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
@@ -44,7 +46,9 @@ public class ScheduledPaymentService {
     @Transactional(readOnly = true)
     public List<ScheduledPaymentDto> list() {
         Map<Long, PaidThisMonth> paid = paidThisMonth();
+        Optional<Set<Long>> visible = currentSpace.visibleAccountIds();
         return repository.findBySpaceIdOrderByDayOfMonthAscIdAsc(currentSpace.id()).stream()
+                .filter(p -> CurrentSpace.isVisible(visible, p.getAccountId()))
                 .map(p -> ScheduledPaymentDto.from(p, paid.get(p.getId())))
                 .toList();
     }
@@ -85,7 +89,9 @@ public class ScheduledPaymentService {
     }
 
     private ScheduledPayment require(Long id) {
+        // a payment charged to an account the member cannot see is hidden like the account (404)
         return repository.findByIdAndSpaceId(id, currentSpace.id())
+                .filter(p -> CurrentSpace.isVisible(currentSpace.visibleAccountIds(), p.getAccountId()))
                 .orElseThrow(() -> new NotFoundException("Scheduled payment", id));
     }
 

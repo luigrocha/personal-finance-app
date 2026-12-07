@@ -14,6 +14,7 @@ import {
   Goal,
   GoalInput,
   ImportableInstitution,
+  MemberUpdate,
   MonthSummary,
   PayInput,
   PaymentRecord,
@@ -35,6 +36,7 @@ import {
 } from '../models';
 import {
   DEMO_FX_USD,
+  DEMO_MEMBERS,
   DEMO_SPACES,
   DEMO_USER,
   DemoDataset,
@@ -43,6 +45,7 @@ import {
   EMPTY_DATASET,
   demoPaymentRecords,
 } from './fixtures';
+import { MockMembers, problem, requirementOf } from './mock-permissions';
 import { detectRecurring } from './recurring-detect';
 
 export interface MockRequest {
@@ -110,6 +113,9 @@ export class MockBackend {
   private today = new Date();
   private spaces: Space[] = [];
   private readonly backends = new Map<number, MockSpaceBackend>();
+  private readonly members = new Map<number, MockMembers>();
+  /** Member the demo acts as, per space (default: the demo user). Dev hook for a future persona switcher. */
+  private readonly acting = new Map<number, number>();
   private nextSpaceId = 100;
 
   constructor() {
@@ -121,9 +127,30 @@ export class MockBackend {
     this.today = today;
     this.spaces = DEMO_SPACES.map(({ id, name, personal, baseCurrency, role }) => ({ id, name, personal, baseCurrency, role }));
     this.backends.clear();
+    this.members.clear();
+    this.acting.clear();
     for (const space of DEMO_SPACES) {
       this.backends.set(space.id, new MockSpaceBackend(space.dataset, today));
+      this.members.set(space.id, new MockMembers(DEMO_MEMBERS[space.id] ?? [], space.id));
     }
+  }
+
+  /**
+   * Dev hook: answer every request of a space as another member (`null` = back to the demo user). The demo user is
+   * OWNER everywhere; acting as "Bruno Ejemplo" shows the demo as a VIEWER with PAYMENTS = EDIT, for instance.
+   */
+  actAs(spaceId: number, memberId: number | null): void {
+    if (memberId === null) this.acting.delete(spaceId);
+    else this.acting.set(spaceId, memberId);
+  }
+
+  /** The members of a space (for tests and the dev hook). */
+  membersOf(spaceId: number): MockMembers | undefined {
+    return this.members.get(spaceId);
+  }
+
+  private actingMember(spaceId: number): number | undefined {
+    return this.acting.get(spaceId) ?? this.members.get(spaceId)?.memberOfUser(DEMO_USER.id);
   }
 
   handle(req: MockRequest): MockResponse {
@@ -139,40 +166,68 @@ export class MockBackend {
       return { status: 204, body: null };
     }
     if (path === '/spaces') {
-      if (method === 'GET') return ok(this.spaces.map((s) => ({ ...s })));
+      if (method === 'GET') {
+        return ok(
+          this.spaces
+            .filter((s) => this.actingMember(s.id) !== undefined)
+            .map((s) => ({ ...s, role: this.members.get(s.id)?.permissionsOf(this.actingMember(s.id)!)?.role ?? s.role })),
+        );
+      }
       if (method === 'POST') return this.createSpace(req.body as { name: string; baseCurrency: Space['baseCurrency'] });
     }
     const match = /^\/spaces\/(\d+)(\/.*)?$/.exec(path);
     const space = match ? this.spaces.find((s) => s.id === Number(match[1])) : undefined;
     const backend = space ? this.backends.get(space.id) : undefined;
-    if (!match || !space || !backend) {
+    const members = space ? this.members.get(space.id) : undefined;
+    const me = space ? this.actingMember(space.id) : undefined;
+    if (!match || !space || !backend || !members || me === undefined || !members.find(me)) {
       return notFound(path);
     }
     const rest = match[2];
+    const mine = members.permissionsOf(me)!;
     if (!rest) {
-      if (method === 'GET') return ok({ ...space });
+      if (method === 'GET') return ok({ ...space, role: mine.role });
       if (method === 'PATCH') {
+        if (!members.allows(me, { sections: ['MEMBERS'], level: 'EDIT' })) return forbidden();
         space.name = String((req.body as { name: string }).name).trim();
         return ok({ ...space });
       }
       if (method === 'DELETE') {
+        if (mine.role !== 'OWNER') return problem(403, 'Forbidden', 'Only the owner can delete a space');
         if (space.personal) {
           const problem: ProblemDetail = { type: 'about:blank', title: 'Conflict', status: 409, detail: 'A personal space cannot be deleted' };
           return { status: 409, body: problem };
         }
         this.spaces = this.spaces.filter((s) => s.id !== space.id);
         this.backends.delete(space.id);
+        this.members.delete(space.id);
         return { status: 204, body: null };
       }
       return notFound(path);
     }
-    return backend.handle({ ...req, path: rest });
+    const requirement = requirementOf(method, rest);
+    if (requirement && !members.allows(me, requirement)) {
+      return forbidden();
+    }
+    if (rest === '/me' && method === 'GET') return ok(mine);
+    if (rest === '/members' && method === 'GET') return ok(members.list());
+    const memberMatch = /^\/members\/(\d+)$/.exec(rest);
+    if (memberMatch && method === 'PATCH') {
+      return members.update(me, Number(memberMatch[1]), req.body as MemberUpdate, backend.accountIds());
+    }
+    if (memberMatch && method === 'DELETE') {
+      const result = members.remove(me, Number(memberMatch[1]));
+      if (result.status === 204 && Number(memberMatch[1]) === me) this.acting.delete(space.id);
+      return result;
+    }
+    return backend.handle({ ...req, path: rest }, mine.accountScope === 'SELECTED' ? mine.accountIds : undefined);
   }
 
   private createSpace(body: { name: string; baseCurrency: Space['baseCurrency'] }): MockResponse {
     const space: Space = { id: this.nextSpaceId++, name: body.name.trim(), personal: false, baseCurrency: body.baseCurrency, role: 'OWNER' };
     this.spaces.push(space);
     this.backends.set(space.id, new MockSpaceBackend(EMPTY_DATASET, this.today));
+    this.members.set(space.id, MockMembers.ownedByDemoUser(space.id));
     return { status: 201, body: { ...space } };
   }
 }
@@ -211,8 +266,24 @@ class MockSpaceBackend {
     ({ trips: this.trips, expenses: this.tripExpenses } = data.trips(today));
   }
 
-  handle(req: MockRequest): MockResponse {
+  /** Ids of this space's accounts (to validate a member's account selection). */
+  accountIds(): number[] {
+    return this.data.accounts.map((a) => a.id);
+  }
+
+  /**
+   * @param visibleAccounts accounts the acting member may see (undefined = all). The mock only filters the
+   *   accounts list and the transactions by it; the backend filters every account-linked read.
+   */
+  handle(req: MockRequest, visibleAccounts?: number[]): MockResponse {
     const { method, path } = req;
+    if (visibleAccounts && method === 'GET') {
+      if (path === '/accounts') return ok(this.data.accounts.filter((a) => visibleAccounts.includes(a.id)));
+      if (path === '/transactions') {
+        const list = this.listTransactions(req.params);
+        return ok(list.filter((t) => visibleAccounts.includes(t.accountId)));
+      }
+    }
     const idMatch = /^\/(transactions|scheduled-payments|assets|payment-records|goals|trips)\/(\d+)$/.exec(path);
     const payMatch = /^\/scheduled-payments\/(\d+)\/pay$/.exec(path);
     const budgetMatch = /^\/budgets\/([A-Z_]+)$/.exec(path);
@@ -943,6 +1014,10 @@ class MockSpaceBackend {
 
 function ok(body: unknown): MockResponse {
   return { status: 200, body };
+}
+
+function forbidden(): MockResponse {
+  return problem(403, 'Forbidden', 'Your role in this space does not allow this');
 }
 
 function notFound(path: string): MockResponse {

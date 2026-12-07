@@ -1,6 +1,12 @@
 package dev.luigrocha.finance.transaction;
 
+import static dev.luigrocha.finance.space.AccessLevel.EDIT;
+import static dev.luigrocha.finance.space.AccessLevel.VIEW;
+import static dev.luigrocha.finance.space.Section.DASHBOARD;
+import static dev.luigrocha.finance.space.Section.TRANSACTIONS;
+
 import dev.luigrocha.finance.category.Category;
+import dev.luigrocha.finance.space.RequiresPermission;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -27,6 +33,7 @@ public class TransactionController {
     }
 
     @GetMapping
+    @RequiresPermission(section = TRANSACTIONS, level = VIEW)
     public List<TransactionDto> search(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -38,17 +45,20 @@ public class TransactionController {
 
     /** How many transactions wait in the "Por revisar" inbox. */
     @GetMapping("/review/count")
+    @RequiresPermission(section = {TRANSACTIONS, DASHBOARD}, level = VIEW)
     public ReviewCount pendingReview() {
         return service.pendingReview();
     }
 
     /** Confirms transactions in bulk (optionally setting a category and learning a rule). */
     @PostMapping("/review")
+    @RequiresPermission(section = TRANSACTIONS, level = EDIT)
     public List<TransactionDto> review(@Valid @RequestBody ReviewRequest request) {
         return service.review(request);
     }
 
     @PatchMapping("/{id}")
+    @RequiresPermission(section = TRANSACTIONS, level = EDIT)
     public TransactionDto recategorize(@PathVariable Long id, @Valid @RequestBody UpdateTransactionRequest request) {
         return service.recategorize(id, request);
     }

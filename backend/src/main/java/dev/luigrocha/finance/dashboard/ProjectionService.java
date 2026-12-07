@@ -20,6 +20,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -62,7 +63,11 @@ public class ProjectionService {
                 .stream().map(PaymentRecord::getScheduledPaymentId).collect(Collectors.toSet());
 
         List<Event> events = new ArrayList<>();
+        Optional<Set<Long>> visible = currentSpace.visibleAccountIds();
         for (ScheduledPayment p : schedule.forSpace(spaceId)) {
+            if (!CurrentSpace.isVisible(visible, p.getAccountId())) {
+                continue; // charged to an account the member cannot see (ADR 0011)
+            }
             for (YearMonth ym = current; !ym.isAfter(YearMonth.from(end)); ym = ym.plusMonths(1)) {
                 LocalDate due = ym.atDay(Math.min(p.getDayOfMonth(), ym.lengthOfMonth()));
                 if (ym.equals(current) && paidThisMonth.contains(p.getId())) {

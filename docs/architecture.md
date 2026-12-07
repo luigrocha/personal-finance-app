@@ -68,6 +68,41 @@ query. Every user gets a personal space on sign-up (`UserSignedUp`); deleting a 
 `SpaceService` holds the active space (personal by default, remembered in localStorage), builds the API URLs
 and drives the data resources, which reload when the user switches space from the toolbar.
 
+## Permissions
+
+Inside a space, what a member may do is **role defaults → per-section overrides → visible accounts**
+([ADR 0011](adr/0011-roles-and-permissions.md)). Every space-scoped handler declares
+`@RequiresPermission(section, level)` (or `@RequiresMembership`), enforced right after the membership check; an
+ArchUnit rule rejects a handler without one. Account-linked reads start from
+`AccountService.currentSpaceAccounts()`, which applies `CurrentSpace.visibleAccountIds()`, so transactions,
+statements, the dashboard and recurring detection only see the member's accounts.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant SA as SpaceAccessInterceptor
+  participant PI as PermissionInterceptor
+  participant C as Controller
+  participant S as Service
+  participant CS as CurrentSpace
+  B->>SA: GET /api/v1/spaces/{sid}/transactions
+  SA->>SA: membership of current user (404 if none)
+  SA->>PI: membership + lazy EffectivePermissions in request attributes
+  PI->>CS: permissions() (loads overrides + selected accounts once)
+  alt level below @RequiresPermission
+    PI-->>B: 403 problem+json
+  else allowed
+    PI->>C: handler
+    C->>S: search(...)
+    S->>CS: visibleAccountIds()
+    S-->>B: only rows of visible accounts (hidden ids are 404 on writes)
+  end
+```
+
+In the frontend, `PermissionsService` loads `GET /spaces/{id}/me` whenever the active space changes; the nav
+hides sections at `NONE`, `permissionGuard` sends a direct URL to `/`, and pages hide their write actions unless
+the section is at `EDIT`.
+
 ## Events between modules
 
 `schedule` must not know about `payment`, yet deleting a scheduled payment has to undo its

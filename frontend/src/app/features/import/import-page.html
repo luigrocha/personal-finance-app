@@ -2,6 +2,7 @@
   <h1 i18n="@@import.title">Importar extracto</h1>
 </header>
 
+@if (permissions.canEdit('IMPORT')) {
 <form class="card" [formGroup]="form" (ngSubmit)="submit()">
   <h2 i18n="@@import.formTitle">Subir PDF de la factura</h2>
   <div class="form-row">
@@ -50,6 +51,9 @@
     </button>
   </div>
 </form>
+} @else {
+  <p class="card muted" data-testid="read-only" i18n="@@import.readOnly">Puedes ver los extractos importados, pero no importar nuevos en este espacio.</p>
+}
 
 @if (result(); as r) {
   <section class="card result" aria-live="polite" data-testid="import-result">

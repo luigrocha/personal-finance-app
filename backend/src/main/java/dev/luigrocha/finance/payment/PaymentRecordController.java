@@ -1,5 +1,10 @@
 package dev.luigrocha.finance.payment;
 
+import static dev.luigrocha.finance.space.AccessLevel.EDIT;
+import static dev.luigrocha.finance.space.AccessLevel.VIEW;
+import static dev.luigrocha.finance.space.Section.PAYMENTS;
+
+import dev.luigrocha.finance.space.RequiresPermission;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -34,12 +39,14 @@ public class PaymentRecordController {
 
     /** @param month {@code yyyy-MM}; defaults to the current month */
     @GetMapping("/payment-records")
+    @RequiresPermission(section = PAYMENTS, level = VIEW)
     public List<PaymentRecordDto> list(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
         return service.list(month);
     }
 
     @PostMapping("/scheduled-payments/{id}/pay")
+    @RequiresPermission(section = PAYMENTS, level = EDIT)
     public ResponseEntity<PaymentRecordDto> pay(@PathVariable Long spaceId, @PathVariable Long id,
                                                 @Valid @RequestBody(required = false) PayRequest request) {
         PaymentRecordDto created = service.pay(id, request);
@@ -48,12 +55,14 @@ public class PaymentRecordController {
     }
 
     @DeleteMapping("/payment-records/{id}")
+    @RequiresPermission(section = PAYMENTS, level = EDIT)
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/payment-records/export.csv")
+    @RequiresPermission(section = PAYMENTS, level = VIEW)
     public ResponseEntity<String> export() {
         return ResponseEntity.ok()
                 .contentType(TEXT_CSV)

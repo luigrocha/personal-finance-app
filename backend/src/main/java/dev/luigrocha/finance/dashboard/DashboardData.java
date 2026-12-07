@@ -126,12 +126,18 @@ class DashboardData {
     /** Recurring non-card outflows (rent, condo, utilities...): card bills are already counted via statements. */
     List<ScheduledPayment> fixedExpenses() {
         return scheduledPayments.forSpace(currentSpace.id()).stream()
+                .filter(this::visible)
                 .filter(p -> p.getType() != PaymentType.INCOME && p.getType() != PaymentType.CARD_BILL)
                 .toList();
     }
 
     List<ScheduledPayment> incomes() {
-        return scheduledPayments.forSpace(currentSpace.id(), PaymentType.INCOME);
+        return scheduledPayments.forSpace(currentSpace.id(), PaymentType.INCOME).stream().filter(this::visible).toList();
+    }
+
+    /** A scheduled payment charged to an account the member cannot see does not count (ADR 0011). */
+    private boolean visible(ScheduledPayment p) {
+        return CurrentSpace.isVisible(currentSpace.visibleAccountIds(), p.getAccountId());
     }
 
     static Category categoryOf(ScheduledPayment p) {

@@ -71,7 +71,7 @@
 
     @if (isHandset()) {
       <nav class="bottom-nav" aria-label="Navegación principal" i18n-aria-label="@@app.mainNav">
-        @for (item of primaryNav; track item.path) {
+        @for (item of primaryNav(); track item.path) {
           <a
             [routerLink]="item.path"
             routerLinkActive="active"
@@ -105,7 +105,7 @@
   </div>
   <!-- Plain links instead of mat-nav-list: MatList pulls @angular/forms into the initial bundle. -->
   <nav class="side-nav" aria-label="Secciones" i18n-aria-label="@@app.sections">
-    @for (group of navGroups; track group.id) {
+    @for (group of navGroupsShown(); track group.id) {
       <h2 class="nav-group">{{ group.label }}</h2>
       @for (item of itemsOf(group.id); track item.path) {
         <a

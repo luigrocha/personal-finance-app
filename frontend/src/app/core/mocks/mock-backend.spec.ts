@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Account, Asset, CategoryRule, Space, DashboardOverview, RecurringReport, Trip, TripExpense, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
+import { Account, Asset, Member, CategoryRule, Space, DashboardOverview, RecurringReport, Trip, TripExpense, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
 import { MockBackend } from './mock-backend';
 
 describe('MockBackend', () => {
@@ -309,6 +309,60 @@ describe('MockBackend', () => {
       expect(backend.handle({ method: 'DELETE', path: `/spaces/${space.id}`, params: {}, body: null }).status).toBe(204);
       expect(get(`/spaces/${space.id}`).status).toBe(404);
       expect(backend.handle({ method: 'DELETE', path: '/spaces/1', params: {}, body: null }).status).toBe(409);
+    });
+  });
+
+  describe('members and permissions (v1.8)', () => {
+    const send = (method: string, path: string, body: unknown = null) => backend.handle({ method, path, params: {}, body });
+
+    it('lists invented members of the shared space, the demo user as owner', () => {
+      const members = get('/spaces/2/members').body as Member[];
+      expect(members.map((m) => [m.displayName, m.role])).toEqual([
+        ['Demo User', 'OWNER'],
+        ['Ana Ejemplo', 'EDITOR'],
+        ['Bruno Ejemplo', 'VIEWER'],
+      ]);
+      expect(members[1]).toMatchObject({ accountScope: 'SELECTED', accountIds: [2] });
+      expect(members[2].effective.PAYMENTS).toBe('EDIT');
+      expect(members.every((m) => m.email?.endsWith('@example.com'))).toBe(true);
+      expect(get('/spaces/2/me').body).toMatchObject({ role: 'OWNER', accountScope: 'ALL', effective: { MEMBERS: 'EDIT' } });
+    });
+
+    it('saves a level change and keeps the invariants', () => {
+      const updated = send('PATCH', '/spaces/2/members/23', { overrides: { PAYMENTS: 'VIEW', ASSETS: 'NONE' } });
+      expect(updated.status).toBe(200);
+      expect((updated.body as Member).overrides).toEqual({ ASSETS: 'NONE' }); // PAYMENTS VIEW is the VIEWER default
+      expect(send('PATCH', '/spaces/2/members/21', { role: 'ADMIN' }).status).toBe(409); // last owner
+      expect(send('DELETE', '/spaces/2/members/21').status).toBe(409);
+      expect(send('PATCH', '/spaces/2/members/23', { overrides: { MEMBERS: 'EDIT' } }).status).toBe(400);
+      expect(send('PATCH', '/spaces/2/members/22', { accountScope: 'SELECTED', accountIds: [999] }).status).toBe(404);
+    });
+
+    it('can answer as another member: the same rules as the backend', () => {
+      backend.actAs(2, 23); // Bruno: VIEWER with PAYMENTS = EDIT
+      expect(get('/spaces/2/me').body).toMatchObject({ role: 'VIEWER', effective: { PAYMENTS: 'EDIT', IMPORT: 'NONE' } });
+      expect(get('/spaces/2/members').status).toBe(403);
+      expect(get('/spaces/2/transactions').status).toBe(200);
+      expect(send('POST', '/spaces/2/transactions/review', { ids: [1] }).status).toBe(403);
+      expect(send('POST', '/spaces/2/assets', { name: 'x' }).status).toBe(403);
+      const payment = (get('/spaces/2/scheduled-payments').body as ScheduledPayment[])[0];
+      expect(send('POST', `/spaces/2/scheduled-payments/${payment.id}/pay`, {}).status).not.toBe(403);
+      expect(get('/spaces').body).toEqual(expect.arrayContaining([expect.objectContaining({ id: 2, role: 'VIEWER' })]));
+
+      backend.actAs(2, 22); // Ana: EDITOR limited to the joint account
+      expect((get('/spaces/2/accounts').body as Account[]).map((a) => a.id)).toEqual([2]);
+      expect((get('/spaces/2/transactions').body as Transaction[]).every((t) => t.accountId === 2)).toBe(true);
+      expect(send('PATCH', '/spaces/2', { name: 'x' }).status).toBe(403);
+
+      backend.actAs(2, null);
+      expect(get('/spaces/2/me').body).toMatchObject({ role: 'OWNER' });
+    });
+
+    it('a member who leaves no longer sees the space', () => {
+      backend.actAs(2, 22);
+      expect(send('DELETE', '/spaces/2/members/22').status).toBe(204);
+      // back to the demo user, who no longer sees Ana in the list
+      expect((get('/spaces/2/members').body as Member[]).map((m) => m.memberId)).toEqual([21, 23]);
     });
   });
 });

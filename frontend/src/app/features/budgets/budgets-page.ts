@@ -1,5 +1,5 @@
 import { PercentPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormControl, FormRecord, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,6 +15,7 @@ import { ProgressBar } from '../../shared/components/progress-bar/progress-bar';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { currentYearMonth } from '../../shared/utils/format';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
 export interface BudgetRow {
@@ -41,6 +42,8 @@ export interface BudgetRow {
   styleUrl: './budgets-page.scss',
 })
 export class BudgetsPage {
+  /** What the member may do in the active space (ADR 0011): write actions only show with EDIT. */
+  protected readonly permissions = inject(PermissionsService);
   private readonly budgetsApi = inject(BudgetsApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly dashboardApi = inject(DashboardApi);
@@ -89,6 +92,11 @@ export class BudgetsPage {
       this.formVersion.update((v) => v + 1);
     });
     this.form.valueChanges.subscribe(() => this.formVersion.update((v) => v + 1));
+    // Read-only for members without BUDGETS = EDIT (the backend answers 403 anyway).
+    effect(() => {
+      const editable = this.permissions.canEdit('BUDGETS');
+      untracked(() => (editable ? this.form.enable({ emitEvent: false }) : this.form.disable({ emitEvent: false })));
+    });
   }
 
   control(category: Category): FormControl<number | null> {

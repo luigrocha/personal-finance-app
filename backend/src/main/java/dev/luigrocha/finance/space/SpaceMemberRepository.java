@@ -13,6 +13,12 @@ public interface SpaceMemberRepository extends JpaRepository<SpaceMember, Long> 
 
     List<SpaceMember> findByUserId(Long userId);
 
+    Optional<SpaceMember> findByIdAndSpaceId(Long id, Long spaceId);
+
+    List<SpaceMember> findBySpaceIdOrderByIdAsc(Long spaceId);
+
+    long countBySpaceIdAndRole(Long spaceId, SpaceRole role);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from SpaceMember m where m.spaceId = :spaceId")
     void deleteBySpaceId(@Param("spaceId") Long spaceId);

@@ -37,16 +37,19 @@ public class SpaceController {
     }
 
     @GetMapping("/{spaceId}")
+    @RequiresMembership("every member sees the space itself")
     public SpaceDto get() {
         return service.current();
     }
 
     @PatchMapping("/{spaceId}")
+    @RequiresPermission(section = Section.MEMBERS, level = AccessLevel.EDIT)
     public SpaceDto rename(@Valid @RequestBody RenameSpaceRequest request) {
         return service.rename(request);
     }
 
     @DeleteMapping("/{spaceId}")
+    @RequiresMembership("only an owner deletes a space; the service checks the role")
     public ResponseEntity<Void> delete() {
         service.delete();
         return ResponseEntity.noContent().build();

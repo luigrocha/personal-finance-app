@@ -101,6 +101,9 @@
 </div>
 
 <ng-template #categorySelect let-t>
+  @if (!permissions.canEdit('TRANSACTIONS')) {
+    <span class="cat-trigger" data-testid="category-readonly"><span class="cat-icon material-symbols-outlined" aria-hidden="true">{{ t.category | categoryLabel: 'icon' }}</span>{{ t.category | categoryLabel }}</span>
+  } @else {
   <mat-select
     class="category-select"
     [value]="t.category"
@@ -114,4 +117,5 @@
       <mat-option [value]="c">{{ c | categoryLabel }}</mat-option>
     }
   </mat-select>
+  }
 </ng-template>

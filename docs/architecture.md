@@ -161,10 +161,15 @@ sequenceDiagram
   API-)DB: audit INVITATION_CREATED (same transaction)
   API-->>O: 201 {link: /invitacion/{token}} (shown once; optional email after commit)
   O-->>I: shares the link
-  I->>API: GET /invitations/{token} (session, strict rate limit)
+  I->>I: /invitacion/{token} → token in sessionStorage, URL replaced by /invitacion
+  opt not logged in
+    I->>API: POST /auth/pending-invitation {token} (CSRF) → sha256 in the HTTP session
+    I->>API: login (Google / dev) → a new account only for this invitation's verified email
+  end
+  I->>API: POST /invitations/preview {token} (session, strict rate limit)
   API-->>I: preview {spaceName, invitedBy, role, c***@example.com}
-  I->>API: POST /invitations/{token}/accept (CSRF)
-  API->>API: verified email == invited email (else 403)
+  I->>API: POST /invitations/accept {token} (CSRF)
+  API->>API: verified email == invited email (else 403); inviter can still grant it (else 410, revoked)
   API->>DB: UPDATE … SET status=ACCEPTED WHERE id=? AND status='PENDING' (0 rows → 410)
   API->>DB: insert space_member (role, account scope)
   API-)DB: audit INVITATION_ACCEPTED

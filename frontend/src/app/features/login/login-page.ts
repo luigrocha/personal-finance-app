@@ -77,7 +77,8 @@ import { PersonaPicker } from '../../core/demo/persona-picker';
   styles: `
     /* Same height as the persona picker it stands in for, so nothing moves when it loads. */
     .persona-placeholder { height: 160px; }
-    .login { min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: var(--mat-sys-surface-container-low); }
+    /* Top-aligned, not centred: the card grows when the login options arrive, and a centred card would jump up (CLS). */
+    .login { min-height: 100vh; display: grid; place-items: start center; padding: max(24px, 8vh) 24px 24px; box-sizing: border-box; background: var(--mat-sys-surface-container-low); }
     .card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 32px 24px; border-radius: 24px; background: var(--mat-sys-surface); box-shadow: var(--mat-sys-level1); }
     .brand { display: flex; align-items: center; gap: 10px; color: var(--mat-sys-primary); }
     .brand mat-icon { font-size: 32px; width: 32px; height: 32px; }

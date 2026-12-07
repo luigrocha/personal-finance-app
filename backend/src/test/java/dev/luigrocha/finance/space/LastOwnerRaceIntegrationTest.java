@@ -48,8 +48,10 @@ class LastOwnerRaceIntegrationTest {
     void twoOwnersDemotingEachOtherKeepAtLeastOneOwner() throws Exception {
         jdbc.update("INSERT INTO app_user (id, name, email, base_currency) VALUES (?, 'Ana (test)', 'ana-race@example.com', 'BRL')", ANA);
         jdbc.update("INSERT INTO app_user (id, name, email, base_currency) VALUES (?, 'Bruno (test)', 'bruno-race@example.com', 'BRL')", BRUNO);
-        spaceId = jdbc.queryForObject("SELECT id FROM FINAL TABLE (INSERT INTO space (name, base_currency, personal, "
-                + "created_by, created_at) VALUES ('Carrera (test)', 'BRL', FALSE, ?, CURRENT_TIMESTAMP))", Long.class, ANA);
+        // Plain INSERT + SELECT: runs the same on H2 and PostgreSQL (the CI job runs this suite on both).
+        jdbc.update("INSERT INTO space (name, base_currency, personal, created_by, created_at) "
+                + "VALUES ('Carrera (test)', 'BRL', FALSE, ?, CURRENT_TIMESTAMP)", ANA);
+        spaceId = jdbc.queryForObject("SELECT MAX(id) FROM space WHERE created_by = ?", Long.class, ANA);
         Long anaMember = members.addMember(spaceId, ANA, SpaceRole.OWNER);
         Long brunoMember = members.addMember(spaceId, BRUNO, SpaceRole.OWNER);
 

@@ -27,13 +27,19 @@ import { PersonaService } from './persona.service';
   `,
   styles: `
     .persona-banner.shown {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-      padding: 4px 8px 4px 16px; background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container);
+      display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 16px;
+      background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container);
       border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
-    .text { display: flex; align-items: center; gap: 8px; margin: 0; font: var(--mat-sys-body-medium); }
-    .text mat-icon { font-size: 20px; width: 20px; height: 20px; }
-    button { --mat-button-text-label-text-color: var(--mat-sys-on-tertiary-container); }
+    .text { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; font: var(--mat-sys-body-medium); }
+    .text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .text mat-icon { flex: none; font-size: 20px; width: 20px; height: 20px; }
+    button { flex: none; --mat-button-text-label-text-color: var(--mat-sys-on-secondary-container); }
+    @media (max-width: 599.98px) {
+      .persona-banner.shown { padding-left: 12px; }
+      .text { font: var(--mat-sys-body-small); }
+      .text mat-icon { display: none; }
+    }
     /* The live region must stay in the accessibility tree even while hidden. */
     .persona-banner:not(.shown) { height: 0; overflow: hidden; }
   `,

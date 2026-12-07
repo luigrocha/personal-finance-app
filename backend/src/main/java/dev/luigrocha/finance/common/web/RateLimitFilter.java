@@ -10,8 +10,8 @@ import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Per-client rate limits (ADR 0012): a strict one on the login endpoints (credential stuffing, OAuth flow abuse) and a
- * general one on the API (scraping, runaway clients). Over the limit: {@code 429} problem+json with
+ * Per-client rate limits (ADR 0012): a strict one on the login endpoints (credential stuffing, OAuth flow abuse) and
+ * on the invitation-token endpoints (link guessing, ADR 0013), and a general one on the API (scraping, runaway clients). Over the limit: {@code 429} problem+json with
  * {@code Retry-After}.
  *
  * <p>The client is {@link HttpServletRequest#getRemoteAddr()}. Behind the nginx proxy Spring's
@@ -46,7 +46,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private RateLimiter limiterFor(String path) {
         if (path.startsWith("/oauth2/authorization/") || path.startsWith("/login/oauth2/")
-                || path.startsWith("/api/v1/auth/")) {
+                || path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/invitations/")) {
             return auth;
         }
         return path.startsWith("/api/") ? api : null;

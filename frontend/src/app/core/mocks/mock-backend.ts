@@ -45,6 +45,7 @@ import {
   demoPaymentRecords,
 } from './fixtures';
 import { Persona, PersonaKey, PERSONAS, personaOf, personaUser, readPersona } from '../demo/personas';
+import { MockInvitations } from './mock-invitations';
 import { MockMembers, problem, requirementOf } from './mock-permissions';
 import { detectRecurring } from './recurring-detect';
 
@@ -114,6 +115,8 @@ export class MockBackend {
   private spaces: Space[] = [];
   private readonly backends = new Map<number, MockSpaceBackend>();
   private readonly members = new Map<number, MockMembers>();
+  /** Invitations and audit log per space (ADR 0013). */
+  private readonly invitations = new Map<number, MockInvitations>();
   /** Member the demo acts as, per space (default: the persona's membership). Dev hook, see {@link actAs}. */
   private readonly acting = new Map<number, number>();
   /** Who is "logged in": the demo user (owner) or another demo persona (see core/demo/personas.ts). */
@@ -141,11 +144,13 @@ export class MockBackend {
     this.spaces = DEMO_SPACES.map(({ id, name, personal, baseCurrency, role }) => ({ id, name, personal, baseCurrency, role }));
     this.backends.clear();
     this.members.clear();
+    this.invitations.clear();
     this.acting.clear();
     this.persona = PERSONAS[0];
     for (const space of DEMO_SPACES) {
       this.backends.set(space.id, new MockSpaceBackend(space.dataset, today));
       this.members.set(space.id, new MockMembers(DEMO_MEMBERS[space.id] ?? [], space.id));
+      this.addInvitations(space.id);
     }
   }
 
@@ -189,6 +194,8 @@ export class MockBackend {
       }
       if (method === 'POST') return this.createSpace(req.body as { name: string; baseCurrency: Space['baseCurrency'] });
     }
+    const invitationLink = /^\/invitations\/([^/]+)(\/accept)?$/.exec(path);
+    if (invitationLink) return this.invitationLink(method, decodeURIComponent(invitationLink[1]), !!invitationLink[2]);
     const match = /^\/spaces\/(\d+)(\/.*)?$/.exec(path);
     const space = match ? this.spaces.find((s) => s.id === Number(match[1])) : undefined;
     const backend = space ? this.backends.get(space.id) : undefined;
@@ -215,6 +222,7 @@ export class MockBackend {
         this.spaces = this.spaces.filter((s) => s.id !== space.id);
         this.backends.delete(space.id);
         this.members.delete(space.id);
+        this.invitations.delete(space.id);
         return { status: 204, body: null };
       }
       return notFound(path);
@@ -234,7 +242,31 @@ export class MockBackend {
       if (result.status === 204 && Number(memberMatch[1]) === me) this.acting.delete(space.id);
       return result;
     }
+    if (rest.startsWith('/invitations') || rest === '/audit') {
+      const actor = members.list().find((m) => m.memberId === me);
+      return this.invitations.get(space.id)!.handle(method, rest, req.params, req.body, {
+        actor: mine,
+        actorName: actor?.displayName ?? actor?.email ?? '',
+        personal: space.personal,
+        memberEmails: members.list().map((m) => (m.email ?? '').toLowerCase()),
+        spaceAccountIds: backend.accountIds(),
+      });
+    }
     return backend.handle({ ...req, path: rest }, mine.accountScope === 'SELECTED' ? mine.accountIds : undefined);
+  }
+
+  /** `GET /invitations/{token}` and `POST .../accept`: any logged-in user holding a link (not under a space). */
+  private invitationLink(method: string, token: string, accept: boolean): MockResponse {
+    const entry = [...this.invitations.entries()].find(([, inv]) => inv.has(token));
+    const space = entry ? this.spaces.find((s) => s.id === entry[0]) : undefined;
+    if (!entry || !space) return problem(404, 'Not Found', 'Invitation link not found');
+    if (accept && method === 'POST') return entry[1].accept(token, space);
+    if (!accept && method === 'GET') return entry[1].preview(token);
+    return notFound(`/invitations/${token}`);
+  }
+
+  private addInvitations(spaceId: number): void {
+    this.invitations.set(spaceId, new MockInvitations(spaceId, () => this.spaces.find((s) => s.id === spaceId)?.name ?? '', this.today));
   }
 
   private createSpace(body: { name: string; baseCurrency: Space['baseCurrency'] }): MockResponse {
@@ -242,6 +274,7 @@ export class MockBackend {
     this.spaces.push(space);
     this.backends.set(space.id, new MockSpaceBackend(EMPTY_DATASET, this.today));
     this.members.set(space.id, MockMembers.ownedByDemoUser(space.id, personaUser(this.persona)));
+    this.addInvitations(space.id);
     return { status: 201, body: { ...space } };
   }
 }

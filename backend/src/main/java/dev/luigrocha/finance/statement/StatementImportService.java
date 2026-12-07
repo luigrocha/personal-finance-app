@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,17 +38,19 @@ public class StatementImportService {
     private final CategorizationService categorization;
     private final StatementRepository statements;
     private final TransactionQueries transactions;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public StatementImportService(PdfTextExtractor extractor, List<StatementParser> parsers, AccountService accounts,
                                   CategorizationService categorization, StatementRepository statements,
-                                  TransactionQueries transactions, Clock clock) {
+                                  TransactionQueries transactions, ApplicationEventPublisher events, Clock clock) {
         this.extractor = extractor;
         this.parsers = parsers;
         this.accounts = accounts;
         this.categorization = categorization;
         this.statements = statements;
         this.transactions = transactions;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -88,6 +91,8 @@ public class StatementImportService {
                 .map(t -> toEntity(t, statement, parsed, account))
                 .toList());
 
+        events.publishEvent(new StatementImported(account.getSpaceId(), statement.getId(), account.getId(),
+                parsed.transactions().size()));
         log.info("Imported {} statement {} (due {}, {} transactions, reconciled={})",
                 institution, statement.getId(), parsed.dueDate(), parsed.transactions().size(), reconciled);
         return StatementSummary.from(statement);

@@ -31,6 +31,15 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void invitationLinksUseTheStrictLimit() throws Exception {
+        assertThat(call("/api/v1/invitations/abc", "10.0.0.5").getStatus()).isEqualTo(200);
+        assertThat(call("/api/v1/invitations/abc/accept", "10.0.0.5").getStatus()).isEqualTo(200);
+        assertThat(call("/api/v1/invitations/def", "10.0.0.5").getStatus()).isEqualTo(429);
+        // managing invitations inside a space is ordinary API traffic
+        assertThat(call("/api/v1/spaces/1/invitations", "10.0.0.5").getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void apiHasTheGeneralLimitPerClient() throws Exception {
         for (int i = 0; i < 5; i++) {
             assertThat(call("/api/v1/spaces/1/accounts", "10.0.0.2").getStatus()).isEqualTo(200);

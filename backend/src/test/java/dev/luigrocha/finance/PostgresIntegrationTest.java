@@ -135,7 +135,9 @@ class PostgresIntegrationTest {
                 + "AND relkind = 'r' AND relnamespace = 'public'::regnamespace", String.class))
                 .containsExactlyInAnyOrder("account", "budget", "scheduled_payment", "asset", "payment_record",
                         "savings_goal", "recurring_decision", "trip", "category_rule", "statement",
-                        "financial_transaction", "trip_budget_line", "trip_expense");
+                        "financial_transaction", "trip_budget_line", "trip_expense",
+                        // V13 (ADR 0013)
+                        "space_invitation", "invitation_account", "audit_event");
 
         // Outside any request (like the demo seeder or provisioning): a second space with an account, a statement
         // and a transaction.

@@ -136,7 +136,8 @@ describe('MembersPage', () => {
     expect(el.querySelector('[data-testid="level-ASSETS-EDIT"]')).toBeNull();
     expect(el.querySelector('[data-testid="level-ASSETS-VIEW"]')).not.toBeNull();
     const roles = Array.from(el.querySelectorAll<HTMLOptionElement>('[data-testid="role-select"] option')).map((o) => o.value);
-    expect(roles).toEqual(['ADMIN', 'EDITOR', 'VIEWER']);
+    // ADR 0013: with ASSETS lowered to VIEW an admin can no longer hand out ADMIN (whose default is EDIT)
+    expect(roles).toEqual(['EDITOR', 'VIEWER']);
   });
 
   it('shows the list read-only to members without MEMBERS edit', async () => {

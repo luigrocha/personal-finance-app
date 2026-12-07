@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { ProblemDetail } from '../models';
@@ -22,13 +22,16 @@ export function describeHttpError(error: HttpErrorResponse): string {
   return $localize`:@@error.generic:Ocurrió un error inesperado (${error.status}:status:).`;
 }
 
+/** Set on a request whose errors the caller shows itself (e.g. the invitation page): no snackbar. */
+export const QUIET_ERRORS = new HttpContextToken<boolean>(() => false);
+
 /** Shows a snackbar for every failed API call and re-throws so callers can react. */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notifications = inject(NotificationService);
   return next(req).pipe(
     catchError((error: unknown) => {
       // 401 is not an error to show: the auth interceptor sends the user to /login.
-      if (error instanceof HttpErrorResponse && error.status !== 401) {
+      if (error instanceof HttpErrorResponse && error.status !== 401 && !req.context.get(QUIET_ERRORS)) {
         notifications.error(describeHttpError(error));
       }
       return throwError(() => error);

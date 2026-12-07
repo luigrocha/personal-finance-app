@@ -53,4 +53,25 @@ public record EffectivePermissions(SpaceRole role, Map<Section, AccessLevel> ove
     public boolean canSeeAccount(Long accountId) {
         return accountId == null || accountIds.map(ids -> ids.contains(accountId)).orElse(true);
     }
+
+    /**
+     * Whether this member may give someone {@code granted} (a role change or an invitation, ADR 0013): an owner
+     * grants anything; anyone else never {@code OWNER}, and only a role whose default level in every section is
+     * within this member's own effective level. So an admin whose levels were lowered by overrides can no longer
+     * hand out the full {@code ADMIN} role.
+     */
+    public boolean canGrantRole(SpaceRole granted) {
+        if (role == SpaceRole.OWNER) {
+            return true;
+        }
+        if (granted == SpaceRole.OWNER) {
+            return false;
+        }
+        for (Section s : Section.values()) {
+            if (!level(s).atLeast(granted.defaultLevel(s))) {
+                return false;
+            }
+        }
+        return true;
+    }
 }

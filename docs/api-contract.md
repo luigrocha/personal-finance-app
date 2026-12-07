@@ -372,3 +372,74 @@ own, "all accounts" while you are restricted, or an admin changing an owner; `40
 someone else needs `MEMBERS EDIT`, and only an owner removes an owner. The last owner cannot leave (`409`).
 Removal and role changes apply to the member's next request.
 
+# v1.9 — Invitations and audit (ADR 0013)
+
+[ADR 0013](adr/0013-invitations-and-audit.md). Only shared spaces can be shared: a personal space answers `409`.
+The role rule of v1.8 is now level-based: a member other than an owner may only give (by invitation or role change)
+a role whose default level in **every** section is within their own effective level, never `OWNER`. An owner grants
+anything. Example: an `ADMIN` whose `ASSETS` was lowered to `VIEW` can no longer grant `ADMIN` (`403`), only
+`EDITOR`/`VIEWER`.
+
+Member edits (`PATCH /members/{id}`) are also checked on the **result**: a member other than an owner cannot edit
+itself (`403`, it can only leave), and after the change every section of the target must be within the editor's own
+level (`403`), including levels raised indirectly by removing overrides or changing the role.
+
+## Required level per route (additions)
+| Route | Read (GET) | Write |
+|---|---|---|
+| `/spaces/{spaceId}/invitations[/{id}]` | `MEMBERS VIEW` | create / revoke `MEMBERS EDIT` |
+| `/spaces/{spaceId}/audit` | `MEMBERS VIEW` | — |
+| `/invitations/{token}`, `/invitations/{token}/accept` | any logged-in user (not under a space; strict rate limit: 20/min per IP) | CSRF on `POST` |
+
+## Invitations (managers)
+`POST /spaces/{spaceId}/invitations` `{ "email", "role", "accountScope"?: "ALL" | "SELECTED", "accountIds"? }` →
+`201`
+```json
+{ "id": 7, "email": "carla@example.com", "role": "VIEWER", "accountScope": "ALL", "accountIds": [],
+  "status": "PENDING", "invitedBy": "Ana Ejemplo", "createdAt": "2026-12-07T10:00:00Z",
+  "expiresAt": "2026-12-14T10:00:00Z", "acceptedAt": null,
+  "link": "https://app.example.com/invitacion/3q2-7wK…(43 chars)" }
+```
+`link` is `${app.frontend-url}/invitacion/{token}` and is returned **only here** (the server keeps only the
+token's SHA-256). The email is stored lower-cased. A new invitation to an email with a pending one replaces it
+(the old link stops working). With `app.mail.enabled=true` and `spring.mail.host` set, the link is also emailed
+(plain text). Errors: `400` invalid email / missing role / owner with a selection / `SELECTED` without accounts;
+`403` a role you may not grant, "all accounts" while restricted; `404` an account of another space or hidden;
+`409` personal space, or the email belongs to a member already.
+
+`GET /spaces/{spaceId}/invitations` → pending ones plus those accepted, revoked or expired in the last 30 days,
+newest first (`link` is always `null`). `status`: `PENDING | ACCEPTED | REVOKED | EXPIRED` (a pending one past
+`expiresAt` is `EXPIRED`).
+
+`DELETE /spaces/{spaceId}/invitations/{id}` → `204`. `403` for an invitation with a role you could not grant (an
+admin never revokes an owner's invitation); `409` when it is no longer pending.
+
+## Invitations (invitee)
+`GET /invitations/{token}` → preview
+```json
+{ "spaceName": "Casa", "invitedBy": "Ana Ejemplo", "role": "EDITOR", "email": "c***@example.com",
+  "expiresAt": "2026-12-14T10:00:00Z", "status": "PENDING" }
+```
+Unknown or revoked link: `404` (nothing about the space). Expired or used: `410` with
+`"reason": "EXPIRED" | "ACCEPTED"`, nothing about the space either.
+
+`POST /invitations/{token}/accept` → `200` the space (`{ id, name, personal, baseCurrency, role }`). The logged-in
+user's **verified** email (Google `email_verified`; the dev-login email) must equal the invited one,
+case-insensitively, else `403` with `"reason": "EMAIL_MISMATCH", "invitedEmail": "c***@example.com"`. Already a
+member: `409`. Expired / already used: `410`. Single use even with concurrent requests (conditional update on
+`status = 'PENDING'`). The new member gets the invited role and account scope.
+
+## Audit log
+`GET /spaces/{spaceId}/audit?limit=50&before={id}` → newest first; `limit` 1–100 (default 50), `before` = id of the
+last entry already shown.
+```json
+[{ "id": 41, "at": "2026-12-07T10:00:00Z", "actor": { "userId": 5, "displayName": "Ana Ejemplo" },
+   "action": "INVITATION_CREATED", "targetType": "INVITATION", "targetId": 7,
+   "summary": "Invitó a c***@example.com como Lector" }]
+```
+`action`: `MEMBER_ROLE_CHANGED`, `MEMBER_PERMISSIONS_CHANGED`, `MEMBER_ACCOUNTS_CHANGED`, `MEMBER_REMOVED`,
+`MEMBER_LEFT`, `INVITATION_CREATED`, `INVITATION_REVOKED`, `INVITATION_ACCEPTED`, `SPACE_RENAMED`,
+`STATEMENT_IMPORTED` (transaction count only), `SCHEDULED_PAYMENT_DELETED`, `TRIP_DELETED` (ids only).
+`summary` is written by the server in Spanish. Entries store metadata only — never amounts, descriptions or full
+emails — and are deleted with the space.
+

@@ -1,5 +1,5 @@
 import { AccessLevel, CurrentUser, Member, MemberUpdate, MyPermissions, ProblemDetail, Section, SpaceRole } from '../models';
-import { DATA_SECTIONS, atLeast, effectiveLevels, normalizeOverrides, outranks } from '../permissions/permission-model';
+import { DATA_SECTIONS, atLeast, effectiveLevels, grantableRoles, normalizeOverrides } from '../permissions/permission-model';
 import { DEMO_USER, DemoMember } from './fixtures';
 
 /** What a space-scoped route needs (ADR 0011): any of `sections` at `level`, or only being a member. */
@@ -20,6 +20,9 @@ export function requirementOf(method: string, path: string): Requirement | undef
       return 'member';
     case 'members':
       return method === 'DELETE' ? 'member' : read ? req('VIEW', 'MEMBERS') : req('EDIT', 'MEMBERS');
+    case 'invitations':
+    case 'audit':
+      return read ? req('VIEW', 'MEMBERS') : req('EDIT', 'MEMBERS');
     case 'accounts':
       return read ? req('VIEW', ...ALL_DATA) : req('EDIT', 'ACCOUNTS');
     case 'assets':
@@ -105,9 +108,10 @@ export class MockMembers {
     const target = this.find(memberId);
     if (!actor || !target) return problem(404, 'Not Found', `Member ${memberId} not found`);
     if (target.role === 'OWNER' && actor.role !== 'OWNER') return problem(403, 'Forbidden', 'Only an owner can change an owner');
+    if (actorId === memberId && actor.role !== 'OWNER') return problem(403, 'Forbidden', 'Only an owner can change their own permissions');
     const role: SpaceRole = body.role ?? target.role;
     if (role !== target.role) {
-      if (outranks(role, actor.role)) return problem(403, 'Forbidden', 'You cannot grant a role above your own');
+      if (!grantableRoles(actor.role, actor.effective).includes(role)) return problem(403, 'Forbidden', `You cannot grant the ${role} role`);
       if (target.role === 'OWNER' && this.owners() <= 1) return problem(409, 'Conflict', 'A space needs at least one owner');
     }
     if (role === 'OWNER') {
@@ -138,6 +142,9 @@ export class MockMembers {
         if (hidden !== undefined) return problem(404, 'Not Found', `Account ${hidden} not found`);
       }
     }
+    const resulting = effectiveLevels(role, normalizeOverrides(role, overrides));
+    const above = actor.role === 'OWNER' ? undefined : (Object.keys(resulting) as Section[]).find((s) => !atLeast(actor.effective[s], resulting[s]));
+    if (above) return problem(403, 'Forbidden', `You cannot leave a member with ${resulting[above]} on ${above}`);
     Object.assign(target, { role, overrides: normalizeOverrides(role, overrides), accountScope: scope, accountIds });
     return { status: 200, body: this.dto(target) };
   }

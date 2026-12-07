@@ -73,6 +73,7 @@ not touch the net worth, a relative who only sees one card, a read-only accounta
   permissions; no cache to invalidate.
 - `PATCH /transactions/{id}` with `createRule` and bulk review with a category also create category rules: that is
   part of `TRANSACTIONS EDIT`, not `BUDGETS`.
-- An `ADMIN` with lowered overrides can still grant the `ADMIN` role (role grants compare roles, overrides compare
-  levels). Acceptable while admins are trusted co-managers; revisit with invitations.
+- An `ADMIN` with lowered overrides could still grant the `ADMIN` role (role grants compared roles, overrides compared
+  levels). Fixed in [ADR 0013](0013-invitations-and-audit.md): a role is grantable only if its defaults are within
+  the granter's effective levels.
 - The frontend hides what the member cannot use, but the backend is the authority.

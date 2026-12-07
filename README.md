@@ -81,6 +81,9 @@ against the bank total, and rolled into budgets and forecasts.
 - **Shared spaces with roles and permissions**: owner, admin, editor and viewer, per-section overrides
   (e.g. a viewer who can mark payments as paid) and members limited to some accounts; managed from
   "Miembros y permisos" ([ADR 0011](docs/adr/0011-roles-and-permissions.md)).
+- **Invitations and history**: invite someone to a shared space by email with a role (and optionally only some
+  accounts); the single-use link is valid 7 days and only works for that verified email. A "Historial" shows who
+  changed members, invitations and data (metadata only).
 - **Mock mode** for the frontend so the UI can be explored without the backend; the public demo adds
   "Ver la demo como…" to see the app as an editor or a viewer of the shared space.
 
@@ -181,6 +184,7 @@ nginx to Row-Level Security), tenancy, permissions, events, domain model and the
 | [0010](docs/adr/0010-spaces-tenancy.md) | Spaces: the tenancy boundary of the data |
 | [0011](docs/adr/0011-roles-and-permissions.md) | Roles and permissions inside a space |
 | [0012](docs/adr/0012-security-hardening.md) | Security hardening: headers, CSP, rate limits, Row-Level Security, sessions, backups |
+| [0013](docs/adr/0013-invitations-and-audit.md) | Invitations (single-use hashed links, verified email) and the audit log |
 
 ## Tech stack
 

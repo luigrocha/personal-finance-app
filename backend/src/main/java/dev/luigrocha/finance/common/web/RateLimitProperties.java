@@ -10,7 +10,8 @@ import org.springframework.validation.annotation.Validated;
  * {@code app.rate-limit.*} (ADR 0012).
  *
  * @param enabled  on by default; {@code application-test.yml} turns it off for the test suite
- * @param auth     login endpoints: {@code /oauth2/authorization/**}, {@code /login/oauth2/**}, {@code /api/v1/auth/**}
+ * @param auth     login endpoints: {@code /oauth2/authorization/**}, {@code /login/oauth2/**}, {@code /api/v1/auth/**},
+ *                 and the invitation links {@code /api/v1/invitations/**} (ADR 0013)
  * @param api      every other {@code /api/**} request
  * @param maxKeys  most clients tracked per limiter (least recently seen dropped first)
  */

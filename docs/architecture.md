@@ -36,7 +36,11 @@ flowchart TB
   space[(space: Space, members, CurrentSpace)]
   user[(user: CurrentUser, login)]
   space --> user
+  invitation --> space & user
+  audit --> invitation & space & statement & schedule & trip & user
 ```
+
+`invitation` (ADR 0013) and `audit` sit on top: nothing depends on them; `audit` only listens to events.
 
 Every data module also depends on `space` (for `CurrentSpace` and the `SpaceCreated` / `SpaceDeleting`
 events); `space` depends only on `user` and `common`.
@@ -52,6 +56,7 @@ events); `space` depends only on `user` and `common`.
 | Repository queries of data modules name `SpaceId` or a space-scoped parent id | No query can read another space's rows |
 | Data modules never call `findById` / `findAll()` / `count()` & co. | Inherited finders ignore the space |
 | Data controllers are mapped under `/api/v1/spaces/{spaceId}` | The membership check only guards that prefix |
+| Exceptions, listed in `UNSCOPED_BY_DESIGN`: `InvitationRepository.findByTokenHash`, `InvitationController` | The invitee is not a member yet: the 256-bit token is the capability (ADR 0013) |
 
 The frontend applies the same idea with ESLint `no-restricted-imports`: a `features/*` folder never
 imports another feature, and `core/` and `shared/` never import features.
@@ -134,6 +139,37 @@ sequenceDiagram
 In the frontend, `PermissionsService` loads `GET /spaces/{id}/me` whenever the active space changes; the nav
 hides sections at `NONE`, `permissionGuard` sends a direct URL to `/`, and pages hide their write actions unless
 the section is at `EDIT`.
+
+## Invitations and audit
+
+A manager of a shared space invites an email with a role ([ADR 0013](adr/0013-invitations-and-audit.md)); the
+`invitation` module stores only the SHA-256 of a 256-bit token and hands the link to the inviter once. The invitee
+opens `/invitacion/{token}` (needs a session, not a membership), and accepting joins the space through
+`MemberService.join`. The `audit` module listens to domain events (`MemberUpdated`, `MemberRemoved`,
+`InvitationCreated/Revoked/Accepted`, `SpaceRenamed`, `StatementImported`, `ScheduledPaymentDeleted`,
+`TripDeleted`) in the publishing transaction and writes metadata-only entries.
+
+```mermaid
+sequenceDiagram
+  participant O as Owner (browser)
+  participant API as Backend
+  participant DB as PostgreSQL
+  participant I as Invitee (browser)
+  O->>API: POST /spaces/{sid}/invitations {email, role}
+  API->>API: MEMBERS EDIT + role grantable + not personal
+  API->>DB: insert space_invitation (sha256(token), expires +7d)
+  API-)DB: audit INVITATION_CREATED (same transaction)
+  API-->>O: 201 {link: /invitacion/{token}} (shown once; optional email after commit)
+  O-->>I: shares the link
+  I->>API: GET /invitations/{token} (session, strict rate limit)
+  API-->>I: preview {spaceName, invitedBy, role, c***@example.com}
+  I->>API: POST /invitations/{token}/accept (CSRF)
+  API->>API: verified email == invited email (else 403)
+  API->>DB: UPDATE … SET status=ACCEPTED WHERE id=? AND status='PENDING' (0 rows → 410)
+  API->>DB: insert space_member (role, account scope)
+  API-)DB: audit INVITATION_ACCEPTED
+  API-->>I: 200 space → SPA reloads spaces, selects it, goes home
+```
 
 ## Events between modules
 

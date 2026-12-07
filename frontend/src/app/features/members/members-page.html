@@ -1,5 +1,11 @@
 <header class="page-header">
   <h1 i18n="@@members.title">Miembros y permisos</h1>
+  @if (canInvite()) {
+    <button mat-flat-button type="button" (click)="invite()" data-testid="invite-button">
+      <mat-icon>person_add</mat-icon>
+      <span i18n="@@invitations.invite">Invitar</span>
+    </button>
+  }
 </header>
 
 <p class="muted intro" i18n="@@members.intro">
@@ -70,5 +76,47 @@
       }
     }
   </ul>
-  <p class="muted hint" i18n="@@members.inviteLater">Pronto podrás invitar a otras personas a este espacio.</p>
+  @if (!isShared()) {
+    <p class="muted hint" i18n="@@members.personalHint">Tu espacio personal no se comparte. Para invitar a alguien, crea un espacio compartido.</p>
+  }
 </section>
+
+@if (isShared()) {
+  <section class="card" aria-labelledby="invitations-title" data-testid="invitations">
+    <h2 id="invitations-title" i18n="@@invitations.pending">Invitaciones pendientes ({{ pending().length }})</h2>
+    <ul class="invitations">
+      @for (i of pending(); track i.id) {
+        <li class="invitation" data-testid="pending-invitation">
+          <div class="who">
+            <span class="name">{{ i.email }}</span>
+            <span class="muted email" i18n="@@invitations.meta">{{ roleLabels[i.role] }} · expira el {{ i.expiresAt | date: 'dd/MM' }}</span>
+          </div>
+          @if (canRevoke(i)) {
+            <button mat-button type="button" (click)="revoke(i)" [attr.data-testid]="'revoke-' + i.id">
+              <mat-icon>link_off</mat-icon>
+              <span i18n="@@invitations.revoke">Revocar</span>
+            </button>
+          }
+        </li>
+      } @empty {
+        <li class="muted" i18n="@@invitations.none">No hay invitaciones pendientes.</li>
+      }
+    </ul>
+    @if (recent().length) {
+      <h3 class="recent-title" i18n="@@invitations.recent">Recientes</h3>
+      <ul class="invitations">
+        @for (i of recent(); track i.id) {
+          <li class="invitation muted" data-testid="recent-invitation">
+            <span class="name">{{ i.email }}</span>
+            <span class="badge">{{ statusLabels[i.status] }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="history-title">
+    <h2 id="history-title" i18n="@@audit.title">Historial</h2>
+    <app-audit-history [reloadKey]="historyKey()" />
+  </section>
+}

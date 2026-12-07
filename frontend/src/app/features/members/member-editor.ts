@@ -5,7 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { AccessLevel, Account, AccountScope, Member, MemberUpdate, Section, SectionLevels, SpaceRole } from '../../core/models';
-import { DATA_SECTIONS, ROLES, ROLE_DEFAULTS, atLeast, effectiveLevels, normalizeOverrides, outranks } from '../../core/permissions/permission-model';
+import { DATA_SECTIONS, ROLES, ROLE_DEFAULTS, atLeast, effectiveLevels, grantableRoles, normalizeOverrides } from '../../core/permissions/permission-model';
 import { SegmentOption, Segmented } from '../../shared/components/segmented/segmented';
 import { LEVEL_LABELS, ROLE_LABELS, SCOPE_LABELS, SECTION_LABELS } from './labels';
 
@@ -131,7 +131,10 @@ export class MemberEditor {
 
   readonly effective = computed(() => effectiveLevels(this.role(), this.overrides()));
 
-  protected readonly roleOptions = computed(() => ROLES.filter((r) => r === this.member().role || !outranks(r, this.actorRole())));
+  protected readonly roleOptions = computed(() => {
+    const grantable = grantableRoles(this.actorRole(), this.actorLevels());
+    return ROLES.filter((r) => r === this.member().role || grantable.includes(r));
+  });
 
   protected readonly scopeOptions = computed<SegmentOption<AccountScope>[]>(() =>
     (['ALL', 'SELECTED'] as AccountScope[])

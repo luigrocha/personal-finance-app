@@ -93,13 +93,18 @@ app:
     # Per client IP, in-memory, refilled continuously (ADR 0012). 429 problem+json + Retry-After when exceeded.
     enabled: ${APP_RATE_LIMIT_ENABLED:true}
     auth:
-      # /oauth2/authorization/**, /login/oauth2/**, /api/v1/auth/**
+      # /oauth2/authorization/**, /login/oauth2/**, /api/v1/auth/**, /api/v1/invitations/** (ADR 0013)
       requests: ${APP_RATE_LIMIT_AUTH:20}
       period: 1m
     api:
       requests: ${APP_RATE_LIMIT_API:300}
       period: 1m
     max-keys: 10000
+  mail:
+    # Also email invitation links (ADR 0013). Needs spring.mail.host (SPRING_MAIL_HOST, _PORT, _USERNAME, _PASSWORD).
+    # Off: the link is only shown to the inviter, who shares it.
+    enabled: ${APP_MAIL_ENABLED:false}
+    from: ${APP_MAIL_FROM:}
   export:
     # When set, the payment register is also written to <dir>/registro_pagos.csv after every create/delete.
     dir: ${APP_EXPORT_DIR:}

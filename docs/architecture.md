@@ -174,6 +174,38 @@ sequenceDiagram
   `/login?returnUrl=…`; `credentialsInterceptor` adds cookies and the XSRF header when the API is on another
   origin (`ng serve`). The demo build answers `/me` and `/auth/providers` from the mock backend (no login).
 
+### Hardening (ADR 0012)
+
+Layers that limit the damage of a bug or an attack ([ADR 0012](adr/0012-security-hardening.md)):
+
+```mermaid
+flowchart LR
+  B[Browser] -->|CSP, HSTS, nosniff…<br/>security-headers.inc| N[nginx]
+  N -->|X-Forwarded-For = $remote_addr| F1[ForwardedHeaderFilter]
+  subgraph Spring Boot
+    F1 --> RL[RateLimitFilter<br/>429 + Retry-After] --> SR[Spring Session JDBC] --> MA[SessionMaxAgeFilter] --> SEC[Spring Security<br/>headers, CSRF, auth] --> I[SpaceAccessInterceptor<br/>membership]
+    I --> S[Services → repositories]
+  end
+  S -->|"checkout: set_config('app.space_id')"| DS[SpaceScopedDataSource] --> PG[(PostgreSQL<br/>RLS policies V11)]
+```
+
+| Measure | Where | Notes |
+|---|---|---|
+| API security headers | `common.config.SecurityHeaders` | HSTS on HTTPS only; JSON-only CSP on `/api/**` |
+| SPA CSP + headers, caching | `frontend/security-headers.inc`, `nginx.conf` | hash for Angular's inline loader; `npm run check:csp` in CI |
+| Rate limiting | `common.web.RateLimitFilter` | per IP; 20/min login endpoints, 300/min API; `app.rate-limit.*` |
+| Session lifetime | `common.web.SessionMaxAgeFilter` | absolute `app.security.session.max-age` (30d) on top of the inactivity timeout |
+| Row-Level Security | Flyway `db/vendor/postgresql/V11`, `space.SpaceScopedDataSource` | narrows space requests to their space; inert for superuser roles (startup warning) |
+| Backups | `scripts/backup.sh`, `scripts/restore.sh` | `pg_dump` → age / openssl, retention `BACKUP_KEEP` |
+| Supply chain | CI `npm audit --omit=dev --audit-level=high`, Dependabot, CodeQL | |
+
+| Env var | Property | Default |
+|---|---|---|
+| `APP_RATE_LIMIT_ENABLED` | `app.rate-limit.enabled` | `true`; `false` in the test profile |
+| `APP_RATE_LIMIT_AUTH` / `APP_RATE_LIMIT_API` | `app.rate-limit.auth.requests` / `.api.requests` (per minute) | `20` / `300` |
+| `SESSION_MAX_AGE` | `app.security.session.max-age` | `30d` |
+| `APP_RLS_ENABLED` | `app.security.rls.enabled` | `true` |
+
 ### Running the login locally
 
 1. Google Cloud console → *APIs & Services* → *Credentials* → *Create credentials* → *OAuth client ID*,

@@ -207,6 +207,52 @@ cd frontend
 npx ng serve --configuration mock
 ```
 
+## Security
+
+- **Login**: Google OIDC done by the backend (BFF); the browser only holds an `HttpOnly`, `Secure`,
+  `SameSite=Lax` session cookie plus a CSRF token ([ADR 0009](docs/adr/0009-login-bff-session.md)).
+- **Spaces**: every data route is `/api/v1/spaces/{spaceId}/…`, membership checked on each request,
+  non-members get 404; ArchUnit fails the build if a query forgets its space ([ADR 0010](docs/adr/0010-spaces-tenancy.md)).
+- **Row-Level Security** in PostgreSQL as a second check: a space-scoped request only sees its space's rows
+  even if a query forgets the filter. Needs a non-superuser database role to be active
+  ([ADR 0012](docs/adr/0012-security-hardening.md)).
+- **Headers**: strict Content-Security-Policy for the SPA (verified in headless Chrome by `npm run check:csp`),
+  HSTS over HTTPS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, no framing.
+- **Rate limiting**: 20 requests/min per IP on the login endpoints, 300/min on the API (`429` + `Retry-After`).
+- **Sessions**: new id on login, 30-day inactivity timeout and 30-day absolute lifetime, logout deletes the
+  session server side.
+- **Backups**: encrypted with age or openssl, see below.
+- **Supply chain**: `npm audit` (high/critical fail CI), Dependabot, CodeQL.
+
+## Backups
+
+`scripts/backup.sh` writes an encrypted, compressed `pg_dump` to `./backups/` (git-ignored) and keeps the
+newest 14. It never writes an unencrypted dump to disk.
+
+```bash
+# Recommended: age (https://age-encryption.org). Keep the private key OFF this machine.
+age-keygen -o ~/finance-backup.key          # once; prints the public key (age1…)
+BACKUP_AGE_RECIPIENT=age1… scripts/backup.sh
+
+# Without age: openssl AES-256 + PBKDF2, passphrase read from a file (never on the command line)
+BACKUP_PASSPHRASE_FILE=~/.finance-backup-pass scripts/backup.sh
+
+# Restore (stop the backend first; asks for confirmation, single transaction)
+docker compose stop backend
+BACKUP_AGE_IDENTITY=~/finance-backup.key scripts/restore.sh backups/finance-20260101T030000Z.dump.age
+docker compose start backend
+```
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `DATABASE_URL` | dump/restore this database with local `pg_dump`/`pg_restore` | the compose `db` service |
+| `BACKUP_DIR` | where backups go | `./backups` |
+| `BACKUP_KEEP` | how many backups to keep | `14` |
+| `BACKUP_AGE_RECIPIENT` / `BACKUP_AGE_IDENTITY` | age public key (backup) / private key file (restore) | |
+| `BACKUP_PASSPHRASE_FILE` | passphrase file for openssl (backup and restore) | |
+
+Schedule it with cron or a systemd timer and copy `backups/` to another machine or cloud storage.
+
 ## API documentation
 
 - Interactive docs: **Swagger UI** at `/swagger-ui.html` (OpenAPI JSON at `/v3/api-docs`).
@@ -239,8 +285,9 @@ make frontend-test    # ng lint + ng test (Vitest, headless)
 make samples          # regenerate the synthetic PDFs (requires python3 + reportlab)
 ```
 
-CI (GitHub Actions) runs both test suites on every push and pull request to `main`, then builds
-both Docker images. CodeQL scans Java and TypeScript weekly and on PRs.
+CI (GitHub Actions) runs both test suites on every push and pull request to `main` (the backend also on
+PostgreSQL with Row-Level Security enforced), audits production npm dependencies, checks the CSP in headless
+Chrome, then builds both Docker images. CodeQL scans Java and TypeScript weekly and on PRs.
 
 ## Roadmap
 

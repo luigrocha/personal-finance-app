@@ -14,7 +14,8 @@
     "extract-i18n": "ng extract-i18n --output-path src/locale",
     "build:demo": "ng build --configuration demo",
     "e2e": "playwright test",
-    "check:icons": "node scripts/check-icons.mjs"
+    "check:icons": "node scripts/check-icons.mjs",
+    "check:csp": "node scripts/check-csp.mjs"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

@@ -129,9 +129,13 @@ Requirements: Docker with Compose v2.
 ```bash
 git clone https://github.com/luigrocha/personal-finance-app.git
 cd personal-finance-app
-cp .env.example .env          # set POSTGRES_PASSWORD
+cp .env.example .env          # set POSTGRES_PASSWORD, GOOGLE_CLIENT_ID/SECRET, APP_OWNER_EMAIL
 docker compose up --build     # or: make up
 ```
+
+The stack requires a login with Google (see [Login with Google](#login-with-google)). For a private,
+single-user setup without login use `docker compose -f docker-compose.yml -f docker-compose.local.yml up`
+(`APP_SECURITY_MODE=permit-all`, ports bound to 127.0.0.1).
 
 | Service | URL |
 |---------|-----|
@@ -156,10 +160,41 @@ docker compose -f docker-compose.dev.yml up -d      # or: make dev-db
 cd backend
 mvn spring-boot:run -Dspring-boot.run.profiles=dev    # or ./mvnw if the wrapper is present
 
-# 3. Frontend (http://localhost:4200, proxies /api to :8080)
+# 3. Frontend (http://localhost:4200, calls the API on :8080 with cookies)
 cd frontend
 npm ci
 npm start
+```
+
+The `dev` profile has no login (`permit-all`: you are the demo user). To try the login locally start the
+backend with `APP_SECURITY_MODE=dev-login` (log in with any email, no password) or with
+`APP_SECURITY_MODE=oauth` and a Google client (below). The SPA on :4200 talks to :8080 with cookies.
+
+### Login with Google
+
+The backend does the OIDC login and keeps the session in an `HttpOnly` cookie
+([ADR 0009](docs/adr/0009-login-bff-session.md)).
+
+1. [Google Cloud console](https://console.cloud.google.com/apis/credentials) → *Create credentials* →
+   *OAuth client ID* → **Web application** (set up the consent screen first; add yourself as a test user).
+2. Authorized redirect URIs:
+   - `http://localhost:8080/login/oauth2/code/google` — backend on your machine (`./mvnw spring-boot:run`, port `PORT`, default 8080)
+   - `http://localhost:8081/login/oauth2/code/google` — Docker Compose (nginx on `FRONTEND_PORT`, same origin as the app)
+3. Put the values in `.env` (Compose) or export them (never commit them):
+
+| Env var | Meaning |
+|---------|---------|
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth client from step 1 |
+| `APP_SECURITY_MODE` | `oauth` (default), `dev-login` (local only, refused in prod) or `permit-all` (no login) |
+| `APP_OWNER_EMAIL` | your Google email: on your first login it takes over the existing data (user 1) |
+| `APP_FRONTEND_URL` | where to go after login: `http://localhost:4200` (ng serve) or `http://localhost:8081` (Compose) |
+| `SESSION_TIMEOUT` | inactivity timeout, default `30d` |
+| `SESSION_COOKIE_SECURE` | `true` by default; browsers accept it on `localhost`, elsewhere use HTTPS |
+
+```bash
+cd backend
+GOOGLE_CLIENT_ID=… GOOGLE_CLIENT_SECRET=… APP_SECURITY_MODE=oauth APP_OWNER_EMAIL=you@example.com \
+  ./mvnw spring-boot:run
 ```
 
 **Frontend without backend (mock mode)**: serves the UI with in-memory fake data.
@@ -206,7 +241,7 @@ both Docker images. CodeQL scans Java and TypeScript weekly and on PRs.
 
 ## Roadmap
 
-- [ ] OAuth2 login with Google (Spring Security is already in place)
+- [x] Login with Google (backend-for-frontend, session cookie — ADR 0009)
 - [ ] Open Finance Brasil integration to pull transactions without PDFs
 - [ ] Email ingestion of statements (forward the bank e-mail, get it imported)
 - [ ] Multi-user / household support (shared expenses with a partner)

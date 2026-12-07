@@ -1,0 +1,158 @@
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { API_BASE_URL } from '../config/api-base-url';
+import { CurrentUser } from '../models';
+import { authGuard } from './auth.guard';
+import { authInterceptor, credentialsInterceptor } from './auth.interceptor';
+import { AuthService } from './auth.service';
+import { initials } from './initials';
+
+const USER: CurrentUser = { id: 7, name: 'Ana Example', email: 'ana@example.com', displayName: 'Ana Example', avatarUrl: null, baseCurrency: 'BRL' };
+const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+function setup(baseUrl = '/api/v1') {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideHttpClient(withInterceptors([credentialsInterceptor, authInterceptor])),
+      provideHttpClientTesting(),
+      { provide: API_BASE_URL, useValue: baseUrl },
+    ],
+  });
+  return { http: TestBed.inject(HttpTestingController), auth: TestBed.inject(AuthService) };
+}
+
+function runGuard(url: string): Promise<boolean | UrlTree> {
+  return TestBed.runInInjectionContext(
+    () => authGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot) as Promise<boolean | UrlTree>,
+  );
+}
+
+describe('AuthService', () => {
+  afterEach(() => sessionStorage.clear());
+
+  it('is authenticated when /me answers, with one request for concurrent checks', async () => {
+    const { http, auth } = setup();
+    const a = auth.check();
+    const b = auth.check();
+    http.expectOne('/api/v1/me').flush(USER);
+    expect(await a).toEqual(USER);
+    expect(await b).toEqual(USER);
+    expect(auth.user()?.email).toBe('ana@example.com');
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('is anonymous on 401, and unknown when the server cannot be reached', async () => {
+    const { http, auth } = setup();
+    const offline = auth.check();
+    http.expectOne('/api/v1/me').error(new ProgressEvent('error'), { status: 0 });
+    expect(await offline).toBeNull();
+    expect(auth.isAnonymous()).toBe(false);
+
+    const denied = auth.check();
+    http.expectOne('/api/v1/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    expect(await denied).toBeNull();
+    expect(auth.isAnonymous()).toBe(true);
+  });
+
+  it('logs out on the server and forgets the user', async () => {
+    const { http, auth } = setup();
+    const check = auth.check();
+    http.expectOne('/api/v1/me').flush(USER);
+    await check;
+    const done = auth.logout();
+    const req = http.expectOne('/api/v1/auth/logout');
+    expect(req.request.method).toBe('POST');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await done;
+    expect(auth.user()).toBeNull();
+    expect(auth.isAnonymous()).toBe(true);
+  });
+
+  it('dev login stores the user', async () => {
+    const { http, auth } = setup();
+    const login = firstValueFrom(auth.devLogin('ana@example.com'));
+    const req = http.expectOne('/api/v1/auth/dev-login');
+    expect(req.request.body).toEqual({ email: 'ana@example.com' });
+    req.flush(USER);
+    await login;
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('remembers only in-app return URLs, once', () => {
+    const { auth } = setup();
+    auth.rememberReturnUrl('/metas?x=1');
+    expect(auth.consumeReturnUrl()).toBe('/metas?x=1');
+    expect(auth.consumeReturnUrl()).toBeNull();
+    auth.rememberReturnUrl('https://evil.example/');
+    expect(auth.consumeReturnUrl()).toBeNull();
+  });
+});
+
+describe('authGuard', () => {
+  afterEach(() => sessionStorage.clear());
+
+  it('lets a logged-in user through', async () => {
+    const { http } = setup();
+    const result = runGuard('/metas');
+    http.expectOne('/api/v1/me').flush(USER);
+    expect(await result).toBe(true);
+  });
+
+  it('sends an anonymous user to /login with the return URL', async () => {
+    const { http } = setup();
+    const result = runGuard('/metas');
+    http.expectOne('/api/v1/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    expect(TestBed.inject(Router).serializeUrl((await result) as UrlTree)).toBe('/login?returnUrl=%2Fmetas');
+  });
+
+  it('resumes the URL saved before the Google redirect', async () => {
+    const { http, auth } = setup();
+    auth.rememberReturnUrl('/viajes');
+    const result = runGuard('/');
+    http.expectOne('/api/v1/me').flush(USER);
+    expect(TestBed.inject(Router).serializeUrl((await result) as UrlTree)).toBe('/viajes');
+  });
+});
+
+describe('auth interceptors', () => {
+  it('a 401 from the API goes to /login keeping the current URL', async () => {
+    const { http, auth } = setup();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    TestBed.inject(HttpClient).get('/api/v1/goals').subscribe({ error: () => undefined });
+    http.expectOne('/api/v1/goals').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await tick();
+    expect(auth.isAnonymous()).toBe(true);
+    expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: {} });
+  });
+
+  it('cross-origin dev API: sends cookies and the XSRF header on writes', () => {
+    document.cookie = 'XSRF-TOKEN=abc123; path=/';
+    const { http } = setup('http://localhost:8080/api/v1');
+    const client = TestBed.inject(HttpClient);
+    client.get('http://localhost:8080/api/v1/goals').subscribe();
+    client.post('http://localhost:8080/api/v1/goals', {}).subscribe();
+    client.get('https://other.example/x').subscribe();
+
+    const get = http.expectOne((r) => r.method === 'GET' && r.url === 'http://localhost:8080/api/v1/goals');
+    expect(get.request.withCredentials).toBe(true);
+    expect(get.request.headers.has('X-XSRF-TOKEN')).toBe(false);
+    const post = http.expectOne((r) => r.method === 'POST');
+    expect(post.request.withCredentials).toBe(true);
+    expect(post.request.headers.get('X-XSRF-TOKEN')).toBe('abc123');
+    expect(http.expectOne('https://other.example/x').request.withCredentials).toBe(false);
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+  });
+});
+
+describe('initials', () => {
+  it('uses the first and last words, or the email user', () => {
+    expect(initials('Ana María Example')).toBe('AE');
+    expect(initials('eva@example.com')).toBe('E');
+    expect(initials('')).toBe('?');
+  });
+});

@@ -11,6 +11,7 @@ RUN npm run build -- --configuration production
 # ---- Runtime stage -----------------------------------------------------------
 FROM nginx:1.31-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY backend-proxy.inc /etc/nginx/conf.d/backend-proxy.inc
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1/healthz || exit 1

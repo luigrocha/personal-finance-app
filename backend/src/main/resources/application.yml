@@ -24,11 +24,27 @@ spring:
       max-request-size: 10MB
   jackson:
     default-property-inclusion: always
+  session:
+    # Sessions live in PostgreSQL (Spring Session JDBC); Flyway V8 creates the tables.
+    jdbc:
+      initialize-schema: never
+    timeout: ${SESSION_TIMEOUT:30d}
 
 server:
   port: ${PORT:8080}
   error:
     include-stacktrace: never
+  # Behind nginx (same origin as the SPA): build the OAuth redirect URI from X-Forwarded-Host/Proto.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:framework}
+  servlet:
+    session:
+      # Session timeout after inactivity (Spring Session uses spring.session.timeout, same value).
+      timeout: ${SESSION_TIMEOUT:30d}
+      cookie:
+        name: SESSION
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:true}
+        same-site: lax
 
 management:
   endpoints:
@@ -48,12 +64,23 @@ springdoc:
 
 app:
   demo-user-id: 1
+  # Where the browser lands after a successful login (the SPA).
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:4200}
+  environment: ${APP_ENVIRONMENT:local}
+  bootstrap:
+    # On first Google login, this (verified) email takes over the existing data of demo-user-id.
+    owner-email: ${APP_OWNER_EMAIL:}
   fx:
     usd: ${APP_FX_USD:5.05}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:4200}
   security:
-    permit-all: ${APP_SECURITY_PERMIT_ALL:false}
+    # permit-all | oauth | dev-login (ADR 0009)
+    mode: ${APP_SECURITY_MODE:oauth}
+    google:
+      # Never commit these: environment variables only.
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
   export:
     # When set, the payment register is also written to <dir>/registro_pagos.csv after every create/delete.
     dir: ${APP_EXPORT_DIR:}
@@ -72,9 +99,16 @@ spring:
     console:
       enabled: true
       path: /h2-console
+server:
+  servlet:
+    session:
+      cookie:
+        # http://localhost: Chrome accepts Secure cookies on localhost, other browsers may not.
+        secure: ${SESSION_COOKIE_SECURE:false}
 app:
   security:
-    permit-all: true
+    # Default: no login (demo user). APP_SECURITY_MODE=dev-login or oauth to try the login locally.
+    mode: ${APP_SECURITY_MODE:permit-all}
 
 ---
 # Production: PostgreSQL configured exclusively through environment variables.
@@ -89,6 +123,8 @@ spring:
   h2:
     console:
       enabled: false
+app:
+  environment: prod
 springdoc:
   swagger-ui:
     enabled: ${SWAGGER_ENABLED:false}

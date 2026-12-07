@@ -18,7 +18,11 @@ public class UserService {
     /** Profile of the authenticated user. */
     @Transactional(readOnly = true)
     public MeResponse me() {
-        Long id = currentUser.id();
+        return profile(currentUser.id());
+    }
+
+    @Transactional(readOnly = true)
+    public MeResponse profile(Long id) {
         return users.findById(id).map(MeResponse::from).orElseThrow(() -> new NotFoundException("User", id));
     }
 }

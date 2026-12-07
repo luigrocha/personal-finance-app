@@ -15,7 +15,14 @@ import {
   StatementSummary,
 } from '../models';
 
-export const DEMO_USER: CurrentUser = { id: 1, name: 'Demo User', baseCurrency: 'BRL' };
+export const DEMO_USER: CurrentUser = {
+  id: 1,
+  name: 'Demo User',
+  email: 'demo@example.com',
+  displayName: 'Demo User',
+  avatarUrl: null,
+  baseCurrency: 'BRL',
+};
 
 export const DEMO_FX_USD = 5.05;
 

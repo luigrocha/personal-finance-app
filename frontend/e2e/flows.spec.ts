@@ -120,3 +120,19 @@ test('mobile: "Más" opens the full menu', async ({ page, isMobile }) => {
   await expect(menu).toBeHidden();
   await expect(page).toHaveURL(/\/viajes$/);
 });
+
+test('demo account menu: no real login, "Salir" shows the demo note and "Entrar a la demo" comes back', async ({ page }) => {
+  await page.goto('/metas');
+  await expect(page.getByRole('heading', { name: 'Metas de ahorro' })).toBeVisible();
+  await page.getByTestId('user-menu').click(); // loads the menu chunk and opens it
+  await expect(page.getByTestId('user-menu-who')).toContainText('Demo User');
+  await expect(page.getByTestId('user-menu-who')).toContainText('demo@example.com');
+  await page.getByTestId('logout').click();
+
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByTestId('demo-note')).toHaveText('Demo: datos de ejemplo, sin login real');
+  await expect(page.getByTestId('login-google')).toHaveCount(0);
+  await page.getByTestId('enter-demo').click();
+  await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible();
+  await expect(page.getByTestId('user-menu')).toBeVisible();
+});

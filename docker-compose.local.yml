@@ -8,7 +8,7 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
   backend:
     environment:
-      APP_SECURITY_PERMIT_ALL: "true"
+      APP_SECURITY_MODE: permit-all
       # Payment register export (e.g. a Google Drive for desktop folder) — see scripts/local-up.sh
       APP_EXPORT_DIR: /export
     volumes:

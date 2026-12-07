@@ -2,7 +2,7 @@
 
 Shared contract between `backend/` (Spring Boot) and `frontend/` (Angular). Base path: `/api/v1`. JSON, camelCase. Money as decimal numbers with 2 decimals; currency as ISO code (`BRL`, `USD`). Dates `YYYY-MM-DD`.
 
-Auth: for the MVP a single demo user. The backend exposes `GET /api/v1/me` → `{ "id": 1, "name": "Demo User", "baseCurrency": "BRL" }`. Security is prepared (Spring Security) but `dev` profile permits all. OAuth2 (Google) is a later step (see docs/adr).
+Auth: session cookie after a login with Google, see [Auth (v1.7)](#auth-v17) and ADR 0009.
 
 ## Accounts
 `GET /accounts` → `Account[]`
@@ -221,3 +221,45 @@ A payment record says that a scheduled payment was paid (or an income received) 
 - `GET /trips/{id}/expenses` → `[ { "id", "lineId", "lineName", "date", "description", "amount" } ]`, newest first.
 - `POST /trips/{id}/expenses` body `{ "lineId", "date", "description", "amount" }` → the updated `Trip`. A line of another trip → `400`.
 - `DELETE /trips/{id}/expenses/{expenseId}` → the updated `Trip`.
+
+## Auth (v1.7)
+
+Login with Google done by the backend (ADR 0009). The browser only holds two cookies: `SESSION`
+(`HttpOnly; Secure; SameSite=Lax`, the server session) and `XSRF-TOKEN` (readable, the CSRF token). Every
+`POST/PUT/PATCH/DELETE` must send the token back in the `X-XSRF-TOKEN` header, otherwise `403`
+problem+json. Without a session every `/api/**` endpoint (except `GET /auth/providers`) answers
+`401 application/problem+json` — never a redirect:
+```json
+{ "type": "https://personal-finance.luigrocha.dev/problems/unauthorized", "title": "Unauthorized", "status": 401, "detail": "Authentication required" }
+```
+
+`GET /auth/providers` (public) → login methods the server offers:
+```json
+{ "google": true, "devLogin": false, "demo": false }
+```
+`demo: true` means there is no real login (backend in `permit-all` mode, or the static demo): every request
+is the demo user.
+
+`GET /oauth2/authorization/google` (outside `/api`, a full-page navigation) → `302` to Google. Google
+redirects to `/login/oauth2/code/google`; on success the backend creates the session and redirects to
+`app.frontend-url` (`/`), on failure to `<frontend>/login?error=oauth`.
+
+`GET /me` → the logged-in user
+```json
+{ "id": 1, "name": "Demo User", "email": "you@example.com", "displayName": "Ana Example",
+  "avatarUrl": "https://lh3.googleusercontent.com/…", "baseCurrency": "BRL" }
+```
+`displayName` falls back to `name`; `email` and `avatarUrl` may be `null`.
+
+`POST /auth/logout` (CSRF header required) → `204`; the session is invalidated and `SESSION` / `XSRF-TOKEN`
+are deleted. Without a session it is also `204`.
+
+`POST /auth/dev-login` — **only with `app.security.mode=dev-login`** (local development / E2E; the backend
+refuses to start with it in production; otherwise the endpoint does not exist). Body `{ "email": "ana@example.com" }`
+→ `200` `Me` and a new session; logs in as the user with that email or creates it. `400` invalid email,
+`403` missing CSRF header.
+
+First login of a Google account: the user linked to its `sub`; else, if the verified email equals
+`app.bootstrap.owner-email`, the existing user `app.demo-user-id` (the owner keeps his data); else a new user
+(event `UserSignedUp`).
+

@@ -7,7 +7,7 @@ spring:
     banner-mode: off
 app:
   security:
-    permit-all: true
+    mode: permit-all
 logging:
   level:
     root: WARN

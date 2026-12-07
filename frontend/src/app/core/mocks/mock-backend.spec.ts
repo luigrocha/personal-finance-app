@@ -13,9 +13,22 @@ describe('MockBackend', () => {
   });
 
   it('only exposes synthetic demo data', () => {
-    expect(get('/me').body).toEqual({ id: 1, name: 'Demo User', baseCurrency: 'BRL' });
+    expect(get('/me').body).toEqual({
+      id: 1,
+      name: 'Demo User',
+      email: 'demo@example.com',
+      displayName: 'Demo User',
+      avatarUrl: null,
+      baseCurrency: 'BRL',
+    });
     const accounts = get('/accounts').body as { name: string }[];
     expect(accounts.filter((a) => a.name.includes('4000')).every((a) => a.name.includes('4000 XXXX XXXX 0000'))).toBe(true);
+  });
+
+  it('has no real login: the demo user is always logged in, logout is a no-op', () => {
+    expect(get('/auth/providers').body).toEqual({ google: false, devLogin: false, demo: true });
+    expect(backend.handle({ method: 'POST', path: '/auth/logout', params: {}, body: null }).status).toBe(204);
+    expect(get('/me').status).toBe(200);
   });
 
   it('derives a consistent month summary', () => {

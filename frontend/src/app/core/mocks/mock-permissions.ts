@@ -1,4 +1,4 @@
-import { AccessLevel, Member, MemberUpdate, MyPermissions, ProblemDetail, Section, SpaceRole } from '../models';
+import { AccessLevel, CurrentUser, Member, MemberUpdate, MyPermissions, ProblemDetail, Section, SpaceRole } from '../models';
 import { DATA_SECTIONS, atLeast, effectiveLevels, normalizeOverrides, outranks } from '../permissions/permission-model';
 import { DEMO_USER, DemoMember } from './fixtures';
 
@@ -67,10 +67,10 @@ export class MockMembers {
     this.nextId = spaceId * 100 + 50;
   }
 
-  /** A new space: the demo user as its only OWNER. */
-  static ownedByDemoUser(spaceId: number): MockMembers {
+  /** A new space: its creator (the demo user by default) as its only OWNER. */
+  static ownedByDemoUser(spaceId: number, user: CurrentUser = DEMO_USER): MockMembers {
     return new MockMembers(
-      [{ memberId: spaceId * 100, userId: DEMO_USER.id, displayName: DEMO_USER.displayName, email: DEMO_USER.email ?? '', role: 'OWNER', overrides: {}, accountScope: 'ALL', accountIds: [] }],
+      [{ memberId: spaceId * 100, userId: user.id, displayName: user.displayName, email: user.email ?? '', role: 'OWNER', overrides: {}, accountScope: 'ALL', accountIds: [] }],
       spaceId,
     );
   }

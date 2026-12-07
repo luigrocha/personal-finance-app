@@ -56,6 +56,38 @@ events); `space` depends only on `user` and `common`.
 The frontend applies the same idea with ESLint `no-restricted-imports`: a `features/*` folder never
 imports another feature, and `core/` and `shared/` never import features.
 
+## Security & multi-user (overview)
+
+One request crosses every layer below; each one can stop it on its own, so a bug in one layer is not a leak.
+Details live in the sections that follow and in the ADRs: login and session ([ADR 0009](adr/0009-login-bff-session.md),
+[Security](#security)), spaces ([ADR 0010](adr/0010-spaces-tenancy.md), [Tenancy](#tenancy-spaces)), roles and
+permissions ([ADR 0011](adr/0011-roles-and-permissions.md), [Permissions](#permissions)) and hardening
+([ADR 0012](adr/0012-security-hardening.md), [Hardening](#hardening-adr-0012)).
+
+```mermaid
+flowchart LR
+  B["Browser (SPA)<br/>HttpOnly session cookie<br/>+ XSRF token"] --> N["nginx<br/>CSP, HSTS, nosniff…"]
+  N --> SS["Spring Security<br/>session, CSRF,<br/>rate limit (429)"]
+  SS --> SA["SpaceAccessInterceptor<br/>not a member → 404"]
+  SA --> PI["PermissionInterceptor<br/>below @RequiresPermission → 403"]
+  PI --> SV["Service<br/>visible accounts only"]
+  SV --> PG[("PostgreSQL<br/>Row-Level Security<br/>per space")]
+```
+
+| Layer | Stops | Checked by |
+|---|---|---|
+| nginx | script injection, framing, sniffing | `npm run check:csp` (headless Chrome) |
+| Spring Security | no session (401), missing CSRF token (403), floods (429) | integration tests |
+| `SpaceAccessInterceptor` | another user's space (404: existence never leaks) | ArchUnit: every space query is scoped |
+| `PermissionInterceptor` | a section below the required level (403) | ArchUnit: every handler declares a permission |
+| Services | accounts the member may not see (filtered reads, 404 on writes) | permission tests per role |
+| PostgreSQL RLS | a query that forgot its space filter | CI job on PostgreSQL with a non-superuser role |
+
+The public demo runs the same rules in the browser: the mock backend applies the route table of ADR 0011 and
+the visible-account filter, and "Ver la demo como…" (Dueño / Editor / Lector) shows them from another member's
+seat (`frontend/src/app/core/demo`, wired only in the `mock` and `demo` builds through
+`environments/demo-hooks.ts`).
+
 ## Tenancy: spaces
 
 The **space** is the boundary of the data ([ADR 0010](adr/0010-spaces-tenancy.md)). Each data row has a

@@ -12,6 +12,40 @@
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+A full-stack portfolio project built like a product: an Angular PWA and a Spring Boot modular monolith on
+PostgreSQL that import bank statement PDFs, categorize and reconcile them, and turn them into budgets, a payments
+calendar, a cash projection and savings goals, shared with the people you choose. Every layer is tested and
+guarded in CI, from ArchUnit rules to Playwright, Lighthouse and a CSP check in headless Chrome.
+
+**Live demo: [luigrocha.github.io/personal-finance-app](https://luigrocha.github.io/personal-finance-app/)**
+(synthetic data, runs entirely in your browser).
+
+### What's inside
+
+- **PDF import pipeline** for three banks (strategy pattern), regex rules engine and statement reconciliation.
+- **Google login (BFF)**: the backend runs the OIDC flow; the browser only holds an `HttpOnly` session cookie and
+  a CSRF token, never a token ([ADR 0009](docs/adr/0009-login-bff-session.md)).
+- **Multi-user spaces**: a personal space per user plus shared ones, with roles (owner, admin, editor, viewer),
+  per-section permissions and members limited to some accounts ([ADR 0010](docs/adr/0010-spaces-tenancy.md),
+  [ADR 0011](docs/adr/0011-roles-and-permissions.md)).
+- **Security hardening**: strict CSP and security headers, rate limiting, PostgreSQL Row-Level Security as a
+  second tenancy check, absolute session lifetime, encrypted backups ([ADR 0012](docs/adr/0012-security-hardening.md)).
+- **Architecture tests**: ArchUnit fails the build on module cycles, unscoped queries or a handler without a
+  declared permission; ESLint forbids imports between frontend features ([ADR 0005](docs/adr/0005-modular-monolith-enforced-rules.md)).
+- **Fast, accessible PWA**: Angular signals and standalone components, lazy routes, a performance budget
+  ([ADR 0008](docs/adr/0008-frontend-performance-budget.md)) and Lighthouse CI on every push.
+
+> **Try the demo as three different people** (menu of the avatar, or "Entrar a la demo como…" on the login page):
+>
+> | Persona | Role in "Casa (compartido)" | What to look at |
+> |---|---|---|
+> | **Dueño** — Demo User | Owner of both spaces | Switch space (Personal ↔ Casa), open **Miembros** and change what others can do |
+> | **Editor** — Ana Ejemplo | Editor, sees only "Cuenta conjunta Demo" | Movimientos, the month and recurring charges only show her account; no Miembros |
+> | **Lector** — Bruno Ejemplo | Viewer, with *Pagos* raised to edit | Every page is read-only and Importar is hidden, yet he can mark a payment as paid |
+>
+> A banner shows who you are viewing as, with "Volver a Dueño". The mock backend applies the same permission
+> table and account filter as the real API.
+
 ## Why
 
 I live in Brazil and also have income in Ecuador. My month was spread across three credit cards
@@ -47,30 +81,44 @@ against the bank total, and rolled into budgets and forecasts.
 - **Shared spaces with roles and permissions**: owner, admin, editor and viewer, per-section overrides
   (e.g. a viewer who can mark payments as paid) and members limited to some accounts; managed from
   "Miembros y permisos" ([ADR 0011](docs/adr/0011-roles-and-permissions.md)).
-- **Mock mode** for the frontend so the UI can be explored without the backend.
+- **Mock mode** for the frontend so the UI can be explored without the backend; the public demo adds
+  "Ver la demo como…" to see the app as an editor or a viewer of the shared space.
 
 ## Live demo
 
-**[luigrocha.github.io/personal-finance-app](https://luigrocha.github.io/personal-finance-app/)** — the Angular PWA running in mock mode with synthetic data (no backend, nothing leaves your browser). Try importing one of the [sample statements](samples/).
+**[luigrocha.github.io/personal-finance-app](https://luigrocha.github.io/personal-finance-app/)** — the Angular PWA running in mock mode with synthetic data (no backend, nothing leaves your browser). Try importing one of the [sample statements](samples/), switching between the personal and the shared space, and viewing the demo as Ana (editor) or Bruno (viewer), see [What's inside](#whats-inside).
 
 ![Demo: review inbox, bulk confirm with a learned rule, savings goals](docs/screenshots/demo-flow.gif)
 
 ## Quality gates
 
-Every push runs, in GitHub Actions: backend tests (JUnit + JaCoCo), frontend unit tests (Vitest), lint,
-**end-to-end tests** with Playwright on desktop and mobile (review inbox, mark as paid, goals), and
-**Lighthouse CI** on the demo build, which fails the build if accessibility, best practices or SEO drop
-below 95 or the layout shift goes over 0.1.
+Every push runs, in GitHub Actions:
+
+| Job | What it checks |
+|---|---|
+| Backend | `mvn verify`: JUnit + JaCoCo, parser tests with the sample PDFs, integration tests (H2), permission matrix per role, ArchUnit |
+| Backend on PostgreSQL | the test suite on PostgreSQL 16 with a non-superuser role, so Row-Level Security is enforced |
+| Frontend | ESLint + icon-subset check, Vitest unit tests, `npm audit --omit=dev --audit-level=high`, production build, **`npm run check:csp`** (the built app runs in headless Chrome under the real CSP with no violations) |
+| End-to-end | Playwright on desktop and mobile against the mock build: review inbox, mark as paid, goals, spaces, members and the demo personas |
+| Lighthouse CI | demo build: accessibility, best practices and SEO ≥ 95, layout shift ≤ 0.1 (performance is a warning) |
+| Docker | both images build |
+
+CodeQL scans Java and TypeScript weekly and on pull requests; Dependabot keeps dependencies current.
 
 **Architecture is tested too**: ArchUnit rules in `mvn verify` reject package cycles, cross-module
-repository access and controllers that leak entities; ESLint rejects imports between frontend features
-([ADR 0005](docs/adr/0005-modular-monolith-enforced-rules.md)).
+repository access, controllers that leak entities, data queries that do not name their space and space-scoped
+handlers without a `@RequiresPermission` / `@RequiresMembership`; ESLint rejects imports between frontend features
+([ADR 0005](docs/adr/0005-modular-monolith-enforced-rules.md), [ADR 0011](docs/adr/0011-roles-and-permissions.md)).
 
 ## Screenshots
 
-All data shown is synthetic (mock mode: `npm run start:mock`).
+All data shown is synthetic: taken from the demo build (`npm run build:demo`, same as `npm run start:mock`).
 
 ![Dashboard](docs/screenshots/dashboard-dark.png)
+
+| Members and permissions (shared space) | Viewing the demo as Bruno (viewer) |
+|---|---|
+| ![Members and per-section permissions](docs/screenshots/members-dark.png) | ![Persona banner: viewing as Bruno Ejemplo, read-only pages](docs/screenshots/persona-viewer-dark.png) |
 
 | Mobile (PWA) | Transactions on mobile |
 |---|---|
@@ -113,15 +161,33 @@ flowchart LR
     API --> SVC --> DB
 ```
 
-More detail: [docs/architecture.md](docs/architecture.md) (modules, events, domain model, import sequence) and the
-[Architecture Decision Records](docs/adr/).
+More detail in [docs/architecture.md](docs/architecture.md): modules, the
+[security and multi-user overview](docs/architecture.md#security--multi-user-overview) (the path of a request from
+nginx to Row-Level Security), tenancy, permissions, events, domain model and the import sequence.
+
+### Architecture Decision Records
+
+| # | Decision |
+|---|---|
+| [0001](docs/adr/0001-monorepo-angular-spring.md) | Monorepo with Angular frontend and Spring Boot backend |
+| [0002](docs/adr/0002-pdf-parsing-strategy-pattern.md) | Strategy pattern for bank statement PDF parsing |
+| [0003](docs/adr/0003-postgres-flyway.md) | PostgreSQL with Flyway migrations |
+| [0004](docs/adr/0004-pwa-instead-of-native-app.md) | Progressive Web App instead of a native mobile app |
+| [0005](docs/adr/0005-modular-monolith-enforced-rules.md) | Modular monolith with rules enforced by the build |
+| [0006](docs/adr/0006-domain-events-and-ports.md) | Domain events and ports between modules |
+| [0007](docs/adr/0007-recurring-charge-detection.md) | Detecting recurring charges with a simple statistical rule |
+| [0008](docs/adr/0008-frontend-performance-budget.md) | Frontend performance budget |
+| [0009](docs/adr/0009-login-bff-session.md) | Login with Google done by the backend (BFF), session cookie |
+| [0010](docs/adr/0010-spaces-tenancy.md) | Spaces: the tenancy boundary of the data |
+| [0011](docs/adr/0011-roles-and-permissions.md) | Roles and permissions inside a space |
+| [0012](docs/adr/0012-security-hardening.md) | Security hardening: headers, CSP, rate limits, Row-Level Security, sessions, backups |
 
 ## Tech stack
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | Angular (standalone components, signals), Angular Material, ngx-echarts, Service Worker (PWA), Vitest |
-| Backend | Java 21, Spring Boot 3 (Web, Data JPA, Validation, Security), Apache PDFBox, springdoc-openapi, JUnit 5 |
+| Frontend | Angular (standalone components, signals), Angular Material, ngx-echarts, Service Worker (PWA), Vitest, Playwright, Lighthouse CI |
+| Backend | Java 21, Spring Boot 3 (Web, Data JPA, Validation, Security + OAuth2 client, Spring Session JDBC), Apache PDFBox, springdoc-openapi, JUnit 5, ArchUnit |
 | Database | PostgreSQL 16, Flyway |
 | Infra | Docker, Docker Compose, nginx, GitHub Actions, CodeQL, Dependabot |
 
@@ -267,7 +333,7 @@ personal-finance-app/
 ├── frontend/                Angular PWA (npm, nginx Dockerfile)
 ├── docs/
 │   ├── api-contract.md      REST contract (v1)
-│   ├── architecture.md      Domain model + import sequence
+│   ├── architecture.md      Modules, security & multi-user, domain model, import sequence
 │   ├── adr/                 Architecture Decision Records
 │   └── screenshots/
 ├── samples/                 Synthetic statement PDFs + generator script
@@ -294,7 +360,7 @@ Chrome, then builds both Docker images. CodeQL scans Java and TypeScript weekly 
 - [x] Login with Google (backend-for-frontend, session cookie — ADR 0009)
 - [ ] Open Finance Brasil integration to pull transactions without PDFs
 - [ ] Email ingestion of statements (forward the bank e-mail, get it imported)
-- [ ] Multi-user / household support (shared expenses with a partner)
+- [x] Multi-user spaces: shared spaces, roles, per-section permissions and visible accounts (ADR 0010, 0011)
 - [ ] FX rates API for USD ⇄ BRL instead of a fixed rate
 - [ ] Mobile push alerts (budget at 80 %, bill due in 3 days)
 
@@ -316,7 +382,9 @@ tiene ingresos en Ecuador (BRL + USD). Importa los PDF de las facturas de tarjet
 (Santander, Nubank y Diners Club Ecuador), categoriza los movimientos con un motor de reglas
 basado en expresiones regulares, concilia el total de la factura, y muestra presupuestos mensuales
 con el *ritmo esperado* del mes, el peso de las cuotas/parcelas, un calendario de pagos y KPIs en
-dos monedas. Nació para reemplazar hojas de cálculo y análisis manual.
+dos monedas. Nació para reemplazar hojas de cálculo y análisis manual. Tiene login con Google (BFF),
+espacios compartidos con roles y permisos por sección, y una demo pública donde se puede ver la app como
+Dueño, Editor o Lector.
 
 Arranque rápido: `cp .env.example .env && docker compose up --build`, luego abrir
 http://localhost:8081. Los PDF de `samples/` son **sintéticos**; nunca se deben subir facturas reales.

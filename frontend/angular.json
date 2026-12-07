@@ -80,6 +80,10 @@
                 {
                   "replace": "src/environments/extra-interceptors.ts",
                   "with": "src/environments/extra-interceptors.mock.ts"
+                },
+                {
+                  "replace": "src/environments/demo-hooks.ts",
+                  "with": "src/environments/demo-hooks.mock.ts"
                 }
               ]
             },
@@ -106,6 +110,10 @@
                 {
                   "replace": "src/environments/extra-interceptors.ts",
                   "with": "src/environments/extra-interceptors.mock.ts"
+                },
+                {
+                  "replace": "src/environments/demo-hooks.ts",
+                  "with": "src/environments/demo-hooks.mock.ts"
                 }
               ]
             }

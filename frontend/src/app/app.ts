@@ -12,6 +12,7 @@ import { TransactionsApi } from './core/api/transactions.api';
 import { AuthService } from './core/auth/auth.service';
 import { initials } from './core/auth/initials';
 import { UserMenu } from './core/auth/user-menu';
+import { PersonaBanner } from './core/demo/persona-banner';
 import { environment } from '../environments/environment';
 import { LoadingService } from './core/services/loading.service';
 import { PermissionsService } from './core/permissions/permissions.service';
@@ -32,6 +33,7 @@ import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
     MatButtonModule,
     MatProgressBarModule,
     UserMenu,
+    PersonaBanner,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },

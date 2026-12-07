@@ -227,7 +227,10 @@ export interface DemoDataset {
   /** Seed of the deterministic random purchases. */
   seed: number;
   accounts: Account[];
-  /** Cards that receive the random purchases; the first one also gets installments, the annual fee and the bill payment. */
+  /**
+   * Accounts that receive the random purchases (cards, or a checking account paying by debit); the first one also
+   * gets installments, the annual fee and the bill payment.
+   */
   cardIds: number[];
   /** Monthly card bill payment of the first card. */
   billPayment: number;
@@ -270,7 +273,8 @@ export const HOUSEHOLD_DATASET: DemoDataset = {
     { id: 1, name: 'Tarjeta Casa Demo 5000 XXXX XXXX 1111', type: 'CREDIT_CARD', institution: 'NUBANK', currency: 'BRL', owner: 'SELF' },
     { id: 2, name: 'Cuenta conjunta Demo', type: 'CHECKING', institution: 'OTHER', currency: 'BRL', owner: 'SELF' },
   ],
-  cardIds: [1],
+  // The joint account (2) pays by debit too: it is the only account Ana Ejemplo sees (DEMO_MEMBERS).
+  cardIds: [1, 2],
   billPayment: 2300,
   merchants: {
     GROCERIES: { names: ['MERCADO DO BAIRRO DEMO', 'FEIRA LIVRE EXEMPLO'], range: [60, 420], perMonth: 6 },
@@ -279,7 +283,10 @@ export const HOUSEHOLD_DATASET: DemoDataset = {
     OTHER: { names: ['PET SHOP EXEMPLO', 'FERRAGEM FICTICIA'], range: [30, 190], perMonth: 2 },
   },
   installmentPlans: [{ description: 'MOVEIS EXEMPLO MESA DE JANTAR', category: 'OTHER', total: 1800, parts: 6, startOffset: -2 }],
-  subscriptions: [{ day: 3, description: 'STREAMING CASA DEMO', amount: 29.9, currentAmount: 29.9, accountId: 1, cancelledLastMonth: false }],
+  subscriptions: [
+    { day: 3, description: 'STREAMING CASA DEMO', amount: 29.9, currentAmount: 29.9, accountId: 1, cancelledLastMonth: false },
+    { day: 12, description: 'INTERNET CASA DEMO', amount: 119.9, currentAmount: 119.9, accountId: 2, cancelledLastMonth: false },
+  ],
   budgets: [
     { id: 1, category: 'GROCERIES', monthlyLimit: 2200, currency: 'BRL' },
     { id: 2, category: 'DINING_OUT', monthlyLimit: 250, currency: 'BRL' },

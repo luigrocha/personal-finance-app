@@ -12,11 +12,11 @@ const LATENCY_MS = 120;
  * weigh on the initial bundle of the demo.
  */
 let backendModule: Promise<typeof import('../mocks/mock-backend')> | null = null;
-const loadBackend = () => (backendModule ??= import('../mocks/mock-backend'));
+export const loadMockBackend = () => (backendModule ??= import('../mocks/mock-backend'));
 
 /** Starts downloading the mock chunk as soon as the app boots, in parallel with the first route. */
 export function preloadMockBackend(): void {
-  void loadBackend();
+  void loadMockBackend();
 }
 
 /**
@@ -29,7 +29,7 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
   const injector = inject(Injector);
-  return from(loadBackend()).pipe(
+  return from(loadMockBackend()).pipe(
     switchMap((m) => defer(() => answer(injector.get(m.MockBackend), req, baseUrl))),
   );
 };

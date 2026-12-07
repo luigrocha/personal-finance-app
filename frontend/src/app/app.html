@@ -61,6 +61,12 @@
         }
       }
     </mat-toolbar>
+    @if (mockMode) {
+      <!-- Demo only ("Ver la demo como…"): its own chunk, never downloaded by real builds. -->
+      @defer (on immediate) {
+        <app-persona-banner />
+      }
+    }
     @if (loading.isLoading()) {
       <mat-progress-bar mode="indeterminate" class="global-progress" />
     }

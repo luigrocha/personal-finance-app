@@ -5,6 +5,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { Router } from '@angular/router';
 import { CurrentUser } from '../models';
+import { PersonaService } from '../demo/persona.service';
+import { PersonaKey } from '../demo/personas';
 import { AuthService } from './auth.service';
 import { initials } from './initials';
 
@@ -39,6 +41,25 @@ import { initials } from './initials';
         }
       </div>
       <mat-divider />
+      @if (persona.available) {
+        <div class="group-label" id="persona-label" i18n="@@persona.viewAs">Ver la demo como</div>
+        <div role="group" aria-labelledby="persona-label">
+          @for (p of persona.personas; track p.key) {
+            <button
+              mat-menu-item
+              type="button"
+              role="menuitemradio"
+              [attr.aria-checked]="persona.current().key === p.key"
+              (click)="switchPersona(p.key)"
+              [attr.data-testid]="'persona-' + p.key"
+            >
+              <mat-icon>{{ persona.current().key === p.key ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon>
+              <span>{{ p.roleLabel }} ({{ p.displayName }})</span>
+            </button>
+          }
+        </div>
+        <mat-divider />
+      }
       <button mat-menu-item type="button" (click)="logout()" data-testid="logout">
         <mat-icon>logout</mat-icon>
         @if (demo()) {
@@ -52,6 +73,7 @@ import { initials } from './initials';
   styles: `
     .who { display: flex; flex-direction: column; gap: 2px; padding: 8px 16px 12px; max-width: 260px; }
     .who strong { font: var(--mat-sys-title-small); overflow: hidden; text-overflow: ellipsis; }
+    .group-label { padding: 8px 16px 4px; font: var(--mat-sys-label-medium); color: var(--mat-sys-on-surface-variant); }
     .who .muted { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); overflow: hidden; text-overflow: ellipsis; }
   `,
 })
@@ -65,11 +87,17 @@ export class UserMenu {
   private readonly router = inject(Router);
   private readonly trigger = viewChild.required(MatMenuTrigger);
   protected readonly initials = initials;
+  /** Demo only (inert without the mock backend). */
+  protected readonly persona = inject(PersonaService);
 
   constructor() {
     afterNextRender(() => {
       if (this.openOnInit()) this.trigger().openMenu();
     });
+  }
+
+  protected switchPersona(key: PersonaKey): void {
+    void this.persona.switchTo(key);
   }
 
   protected async logout(): Promise<void> {

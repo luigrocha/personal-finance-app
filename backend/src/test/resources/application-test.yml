@@ -8,6 +8,9 @@ spring:
 app:
   security:
     mode: permit-all
+  rate-limit:
+    # Off for the suite (many requests from one "client"); RateLimitIntegrationTest turns it on.
+    enabled: false
 logging:
   level:
     root: WARN

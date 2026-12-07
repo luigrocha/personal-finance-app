@@ -67,6 +67,7 @@ class PaymentRecordServiceTest {
     void setUp() {
         when(currentUser.id()).thenReturn(1L);
         when(currentSpace.id()).thenReturn(1L);
+        when(currentSpace.allows(any(), any())).thenReturn(true);
         rent = scheduledPayment(3L, "Rent, apt 101", new BigDecimal("2300.00"), PaymentType.RENT);
         salary = scheduledPayment(4L, "Salary", new BigDecimal("8700.00"), PaymentType.INCOME);
         when(scheduled.findByIdAndSpaceId(3L, 1L)).thenReturn(Optional.of(rent));

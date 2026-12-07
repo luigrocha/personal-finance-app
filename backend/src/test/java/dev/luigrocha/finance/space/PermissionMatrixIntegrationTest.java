@@ -110,6 +110,10 @@ class PermissionMatrixIntegrationTest {
             boolean canRead = section == Section.ACCOUNTS || expected.atLeast(VIEW);
             assertStatus(read, canRead, role + " reading " + section);
         }
+        if (section == Section.ASSETS) {
+            // Asset values have no supporting read (security review #3): DASHBOARD or PAYMENTS is not enough.
+            assertStatus(get(team.base() + "/assets"), expected.atLeast(VIEW), role + " reading the asset list");
+        }
         MockHttpServletRequestBuilder write = WRITES.get(section) == null ? null
                 : WRITES.get(section).apply(team, data);
         if (write != null) {

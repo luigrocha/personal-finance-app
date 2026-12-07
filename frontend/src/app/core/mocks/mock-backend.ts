@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import {
+  AccessLevel,
   Asset,
   Space,
   AssetInput,
@@ -45,6 +46,7 @@ import {
   demoPaymentRecords,
 } from './fixtures';
 import { Persona, PersonaKey, PERSONAS, personaOf, personaUser, readPersona } from '../demo/personas';
+import { atLeast } from '../permissions/permission-model';
 import { MockMembers, problem, requirementOf } from './mock-permissions';
 import { detectRecurring } from './recurring-detect';
 
@@ -234,7 +236,7 @@ export class MockBackend {
       if (result.status === 204 && Number(memberMatch[1]) === me) this.acting.delete(space.id);
       return result;
     }
-    return backend.handle({ ...req, path: rest }, mine.accountScope === 'SELECTED' ? mine.accountIds : undefined);
+    return backend.handle({ ...req, path: rest }, mine.accountScope === 'SELECTED' ? mine.accountIds : undefined, mine.effective.ASSETS);
   }
 
   private createSpace(body: { name: string; baseCurrency: Space['baseCurrency'] }): MockResponse {
@@ -264,6 +266,8 @@ class MockSpaceBackend {
   /** Asset adjustment made by each record, so DELETE can revert it. */
   private adjustments = new Map<number, { assetId: number; delta: number }>();
   private nextId = 10_000;
+  /** ASSETS level of the member making the current request (see {@link handle}). */
+  private assetsLevel: AccessLevel = 'EDIT';
 
   constructor(
     private readonly data: DemoDataset,
@@ -290,9 +294,12 @@ class MockSpaceBackend {
    *   "visible accounts"), the mock filters the account-linked reads by it: the accounts list, transactions, review
    *   count, statements, the month summary and recurring detection. (The backend also filters trend/overview and
    *   scheduled payments charged to hidden accounts; the demo data does not need it.)
+   * @param assetsLevel the member's ASSETS level: below VIEW the overview and projection hide the asset figures, and
+   *   paying from an asset (or undoing such a payment) needs EDIT, like the backend (security review #3, #4).
    */
-  handle(req: MockRequest, visibleAccounts?: number[]): MockResponse {
+  handle(req: MockRequest, visibleAccounts?: number[], assetsLevel: AccessLevel = 'EDIT'): MockResponse {
     const { method, path } = req;
+    this.assetsLevel = assetsLevel;
     if (visibleAccounts && method === 'GET') {
       const visible = (accountId: number) => visibleAccounts.includes(accountId);
       switch (path) {
@@ -668,7 +675,10 @@ class MockSpaceBackend {
       }
     }
     events.sort((a, b) => a.date.localeCompare(b.date) || Number(a.amountBase < 0) - Number(b.amountBase < 0) || a.name.localeCompare(b.name));
-    const startBalance = round2(this.assets.filter((a) => a.liquidity === 'HIGH').reduce((s, a) => s + (a.currency === 'USD' ? a.value * DEMO_FX_USD : a.value), 0));
+    const includesAssets = atLeast(this.assetsLevel, 'VIEW');
+    const startBalance = includesAssets
+      ? round2(this.assets.filter((a) => a.liquidity === 'HIGH').reduce((s, a) => s + (a.currency === 'USD' ? a.value * DEMO_FX_USD : a.value), 0))
+      : 0;
     const points: Projection['points'] = [];
     let balance = startBalance;
     let i = 0;
@@ -680,7 +690,7 @@ class MockSpaceBackend {
       if (firstNegative === null && balance < 0) firstNegative = date;
     }
     const lowest = points.reduce((lo, p) => (p.balance < lo.balance ? p : lo), points[0]);
-    return { start: points[0].date, days: n, currency: 'BRL', fxUsd: DEMO_FX_USD, startBalance, endBalance: balance, lowest, firstNegative, points, events };
+    return { start: points[0].date, days: n, currency: 'BRL', fxUsd: DEMO_FX_USD, startBalance, endBalance: balance, lowest, firstNegative, points, events, includesAssets };
   }
 
   private listPayments(): ScheduledPayment[] {
@@ -719,6 +729,7 @@ class MockSpaceBackend {
       note: body.note?.trim() || null,
     };
     if (record.fromAssetId !== null) {
+      if (this.assetsLevel !== 'EDIT') return problem(403, 'Forbidden', 'Paying from an asset changes its value: that needs edit access to Patrimonio');
       const asset = this.assets.find((a) => a.id === record.fromAssetId);
       if (!asset) return notFound(`/assets/${record.fromAssetId}`);
       const converted = record.currency === asset.currency ? record.amount : record.currency === 'USD' ? record.amount * DEMO_FX_USD : record.amount / DEMO_FX_USD;
@@ -735,6 +746,7 @@ class MockSpaceBackend {
     const index = this.records.findIndex((r) => r.id === id);
     if (index < 0) return notFound(path);
     const adjustment = this.adjustments.get(id);
+    if (adjustment && this.assetsLevel !== 'EDIT') return problem(403, 'Forbidden', 'Deleting this record gives the amount back to its asset');
     const asset = adjustment && this.assets.find((a) => a.id === adjustment.assetId);
     if (adjustment && asset) {
       asset.value = round2(asset.value - adjustment.delta);
@@ -926,8 +938,9 @@ class MockSpaceBackend {
       .sort((a, b) => b.savings - a.savings);
     const totalSavings = round2(items.reduce((s, i) => s + i.savings, 0));
 
-    const netWorth = round2(this.assets.reduce((s, a) => s + toBrl(a.value, a.currency), 0));
-    const liquidAssets = round2(this.assets.filter((a) => a.liquidity === 'HIGH').reduce((s, a) => s + toBrl(a.value, a.currency), 0));
+    const seesAssets = atLeast(this.assetsLevel, 'VIEW');
+    const netWorth = seesAssets ? round2(this.assets.reduce((s, a) => s + toBrl(a.value, a.currency), 0)) : null;
+    const liquidAssets = seesAssets ? round2(this.assets.filter((a) => a.liquidity === 'HIGH').reduce((s, a) => s + toBrl(a.value, a.currency), 0)) : null;
     const latest = this.monthSummary(ym(this.today.getFullYear(), this.today.getMonth()));
 
     return {
@@ -942,7 +955,7 @@ class MockSpaceBackend {
         futureInstallments: latest.futureInstallments,
         netWorth,
         liquidAssets,
-        reserveMonths: expenses ? round2(liquidAssets / expenses) : 0,
+        reserveMonths: liquidAssets === null ? null : expenses ? round2(liquidAssets / expenses) : 0,
       },
     };
   }

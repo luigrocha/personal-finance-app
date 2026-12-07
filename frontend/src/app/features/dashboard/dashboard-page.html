@@ -87,7 +87,11 @@
             }
           </ul>
         }
-        <p class="muted small" i18n="@@dashboard.projectionNote">Parte de tu dinero de liquidez alta y suma los ingresos y pagos programados que aún no marcaste como pagados.</p>
+        @if (p.includesAssets === false) {
+          <p class="muted small" data-testid="projection-no-assets" i18n="@@dashboard.projectionNoAssets">Parte de cero: no tienes acceso al patrimonio de este espacio, así que solo suma los ingresos y pagos programados que aún no se marcaron como pagados.</p>
+        } @else {
+          <p class="muted small" i18n="@@dashboard.projectionNote">Parte de tu dinero de liquidez alta y suma los ingresos y pagos programados que aún no marcaste como pagados.</p>
+        }
       } @else {
         <div class="chart-placeholder" style="height: 300px" aria-hidden="true"></div>
       }
@@ -331,7 +335,7 @@
   }
 }
 
-@if (mode() === 'normal' && summaryReady()) {
+@if (mode() === 'normal' && summaryReady() && canSeeAssets()) {
   <!-- Net worth: rendered when scrolled into view, so the first paint is lighter. -->
   @defer (on viewport) {
     <section class="card" data-testid="net-worth">

@@ -4,6 +4,7 @@ import dev.luigrocha.finance.payment.PaymentRecordQueries;
 import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -53,6 +54,7 @@ class ProjectionServiceTest {
     void setUp() {
         when(currentUser.id()).thenReturn(1L);
         when(currentSpace.id()).thenReturn(1L);
+        when(currentSpace.allows(any(), any())).thenReturn(true);
         rent = payment(1L, "Rent", 5, "2000.00", CurrencyCode.BRL, PaymentType.RENT);
         phone = payment(2L, "Phone", 3, "100.00", CurrencyCode.BRL, PaymentType.UTILITY);
         salary = payment(3L, "Salary", 31, "5000.00", CurrencyCode.BRL, PaymentType.INCOME);

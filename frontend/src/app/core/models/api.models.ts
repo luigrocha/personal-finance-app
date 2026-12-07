@@ -336,9 +336,10 @@ export interface CutBack {
 export interface OverviewKpis {
   onlineShoppingAvg: number;
   futureInstallments: number;
-  netWorth: number;
-  liquidAssets: number;
-  reserveMonths: number;
+  /** null without ASSETS VIEW (ADR 0011): the dashboard hides these KPIs. */
+  netWorth: number | null;
+  liquidAssets: number | null;
+  reserveMonths: number | null;
 }
 
 export interface DashboardOverview {
@@ -433,6 +434,8 @@ export interface Projection {
   firstNegative: string | null;
   points: ProjectionPoint[];
   events: ProjectionEvent[];
+  /** False without ASSETS VIEW: the balance starts at 0 and only shows the scheduled flows. */
+  includesAssets: boolean;
 }
 
 // ---------------------------------------------------------------------------

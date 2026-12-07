@@ -12,6 +12,8 @@ import { currentYearMonth, shiftYearMonth } from '../../shared/utils/format';
 import { PayDialog } from './pay-dialog';
 import { PaymentsPage } from './payments-page';
 import { provideActiveSpace } from '../../../testing/space';
+import { TestPermissions } from '../../../testing/permissions';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 
 const month = currentYearMonth();
 const PAYMENTS: ScheduledPayment[] = [
@@ -120,6 +122,16 @@ describe('PaymentsPage', () => {
     await fixture.whenStable();
     expect(chip('Luz')?.textContent).toContain('✓ Pagado 07/');
     expect(notifications.success).toHaveBeenCalledWith('"Luz" marcado como pagado');
+  });
+
+  it('without ASSETS EDIT offers no asset to pay from and does not load them (security review #3, #4)', async () => {
+    (TestBed.inject(PermissionsService) as unknown as TestPermissions).setLevels({ ASSETS: 'VIEW', PAYMENTS: 'EDIT' }, 'VIEWER');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    http.expectNone('/api/spaces/1/assets');
+    dialogResult(undefined);
+    fixture.componentInstance.markPaid(PAYMENTS[1]);
+    expect(dialog.open.mock.calls[0][1].data.assets).toEqual([]);
   });
 
   it('does nothing when the pay dialog is cancelled', () => {

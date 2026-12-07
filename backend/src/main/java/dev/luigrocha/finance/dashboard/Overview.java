@@ -38,6 +38,7 @@ public record Overview(Period period, CurrencyCode currency, BigDecimal fxUsd, N
     public record CutBackItem(Category category, BigDecimal avgSpent, BigDecimal limit, BigDecimal savings) {
     }
 
+    /** {@code netWorth}, {@code liquidAssets} and {@code reserveMonths} are null without {@code ASSETS >= VIEW}. */
     public record Kpis(BigDecimal onlineShoppingAvg, BigDecimal futureInstallments, BigDecimal netWorth,
                        BigDecimal liquidAssets, BigDecimal reserveMonths) {
     }

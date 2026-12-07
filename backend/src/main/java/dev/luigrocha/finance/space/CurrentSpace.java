@@ -49,6 +49,11 @@ public class CurrentSpace {
         return EffectivePermissions.defaults(membership.role());
     }
 
+    /** True when the current member's effective level in {@code section} is at least {@code level}. */
+    public boolean allows(Section section, AccessLevel level) {
+        return permissions().allows(section, level);
+    }
+
     /**
      * The accounts the current member may see: empty means all the accounts of the space. Every read of
      * account-linked data filters by it and every write that names a hidden account answers 404.

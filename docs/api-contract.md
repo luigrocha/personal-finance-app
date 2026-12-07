@@ -110,6 +110,7 @@ Rules:
 - `flow` = one INCOME line per scheduled payment of type INCOME, one FIXED line per scheduled payment that is not INCOME/CARD_BILL (negative), and one CARD line per account: average of non-payment transactions of its statements whose due month is in the period, divided by the number of due-months **that account actually has statements for** inside the period (negative).
 - `normalMonth.income` = sum INCOME lines; `fixedExpenses` = −sum FIXED; `cardSpending` = −sum CARD; `expenses` = fixed + card; `balance` = income − expenses; `savingsRate` = balance / income (0 when income is 0).
 - `cutBack.items`: for every budget whose category average (card transactions in the period, by category, averaged over `months`, plus fixed lines mapped to that category) exceeds the limit; sorted by savings desc. `balanceWithCaps` = balance + totalSavings.
+- `kpis.netWorth`, `liquidAssets` and `reserveMonths` are `null` when the member has no `ASSETS VIEW` (ADR 0011).
 - `kpis.netWorth` = sum of all assets in base currency; `liquidAssets` = assets with liquidity HIGH; `reserveMonths` = liquidAssets / normalMonth.expenses (2 decimals); `futureInstallments` as in /dashboard/month.
 - All amounts in base currency (BRL) unless the field says `Original`; USD converted with `fxUsd`.
 
@@ -127,6 +128,8 @@ A payment record says that a scheduled payment was paid (or an income received) 
 - `POST /scheduled-payments/{id}/pay` body `{ "paidOn": "2026-12-06", "amount": 2300.00, "period": "2026-12", "fromAssetId": 1, "note": "optional" }`
   → `201 PaymentRecord`. All body fields optional: `paidOn` defaults to today, `amount` to the scheduled amount, `period` to the month of `paidOn`, `fromAssetId` to none.
   One record per scheduled payment and period: a second POST for the same pair → `409`.
+  `fromAssetId` needs `ASSETS EDIT` on top of `PAYMENTS EDIT` (it changes the asset's value): `403` otherwise; the same
+  applies to deleting a record (or a scheduled payment whose records) moved an asset.
   When `fromAssetId` is given, the asset value is adjusted in the asset's currency (converted with the FX rate if needed): decreased for outflows, increased for INCOME. Debts are not touched automatically.
   Implementation notes: if `fromAssetId` is a DEBT the link is stored but the value is not changed; a non-debt asset may go negative after a payment (allowed, no error). Unknown scheduled payment or asset → `404`.
 - `DELETE /payment-records/{id}` → `204` and reverts the asset adjustment if one was made.
@@ -162,9 +165,10 @@ A payment record says that a scheduled payment was paid (or an income received) 
   "lowest": { "date": "2026-12-06", "balance": 900.00 }, "firstNegative": null,
   "points": [ { "date": "2026-12-06", "balance": 900.00 } ],
   "events": [ { "date": "2026-12-06", "scheduledPaymentId": 2, "name": "Phone", "type": "UTILITY", "currency": "BRL",
-                "amountOriginal": 100.00, "amountBase": -100.00, "overdue": true } ] }
+                "amountOriginal": 100.00, "amountBase": -100.00, "overdue": true } ],
+  "includesAssets": true }
 ```
-- `startBalance` = HIGH-liquidity assets. Every scheduled payment adds one event per month in the window (day clamped to the month length): INCOME positive, everything else negative.
+- `startBalance` = HIGH-liquidity assets; `0` with `includesAssets: false` when the member has no `ASSETS VIEW`. Every scheduled payment adds one event per month in the window (day clamped to the month length): INCOME positive, everything else negative.
 - Current month: payments already marked as paid are skipped (the cash balance already reflects them); unpaid ones due before today are counted today with `overdue: true`.
 - `points` = balance at the end of each day; `lowest` = minimum point; `firstNegative` = first day below zero or null.
 
@@ -324,15 +328,15 @@ them and writes that name them are **404**.
 | Route | Read (GET) | Write |
 |---|---|---|
 | `/accounts` | any data section ≥ VIEW | `ACCOUNTS EDIT` |
-| `/assets[/{id}]` | `ASSETS`, `PAYMENTS` or `DASHBOARD` VIEW | `ASSETS EDIT` |
+| `/assets[/{id}]` | `ASSETS VIEW` (no supporting read) | `ASSETS EDIT` |
 | `/goals[/{id}[/contributions]]` | `ASSETS VIEW` | `ASSETS EDIT` |
 | `/budgets[/{category}]`, `/category-rules` | `BUDGETS VIEW` | `BUDGETS EDIT` |
 | `/dashboard/trend` | `DASHBOARD VIEW` | — |
 | `/dashboard/month` | `DASHBOARD`, `BUDGETS`, `PAYMENTS` or `ASSETS` VIEW | — |
-| `/dashboard/overview` | `DASHBOARD` or `ASSETS` VIEW | — |
-| `/dashboard/projection` | `DASHBOARD` or `PAYMENTS` VIEW | — |
+| `/dashboard/overview` | `DASHBOARD` or `ASSETS` VIEW (asset KPIs `null` without `ASSETS VIEW`) | — |
+| `/dashboard/projection` | `DASHBOARD` or `PAYMENTS` VIEW (starts at 0 without `ASSETS VIEW`) | — |
 | `/scheduled-payments[/{id}]` | `PAYMENTS` or `DASHBOARD` VIEW | `PAYMENTS EDIT` |
-| `/scheduled-payments/{id}/pay`, `/payment-records[/{id}, /export.csv]` | `PAYMENTS VIEW` | `PAYMENTS EDIT` |
+| `/scheduled-payments/{id}/pay`, `/payment-records[/{id}, /export.csv]` | `PAYMENTS VIEW` | `PAYMENTS EDIT`; with `fromAssetId` (or deleting a record that moved an asset) also `ASSETS EDIT`, else 403 |
 | `/recurring[/decisions]`, `/trips/...` | `PLANNING VIEW` | `PLANNING EDIT` |
 | `/statements` | `IMPORT` or `TRANSACTIONS` VIEW | — |
 | `/statements/import` | — | `IMPORT EDIT` |

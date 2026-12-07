@@ -53,15 +53,18 @@ export interface PayDialogData {
             }
           </mat-form-field>
         </div>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>{{ assetLabel }}</mat-label>
-          <mat-select formControlName="fromAssetId" data-testid="pay-asset">
-            <mat-option [value]="null" i18n="@@pay.noAsset">— No ajustar ningún activo —</mat-option>
-            @for (a of assets; track a.id) {
-              <mat-option [value]="a.id">{{ a.name }} ({{ a.value | money: a.currency }})</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <!-- Paying from an asset changes its value: only offered with ASSETS EDIT (the page passes no assets otherwise). -->
+        @if (assets.length) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>{{ assetLabel }}</mat-label>
+            <mat-select formControlName="fromAssetId" data-testid="pay-asset">
+              <mat-option [value]="null" i18n="@@pay.noAsset">— No ajustar ningún activo —</mat-option>
+              @for (a of assets; track a.id) {
+                <mat-option [value]="a.id">{{ a.name }} ({{ a.value | money: a.currency }})</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label i18n="@@pay.note">Nota (opcional)</mat-label>
           <input matInput formControlName="note" maxlength="200" data-testid="pay-note" />

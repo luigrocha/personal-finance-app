@@ -74,6 +74,7 @@ class OverviewServiceTest {
                 new FxConverter(new BigDecimal("5.05")), currentSpace, DEC_4_2026), assets);
         when(currentUser.id()).thenReturn(1L);
         when(currentSpace.id()).thenReturn(1L);
+        when(currentSpace.allows(any(), any())).thenReturn(true);
         when(accounts.currentSpaceAccounts()).thenReturn(List.of(
                 account(1L, "Card BRL", CurrencyCode.BRL), account(2L, "Card USD", CurrencyCode.USD)));
         when(statements.findFirstByAccountIdOrderByDueDateDesc(any())).thenReturn(Optional.empty());

@@ -16,6 +16,12 @@ describe('overview view helpers', () => {
       expect(kpis[5].value).toBe('R$ 50.000,00');
     });
 
+    it('leaves out the asset KPIs when the member cannot see the assets (null figures)', () => {
+      const o = anOverview();
+      const kpis = buildOverviewKpis({ ...o, kpis: { ...o.kpis, netWorth: null, liquidAssets: null, reserveMonths: null } }, 300);
+      expect(kpis.map((k) => k.id)).toEqual(['balance', 'savingsRate', 'onlineShopping', 'futureInstallments']);
+    });
+
     it('colours each KPI good/bad against its goal', () => {
       const tones = (o = anOverview(), cap: number | null = 300) =>
         Object.fromEntries(buildOverviewKpis(o, cap).map((k) => [k.id, k.tone]));

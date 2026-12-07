@@ -23,6 +23,8 @@ import { PersonaPicker } from '../../core/demo/persona-picker';
 
         @if (error() === 'oauth') {
           <p class="error" role="alert" data-testid="login-error" i18n="@@login.oauthError">No se pudo iniciar sesión con Google. Inténtalo de nuevo.</p>
+        } @else if (error() === 'not-allowed') {
+          <p class="error" role="alert" data-testid="login-error" i18n="@@login.notAllowed">Esta cuenta no tiene acceso a esta instalación. Pide una invitación a quien la administra o entra con otra cuenta de Google.</p>
         }
 
         @if (providers.isLoading()) {

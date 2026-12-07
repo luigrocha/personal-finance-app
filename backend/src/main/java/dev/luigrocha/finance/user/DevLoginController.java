@@ -2,6 +2,7 @@ package dev.luigrocha.finance.user;
 
 import dev.luigrocha.finance.common.config.AppProperties;
 import dev.luigrocha.finance.common.config.SecurityMode;
+import dev.luigrocha.finance.common.error.ForbiddenException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -45,7 +46,12 @@ public class DevLoginController {
     @PostMapping("/dev-login")
     public MeResponse devLogin(@Valid @RequestBody DevLoginRequest body, HttpServletRequest request,
                                HttpServletResponse response) {
-        Long userId = provisioning.provisionDevLogin(body.email());
+        Long userId;
+        try {
+            userId = provisioning.provisionDevLogin(body.email());
+        } catch (SignUpNotAllowedException ex) {
+            throw new ForbiddenException(ex.getMessage());
+        }
         DevLoginPrincipal principal = new DevLoginPrincipal(userId, body.email().trim());
         var authentication = UsernamePasswordAuthenticationToken.authenticated(principal, null,
                 List.of(new SimpleGrantedAuthority("ROLE_USER")));

@@ -9,7 +9,7 @@ describe('LoginPage', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<LoginPage>;
 
-  async function render(providers: { google: boolean; devLogin: boolean; demo: boolean }, returnUrl?: string) {
+  async function render(providers: { google: boolean; devLogin: boolean; demo: boolean }, returnUrl?: string, error?: string) {
     TestBed.configureTestingModule({
       imports: [LoginPage],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: API_BASE_URL, useValue: '/api' }],
@@ -17,6 +17,7 @@ describe('LoginPage', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(LoginPage);
     if (returnUrl) fixture.componentRef.setInput('returnUrl', returnUrl);
+    if (error) fixture.componentRef.setInput('error', error);
     fixture.detectChanges();
     http.expectOne('/api/auth/providers').flush(providers);
     await fixture.whenStable();
@@ -52,5 +53,10 @@ describe('LoginPage', () => {
     expect(el.querySelector('[data-testid="login-google"]')).toBeNull();
     el.querySelector<HTMLButtonElement>('[data-testid="enter-demo"]')!.click();
     expect(navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('explains a sign-up refused by the allow-list (/login?error=not-allowed)', async () => {
+    const el = await render({ google: true, devLogin: false, demo: false }, undefined, 'not-allowed');
+    expect(el.querySelector('[data-testid="login-error"]')?.textContent).toContain('Esta cuenta no tiene acceso a esta instalación');
   });
 });

@@ -62,8 +62,8 @@
       }
     </mat-toolbar>
     @if (mockMode) {
-      <!-- Demo only ("Ver la demo como…"): its own chunk, never downloaded by real builds. -->
-      @defer (on immediate) {
+      <!-- Demo only ("Ver la demo como…"): its own chunk, never downloaded by real builds; on idle to stay off LCP. -->
+      @defer (on idle) {
         <app-persona-banner />
       }
     }

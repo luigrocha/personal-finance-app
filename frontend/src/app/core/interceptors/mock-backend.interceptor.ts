@@ -8,6 +8,12 @@ import type { MockBackend } from '../mocks/mock-backend';
 const LATENCY_MS = 120;
 
 /**
+ * Session bootstrap calls (who am I, my spaces, my permissions in a space) answer without simulated latency: they
+ * run one after another before any data request, so 3 × 120 ms would only delay the first paint of the demo.
+ */
+const NO_LATENCY = /^\/(me|auth\/providers|spaces|spaces\/\d+\/me)$/;
+
+/**
  * The mock backend and its synthetic data are loaded on the first request, in their own chunk, so they do not
  * weigh on the initial bundle of the demo.
  */
@@ -39,9 +45,10 @@ function answer(backend: MockBackend, req: Parameters<HttpInterceptorFn>[0], bas
   for (const key of req.params.keys()) {
     params[key] = req.params.get(key);
   }
+  const path = req.url.slice(baseUrl.length);
   const { status, body } = backend.handle({
     method: req.method,
-    path: req.url.slice(baseUrl.length),
+    path,
     params,
     body: req.body,
   });
@@ -60,5 +67,5 @@ function answer(backend: MockBackend, req: Parameters<HttpInterceptorFn>[0], bas
             }),
         );
   // materialize/dematerialize so the delay also applies to errors.
-  return result$.pipe(materialize(), delay(LATENCY_MS), dematerialize());
+  return result$.pipe(materialize(), delay(req.method === 'GET' && NO_LATENCY.test(path) ? 0 : LATENCY_MS), dematerialize());
 }

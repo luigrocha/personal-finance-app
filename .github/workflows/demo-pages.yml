@@ -31,8 +31,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build:demo -- --base-href /${{ github.event.repository.name }}/
-      # SPA fallback: GitHub Pages serves 404.html for unknown routes
-      - run: cp dist/frontend/browser/index.html dist/frontend/browser/404.html
+      # The demo is prerendered (ADR 0008): index.html is the dashboard and login/index.html the login page.
+      # SPA fallback for every other route: GitHub Pages serves 404.html, so it gets the client-rendered shell
+      # (index.csr.html), not the prerendered dashboard.
+      - run: cp dist/frontend/browser/index.csr.html dist/frontend/browser/404.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

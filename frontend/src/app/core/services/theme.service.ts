@@ -1,4 +1,5 @@
-import { DOCUMENT, Injectable, effect, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, Injectable, PLATFORM_ID, effect, inject, signal } from '@angular/core';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 const STORAGE_KEY = 'pf.theme';
@@ -10,6 +11,9 @@ export class ThemeService {
   readonly mode = signal<ThemeMode>(this.readStored());
 
   constructor() {
+    // Prerendering (demo): the page must not carry the server's "system" choice; the prerendered HTML applies the
+    // stored one before the first paint (`data-theme` on <html>, see app.config.server.ts and styles.scss).
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
     effect(() => {
       const mode = this.mode();
       this.document.body.style.colorScheme = mode === 'system' ? 'light dark' : mode;

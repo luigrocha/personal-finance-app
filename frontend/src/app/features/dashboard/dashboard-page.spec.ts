@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { Projection } from '../../core/models';
@@ -13,6 +13,7 @@ import { DashboardPage } from './dashboard-page';
 import { provideActiveSpace } from '../../../testing/space';
 import { TestPermissions } from '../../../testing/permissions';
 import { PermissionsService } from '../../core/permissions/permissions.service';
+import { PrerenderState } from '../../core/services/prerender-state';
 
 const scheduled = (id: number, type: ScheduledPayment['type'], paid: boolean): ScheduledPayment => ({
   id,
@@ -38,6 +39,7 @@ describe('DashboardPage', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
   const month = currentYearMonth();
+  const prerenderRefresh = signal(0);
 
   beforeAll(() => {
     // jsdom has no IntersectionObserver; @defer (on viewport) needs one.
@@ -53,8 +55,9 @@ describe('DashboardPage', () => {
     TestBed.configureTestingModule({
       imports: [DashboardPage],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_BASE_URL, useValue: '/api' },
-        provideActiveSpace()],
+        provideActiveSpace(), { provide: PrerenderState, useValue: { refresh: prerenderRefresh.asReadonly() } }],
     });
+    prerenderRefresh.set(0);
     TestBed.overrideComponent(DashboardPage, { remove: { imports: [Chart] }, add: { imports: [ChartStub] } });
     await TestBed.compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -300,6 +303,26 @@ describe('DashboardPage', () => {
     expect(lead.classList).toContain('is-negative');
     expect(lead.textContent).toContain('queda en negativo');
     expect(el.querySelector('[data-testid="review-line"]')).toBeNull(); // 0 pending
+  });
+
+  it('prerendered demo from another day: reloads every figure in place, without going back to the skeleton', async () => {
+    await flushInitial();
+    prerenderRefresh.set(1);
+    fixture.detectChanges();
+    await Promise.resolve();
+    expect(el.querySelector('[data-testid="lead"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="kpi-skeleton"]')).toBeNull();
+    const fresh = anOverview();
+    fresh.normalMonth.balance = -1;
+    http.expectOne('/api/spaces/1/dashboard/overview?months=4').flush(fresh);
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
+    http.expectOne('/api/spaces/1/assets').flush(someAssets());
+    http.expectOne('/api/spaces/1/scheduled-payments').flush(SCHEDULED);
+    http.expectOne('/api/spaces/1/dashboard/projection?days=90').flush(PROJECTION);
+    http.expectOne('/api/spaces/1/transactions/review/count').flush({ pending: 7 });
+    http.expectOne('/api/spaces/1/dashboard/trend?months=12').flush([]);
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="lead"]')!.classList).toContain('is-negative');
   });
 });
 

@@ -40,6 +40,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+// Prerendered demo pages: the stored theme, applied by an inline script before the app starts (ThemeService then
+// sets it on <body> itself).
+html[data-theme='light'] body { color-scheme: light; }
+html[data-theme='dark'] body { color-scheme: dark; }
+// Prerendered markup of another route (a fallback served it) or of another persona: never painted, the app renders
+// this tab's page from scratch (see environments/hydration.demo.ts).
+html.pf-csr app-root { display: none; }
+
 h1, h2, h3 { margin: 0; }
 
 // ---- Reusable layout primitives -------------------------------------------

@@ -1,6 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, map, of, tap } from 'rxjs';
+import { Observable, catchError, firstValueFrom, map, of, tap } from 'rxjs';
+import { sessionProbeContext } from '../auth/auth.interceptor';
+import { readSessionHint } from '../auth/session-hint';
 import { API_BASE_URL } from '../config/api-base-url';
 import { Space } from '../models';
 
@@ -31,12 +33,42 @@ export class SpaceService {
   /** Undefined until the spaces are loaded: resources keyed on it do not fire before that. */
   readonly activeId = computed(() => this.active()?.id);
 
+  /** The bootstrap request sent in parallel with `/me` (see {@link prefetch}), until the session claims it. */
+  private probe: Promise<boolean> | null = null;
+
   /** Loads `GET /spaces`; call again after login or after creating/deleting a space. */
   load(): Observable<Space[]> {
     return this.http.get<Space[]>(`${this.baseUrl}/spaces`).pipe(
       tap((spaces) => this.setSpaces(spaces)),
       catchError(() => of(this.list())),
     );
+  }
+
+  /**
+   * Bootstrap, when a session is plausible: asks for the spaces before `GET /me` answered, so the two run in
+   * parallel. A 401 here is quiet (no redirect, no snackbar): `/me` and the auth guard decide.
+   */
+  prefetch(): void {
+    this.probe = firstValueFrom(
+      this.http.get<Space[]>(`${this.baseUrl}/spaces`, { context: sessionProbeContext() }).pipe(
+        tap((spaces) => this.setSpaces(spaces)),
+        map(() => true),
+        catchError(() => of(false)),
+      ),
+    );
+  }
+
+  /** Loads the spaces of the session that just started, reusing the bootstrap request when it answered. */
+  async loadForSession(): Promise<void> {
+    const probe = this.probe;
+    this.probe = null;
+    if (probe && (await probe)) return;
+    await firstValueFrom(this.load());
+  }
+
+  /** The space most likely to become active (stored choice, else the last session's), before the list is known. */
+  likelyActiveId(): number | null {
+    return this.chosen() ?? readSessionHint();
   }
 
   setSpaces(spaces: Space[]): void {

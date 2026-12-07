@@ -6,7 +6,8 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../config/api-base-url';
 import { CurrentUser } from '../models';
 import { authGuard } from './auth.guard';
-import { authInterceptor, credentialsInterceptor } from './auth.interceptor';
+import { authInterceptor, credentialsInterceptor, sessionProbeContext } from './auth.interceptor';
+import { readSessionHint, writeSessionHint } from './session-hint';
 import { AuthService } from './auth.service';
 import { initials } from './initials';
 import { forgetInvitationToken, pendingInvitationToken, rememberInvitationToken, stashInvitationToken } from './pending-invitation';
@@ -153,6 +154,29 @@ describe('auth interceptors', () => {
     await tick();
     expect(auth.isAnonymous()).toBe(true);
     expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: {} });
+  });
+
+  it('a 401 on a session bootstrap probe neither redirects nor ends the session (the /me check decides)', async () => {
+    const { http, auth } = setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    TestBed.inject(HttpClient).get('/api/v1/spaces', { context: sessionProbeContext() }).subscribe({ error: () => undefined });
+    http.expectOne('/api/v1/spaces').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await tick();
+    expect(auth.isAnonymous()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps a session hint only while the session lasts', async () => {
+    const { http, auth } = setup();
+    writeSessionHint(4);
+    expect(readSessionHint()).toBe(4);
+    const check = auth.check();
+    http.expectOne('/api/v1/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await check;
+    expect(readSessionHint()).toBeNull();
+    writeSessionHint(4);
+    auth.markUnauthenticated();
+    expect(readSessionHint()).toBeNull();
   });
 
   it('cross-origin dev API: sends cookies and the XSRF header on writes', () => {

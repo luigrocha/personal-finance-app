@@ -23,6 +23,21 @@ aside.sidenav {
   overflow-y: auto;
 }
 
+/* Phones and small tablets: drawer + bottom bar; wider screens: the side navigation. Pure CSS, so the markup (and a
+   prerendered page) is the same on every screen. */
+@media (max-width: 959.98px) {
+  aside.sidenav {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .menu-btn,
+  .bottom-nav {
+    display: none !important;
+  }
+}
+
 .drawer {
   position: fixed;
   inset: 0 auto 0 0;

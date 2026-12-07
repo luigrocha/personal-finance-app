@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { EChartsCoreOption } from 'echarts/core';
-import { NgxEchartsDirective } from 'ngx-echarts';
+import { NgxEchartsDirective, provideEchartsCore } from 'ngx-echarts';
 import { ThemeService } from '../../../core/services/theme.service';
 
 /**
@@ -10,6 +10,8 @@ import { ThemeService } from '../../../core/services/theme.service';
 @Component({
   selector: 'app-chart',
   imports: [NgxEchartsDirective],
+  // Here, not in app.config: charts only render in lazy @defer blocks, so ngx-echarts stays out of the initial bundle.
+  providers: [provideEchartsCore({ echarts: () => import('../../../core/config/echarts').then((m) => m.default) })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div echarts class="chart" [options]="styledOptions()" [style.height.px]="height()"></div>`,
   styles: `:host { display: block; } .chart { width: 100%; }`,

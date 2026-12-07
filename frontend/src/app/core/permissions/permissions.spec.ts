@@ -42,6 +42,7 @@ describe('PermissionsService and permissionGuard', () => {
   beforeEach(() => {
     try {
       localStorage.removeItem('pf.space');
+      localStorage.removeItem('pf.session');
     } catch {
       /* no storage */
     }

@@ -1,11 +1,23 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpXsrfTokenExtractor } from '@angular/common/http';
+import { HttpContext, HttpContextToken, HttpErrorResponse, HttpInterceptorFn, HttpXsrfTokenExtractor } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { API_BASE_URL } from '../config/api-base-url';
+import { QUIET_ERRORS } from '../interceptors/error.interceptor';
 import { AuthService } from './auth.service';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Set on the session bootstrap requests sent in parallel with `GET /me` (spaces, permissions): a 401 there only
+ * means "no session", which `/me` and the auth guard handle. No redirect to /login and no snackbar from them.
+ */
+export const SESSION_PROBE = new HttpContextToken<boolean>(() => false);
+
+/** Context of a bootstrap request sent before `/me` answered (see {@link SESSION_PROBE}). */
+export function sessionProbeContext(): HttpContext {
+  return new HttpContext().set(SESSION_PROBE, true).set(QUIET_ERRORS, true);
+}
 
 /**
  * `ng serve` talks to the backend on another port (another origin). Angular's own XSRF interceptor skips
@@ -33,7 +45,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   return next(req).pipe(
     catchError((error: unknown) => {
-      const handled = req.url === `${baseUrl}/me` || req.url.startsWith(`${baseUrl}/auth/`);
+      const handled = req.url === `${baseUrl}/me` || req.url.startsWith(`${baseUrl}/auth/`) || req.context.get(SESSION_PROBE);
       if (error instanceof HttpErrorResponse && error.status === 401 && req.url.startsWith(baseUrl) && !handled) {
         auth.markUnauthenticated();
         const current = router.url;

@@ -99,7 +99,7 @@ test('trips: log an expense and see the trip update', async ({ page }) => {
 test('keyboard shortcuts and the review badge', async ({ page, isMobile }) => {
   test.skip(isMobile, 'keyboard shortcuts are for desktop');
   await page.goto('/');
-  await expect(page.getByTestId('nav-review-badge')).toBeVisible();
+  await expect(page.locator('aside').getByTestId('nav-review-badge')).toBeVisible();
   await page.keyboard.press('g');
   await page.keyboard.press('r');
   await expect(page).toHaveURL(/\/revisar$/);

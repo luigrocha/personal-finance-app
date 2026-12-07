@@ -3,23 +3,27 @@
 } @else {
 <!-- Plain layout + native <dialog> instead of mat-sidenav: smaller initial bundle, same focus trap and Esc. -->
 <div class="shell">
-  @if (isHandset()) {
-    <dialog #drawer class="sidenav drawer" aria-label="Menú" i18n-aria-label="@@app.menu" tabindex="-1" (click)="onDrawerClick($event)" (keydown.escape)="closeDrawer()">
+  <!-- Both navigations are always rendered and CSS picks one by width (no breakpoint in code): the prerendered demo
+       page then matches every screen, and hydration keeps it as is. -->
+  <dialog #drawer class="sidenav drawer" aria-label="Menú" i18n-aria-label="@@app.menu" tabindex="-1" (click)="onDrawerClick($event)" (keydown.escape)="closeDrawer()">
+    <!-- Filled the first time it opens: a closed drawer costs nothing at startup. -->
+    @if (drawerUsed()) {
       <ng-container [ngTemplateOutlet]="navTpl" />
-    </dialog>
-  } @else {
-    <aside class="sidenav">
+    }
+  </dialog>
+  <aside class="sidenav">
+    <!-- Prerendered demo: hydrated when shown (never on phones, where it is hidden), not in the startup task.
+         Client-rendered builds render it at once ("on immediate"). -->
+    @defer (on immediate; hydrate on viewport) {
       <ng-container [ngTemplateOutlet]="navTpl" />
-    </aside>
-  }
+    }
+  </aside>
 
   <div class="content">
     <mat-toolbar class="toolbar">
-      @if (isHandset()) {
-        <button mat-icon-button type="button" (click)="openDrawer()" aria-label="Abrir menú" i18n-aria-label="@@app.openMenu">
-          <mat-icon>menu</mat-icon>
-        </button>
-      }
+      <button mat-icon-button type="button" class="menu-btn" (click)="openDrawer()" aria-label="Abrir menú" i18n-aria-label="@@app.openMenu">
+        <mat-icon>menu</mat-icon>
+      </button>
       <span class="title" i18n="@@app.name">Finanzas personales</span>
       @if (mockMode) {
         <span class="demo-chip" title="Datos sintéticos en memoria (sin backend)" i18n-title="@@app.mockTooltip" i18n="@@app.mockChip">Demo</span>
@@ -75,15 +79,11 @@
       <router-outlet />
     </main>
 
-    @if (isHandset()) {
+    <!-- Prerendered demo: hydrated once the page is idle (a tap before that is replayed), not in the startup task. -->
+    @defer (on immediate; hydrate on idle) {
       <nav class="bottom-nav" aria-label="Navegación principal" i18n-aria-label="@@app.mainNav">
         @for (item of primaryNav(); track item.path) {
-          <a
-            [routerLink]="item.path"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{ exact: item.path === '/' }"
-            ariaCurrentWhenActive="page"
-          >
+          <a [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.aria-current]="isActive(item.path) ? 'page' : null">
             <span class="icon-wrap">
               <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
               @if (item.reviewBadge && reviewCount() > 0) {
@@ -117,9 +117,8 @@
         <a
           class="nav-item"
           [routerLink]="item.path"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+          [class.active]="isActive(item.path)"
+          [attr.aria-current]="isActive(item.path) ? 'page' : null"
           (click)="closeDrawer()"
         >
           <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>

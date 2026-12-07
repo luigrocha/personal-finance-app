@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/goals")
+@RequestMapping("/api/v1/spaces/{spaceId}/goals")
 @Tag(name = "Savings goals")
 public class GoalController {
 
@@ -31,9 +31,10 @@ public class GoalController {
     }
 
     @PostMapping
-    public ResponseEntity<GoalDto> create(@Valid @RequestBody GoalRequest request) {
+    public ResponseEntity<GoalDto> create(@PathVariable Long spaceId, @Valid @RequestBody GoalRequest request) {
         GoalDto created = service.create(request);
-        return ResponseEntity.created(URI.create("/api/v1/goals/" + created.id())).body(created);
+        return ResponseEntity.created(URI.create("/api/v1/spaces/" + spaceId + "/goals/" + created.id()))
+                .body(created);
     }
 
     @PutMapping("/{id}")

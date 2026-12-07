@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/spaces/{spaceId}")
 @Tag(name = "Payments calendar")
 public class PaymentRecordController {
 
@@ -40,10 +40,11 @@ public class PaymentRecordController {
     }
 
     @PostMapping("/scheduled-payments/{id}/pay")
-    public ResponseEntity<PaymentRecordDto> pay(@PathVariable Long id,
+    public ResponseEntity<PaymentRecordDto> pay(@PathVariable Long spaceId, @PathVariable Long id,
                                                 @Valid @RequestBody(required = false) PayRequest request) {
         PaymentRecordDto created = service.pay(id, request);
-        return ResponseEntity.created(URI.create("/api/v1/payment-records/" + created.id())).body(created);
+        return ResponseEntity.created(URI.create("/api/v1/spaces/" + spaceId + "/payment-records/" + created.id()))
+                .body(created);
     }
 
     @DeleteMapping("/payment-records/{id}")

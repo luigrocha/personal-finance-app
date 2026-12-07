@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/assets")
+@RequestMapping("/api/v1/spaces/{spaceId}/assets")
 @Tag(name = "Assets & debts")
 public class AssetController {
 
@@ -31,9 +31,10 @@ public class AssetController {
     }
 
     @PostMapping
-    public ResponseEntity<AssetDto> create(@Valid @RequestBody AssetRequest request) {
+    public ResponseEntity<AssetDto> create(@PathVariable Long spaceId, @Valid @RequestBody AssetRequest request) {
         AssetDto created = service.create(request);
-        return ResponseEntity.created(URI.create("/api/v1/assets/" + created.id())).body(created);
+        return ResponseEntity.created(URI.create("/api/v1/spaces/" + spaceId + "/assets/" + created.id()))
+                .body(created);
     }
 
     @PutMapping("/{id}")

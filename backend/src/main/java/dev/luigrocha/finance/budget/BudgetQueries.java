@@ -17,11 +17,11 @@ public class BudgetQueries {
         this.repository = repository;
     }
 
-    public List<Budget> forUser(Long userId) {
-        return repository.findByUserIdOrderByIdAsc(userId);
+    public List<Budget> forSpace(Long spaceId) {
+        return repository.findBySpaceIdOrderByIdAsc(spaceId);
     }
 
-    public Optional<Budget> forCategory(Long userId, Category category) {
-        return repository.findByUserIdAndCategory(userId, category);
+    public Optional<Budget> forCategory(Long spaceId, Category category) {
+        return repository.findBySpaceIdAndCategory(spaceId, category);
     }
 }

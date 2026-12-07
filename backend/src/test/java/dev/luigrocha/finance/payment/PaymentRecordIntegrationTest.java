@@ -49,13 +49,13 @@ class PaymentRecordIntegrationTest {
 
     @Test
     void payListExportAndDelete() throws Exception {
-        ScheduledPayment rent = scheduled.save(new ScheduledPayment(1L, "Rent (demo)", 7, new BigDecimal("2300.00"),
+        ScheduledPayment rent = scheduled.save(new ScheduledPayment(1L, 1L, "Rent (demo)", 7, new BigDecimal("2300.00"),
                 CurrencyCode.BRL, null, PaymentType.RENT));
-        Asset cash = assets.save(new Asset(1L, "Cash (demo)", AssetType.CASH, CurrencyCode.BRL,
+        Asset cash = assets.save(new Asset(1L, 1L, "Cash (demo)", AssetType.CASH, CurrencyCode.BRL,
                 new BigDecimal("5000.00"), Liquidity.HIGH, LocalDate.of(2026, 1, 1)));
         String period = YearMonth.now().toString();
 
-        String created = mvc.perform(post("/api/v1/scheduled-payments/" + rent.getId() + "/pay")
+        String created = mvc.perform(post("/api/v1/spaces/1/scheduled-payments/" + rent.getId() + "/pay")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fromAssetId\":" + cash.getId() + "}"))
                 .andExpect(status().isCreated())
@@ -66,26 +66,26 @@ class PaymentRecordIntegrationTest {
         Integer recordId = JsonPath.read(created, "$.id");
         assertThat(assets.findById(cash.getId()).orElseThrow().getValue()).isEqualByComparingTo("2700.00");
 
-        mvc.perform(post("/api/v1/scheduled-payments/" + rent.getId() + "/pay"))
+        mvc.perform(post("/api/v1/spaces/1/scheduled-payments/" + rent.getId() + "/pay"))
                 .andExpect(status().isConflict());
-        mvc.perform(post("/api/v1/scheduled-payments/999999/pay"))
+        mvc.perform(post("/api/v1/spaces/1/scheduled-payments/999999/pay"))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(get("/api/v1/scheduled-payments"))
+        mvc.perform(get("/api/v1/spaces/1/scheduled-payments"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].paidThisMonth.recordId").value(recordId));
-        mvc.perform(get("/api/v1/payment-records"))
+        mvc.perform(get("/api/v1/spaces/1/payment-records"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
-        mvc.perform(get("/api/v1/payment-records/export.csv"))
+        mvc.perform(get("/api/v1/spaces/1/payment-records/export.csv"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("period,paid_on,name,type,amount,currency\n"
                         + period + "," + LocalDate.now() + ",Rent (demo),RENT,2300.00,BRL\n"));
 
-        mvc.perform(delete("/api/v1/payment-records/" + recordId)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/spaces/1/payment-records/" + recordId)).andExpect(status().isNoContent());
         assertThat(assets.findById(cash.getId()).orElseThrow().getValue()).isEqualByComparingTo("5000.00");
-        mvc.perform(get("/api/v1/scheduled-payments"))
+        mvc.perform(get("/api/v1/spaces/1/scheduled-payments"))
                 .andExpect(jsonPath("$[0].paidThisMonth").value(nullValue()));
-        mvc.perform(delete("/api/v1/payment-records/" + recordId)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/spaces/1/payment-records/" + recordId)).andExpect(status().isNotFound());
     }
 }

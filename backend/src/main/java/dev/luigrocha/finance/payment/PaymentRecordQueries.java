@@ -20,14 +20,14 @@ public class PaymentRecordQueries implements PaymentStatusLookup {
         this.repository = repository;
     }
 
-    /** Records of a user for one month, oldest first. */
-    public List<PaymentRecord> recordsIn(Long userId, YearMonth period) {
-        return repository.findByUserIdAndPeriodOrderByPaidOnAscIdAsc(userId, period.toString());
+    /** Records of a space for one month, oldest first. */
+    public List<PaymentRecord> recordsIn(Long spaceId, YearMonth period) {
+        return repository.findBySpaceIdAndPeriodOrderByPaidOnAscIdAsc(spaceId, period.toString());
     }
 
     @Override
-    public Map<Long, PaidThisMonth> paidIn(Long userId, YearMonth period) {
-        return recordsIn(userId, period).stream()
+    public Map<Long, PaidThisMonth> paidIn(Long spaceId, YearMonth period) {
+        return recordsIn(spaceId, period).stream()
                 .collect(Collectors.toMap(PaymentRecord::getScheduledPaymentId,
                         r -> new PaidThisMonth(r.getId(), r.getPaidOn()), (a, b) -> a));
     }

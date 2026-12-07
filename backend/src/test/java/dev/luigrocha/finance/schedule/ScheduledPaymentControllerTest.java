@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(ScheduledPaymentController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 class ScheduledPaymentControllerTest {
 
@@ -38,11 +39,11 @@ class ScheduledPaymentControllerTest {
         when(service.create(any())).thenReturn(new ScheduledPaymentDto(5L, "Tarjeta Santander", 7,
                 new BigDecimal("5000.00"), CurrencyCode.BRL, 1L, PaymentType.CARD_BILL, null));
 
-        mvc.perform(post("/api/v1/scheduled-payments").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/scheduled-payments").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Tarjeta Santander","dayOfMonth":7,"amount":5000.00,
                          "currency":"BRL","accountId":1,"type":"CARD_BILL"}"""))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "/api/v1/scheduled-payments/5"))
+                .andExpect(header().string("Location", "/api/v1/spaces/1/scheduled-payments/5"))
                 .andExpect(jsonPath("$.type").value("CARD_BILL"))
                 .andExpect(jsonPath("$.dayOfMonth").value(7))
                 .andExpect(jsonPath("$.paidThisMonth").value(nullValue()));
@@ -50,7 +51,7 @@ class ScheduledPaymentControllerTest {
 
     @Test
     void dayOfMonthMustBeValid() throws Exception {
-        mvc.perform(post("/api/v1/scheduled-payments").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/scheduled-payments").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Rent","dayOfMonth":32,"amount":10,"currency":"BRL","type":"RENT"}"""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
@@ -58,7 +59,7 @@ class ScheduledPaymentControllerTest {
 
     @Test
     void deleteReturns204() throws Exception {
-        mvc.perform(delete("/api/v1/scheduled-payments/5")).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/spaces/1/scheduled-payments/5")).andExpect(status().isNoContent());
         verify(service).delete(5L);
     }
 }

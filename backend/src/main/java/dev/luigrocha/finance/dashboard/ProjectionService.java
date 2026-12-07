@@ -12,7 +12,7 @@ import dev.luigrocha.finance.payment.PaymentRecordQueries;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
 import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
-import dev.luigrocha.finance.user.CurrentUser;
+import dev.luigrocha.finance.space.CurrentSpace;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -36,16 +36,16 @@ public class ProjectionService {
     private final PaymentRecordQueries records;
     private final AssetService assets;
     private final FxConverter fx;
-    private final CurrentUser currentUser;
+    private final CurrentSpace currentSpace;
     private final Clock clock;
 
     public ProjectionService(ScheduledPaymentQueries schedule, PaymentRecordQueries records,
-                             AssetService assets, FxConverter fx, CurrentUser currentUser, Clock clock) {
+                             AssetService assets, FxConverter fx, CurrentSpace currentSpace, Clock clock) {
         this.schedule = schedule;
         this.records = records;
         this.assets = assets;
         this.fx = fx;
-        this.currentUser = currentUser;
+        this.currentSpace = currentSpace;
         this.clock = clock;
     }
 
@@ -54,15 +54,15 @@ public class ProjectionService {
         if (days < MIN_DAYS || days > MAX_DAYS) {
             throw new BadRequestException("'days' must be between " + MIN_DAYS + " and " + MAX_DAYS);
         }
-        Long userId = currentUser.id();
+        Long spaceId = currentSpace.id();
         LocalDate today = LocalDate.now(clock);
         LocalDate end = today.plusDays(days - 1L);
         YearMonth current = YearMonth.from(today);
-        Set<Long> paidThisMonth = records.recordsIn(userId, current)
+        Set<Long> paidThisMonth = records.recordsIn(spaceId, current)
                 .stream().map(PaymentRecord::getScheduledPaymentId).collect(Collectors.toSet());
 
         List<Event> events = new ArrayList<>();
-        for (ScheduledPayment p : schedule.forUser(userId)) {
+        for (ScheduledPayment p : schedule.forSpace(spaceId)) {
             for (YearMonth ym = current; !ym.isAfter(YearMonth.from(end)); ym = ym.plusMonths(1)) {
                 LocalDate due = ym.atDay(Math.min(p.getDayOfMonth(), ym.lengthOfMonth()));
                 if (ym.equals(current) && paidThisMonth.contains(p.getId())) {
@@ -82,7 +82,7 @@ public class ProjectionService {
         events.sort(Comparator.comparing(Event::date).thenComparing(e -> e.amountBase().signum() < 0)
                 .thenComparing(Event::name));
 
-        BigDecimal start = assets.currentUserAssets().stream()
+        BigDecimal start = assets.currentSpaceAssets().stream()
                 .filter(a -> a.getLiquidity() == Liquidity.HIGH)
                 .map(a -> fx.toBase(a.getValue(), a.getCurrency()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2);

@@ -34,6 +34,7 @@ import dev.luigrocha.finance.statement.StatementRepository;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionRepository;
+import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -62,6 +63,7 @@ class OverviewServiceTest {
     private final ScheduledPaymentRepository scheduled = mock(ScheduledPaymentRepository.class);
     private final AssetService assets = mock(AssetService.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final CurrentSpace currentSpace = mock(CurrentSpace.class);
 
     private OverviewService service;
 
@@ -69,25 +71,26 @@ class OverviewServiceTest {
     void setUp() {
         service = new OverviewService(new DashboardData(accounts, new TransactionQueries(transactions), new StatementQueries(statements),
                 new BudgetQueries(budgets), new ScheduledPaymentQueries(scheduled),
-                new FxConverter(new BigDecimal("5.05")), currentUser, DEC_4_2026), assets);
+                new FxConverter(new BigDecimal("5.05")), currentSpace, DEC_4_2026), assets);
         when(currentUser.id()).thenReturn(1L);
-        when(accounts.currentUserAccounts()).thenReturn(List.of(
+        when(currentSpace.id()).thenReturn(1L);
+        when(accounts.currentSpaceAccounts()).thenReturn(List.of(
                 account(1L, "Card BRL", CurrencyCode.BRL), account(2L, "Card USD", CurrencyCode.USD)));
         when(statements.findFirstByAccountIdOrderByDueDateDesc(any())).thenReturn(Optional.empty());
-        when(budgets.findByUserIdOrderByIdAsc(1L)).thenReturn(List.of(
+        when(budgets.findBySpaceIdOrderByIdAsc(1L)).thenReturn(List.of(
                 budget(Category.ONLINE_SHOPPING, "300.00"),
                 budget(Category.CLOTHING, "300.00"),
                 budget(Category.GROCERIES, "800.00"),
                 budget(Category.RENT, "1500.00")));
-        when(scheduled.findByUserIdAndType(1L, PaymentType.INCOME)).thenReturn(List.of(
+        when(scheduled.findBySpaceIdAndType(1L, PaymentType.INCOME)).thenReturn(List.of(
                 payment("Salary", "8700.00", CurrencyCode.BRL, PaymentType.INCOME),
                 payment("Freelance", "700.00", CurrencyCode.USD, PaymentType.INCOME)));
-        when(scheduled.findByUserIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(
+        when(scheduled.findBySpaceIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(
                 payment("Rent", "2000.00", CurrencyCode.BRL, PaymentType.RENT),
                 payment("Condominio", "700.00", CurrencyCode.BRL, PaymentType.OTHER),
                 payment("Card bill", "999.00", CurrencyCode.BRL, PaymentType.CARD_BILL),
                 payment("Salary", "8700.00", CurrencyCode.BRL, PaymentType.INCOME)));
-        when(assets.currentUserAssets()).thenReturn(List.of(
+        when(assets.currentSpaceAssets()).thenReturn(List.of(
                 asset(AssetType.CASH, "21000.00", CurrencyCode.BRL, Liquidity.HIGH),
                 asset(AssetType.SAVINGS, "1000.00", CurrencyCode.BRL, Liquidity.HIGH),
                 asset(AssetType.INVESTMENT, "1000.00", CurrencyCode.USD, Liquidity.MEDIUM),
@@ -217,7 +220,7 @@ class OverviewServiceTest {
     @Test
     void withoutStatementsOrExpensesThePeriodEndsThisMonthAndReserveIsZero() {
         when(statements.findByAccountIdInOrderByDueDateDesc(anyList())).thenReturn(List.of());
-        when(scheduled.findByUserIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of());
+        when(scheduled.findBySpaceIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of());
 
         Overview overview = service.overview(4);
 
@@ -235,21 +238,21 @@ class OverviewServiceTest {
     }
 
     private static Account account(Long id, String name, CurrencyCode currency) {
-        Account a = new Account(1L, name, null, null, currency, null);
+        Account a = new Account(1L, 1L, name, null, null, currency, null);
         ReflectionTestUtils.setField(a, "id", id);
         return a;
     }
 
     private static Budget budget(Category category, String limit) {
-        return new Budget(1L, category, new BigDecimal(limit), CurrencyCode.BRL);
+        return new Budget(1L, 1L, category, new BigDecimal(limit), CurrencyCode.BRL);
     }
 
     private static ScheduledPayment payment(String name, String amount, CurrencyCode currency, PaymentType type) {
-        return new ScheduledPayment(1L, name, 5, new BigDecimal(amount), currency, null, type);
+        return new ScheduledPayment(1L, 1L, name, 5, new BigDecimal(amount), currency, null, type);
     }
 
     private static Asset asset(AssetType type, String value, CurrencyCode currency, Liquidity liquidity) {
-        return new Asset(1L, "Demo " + type, type, currency, new BigDecimal(value), liquidity,
+        return new Asset(1L, 1L, "Demo " + type, type, currency, new BigDecimal(value), liquidity,
                 LocalDate.of(2026, 12, 1));
     }
 

@@ -85,7 +85,7 @@ public class StatementImportService {
                 parsed.transactions().size(), warnings, clock.instant()));
 
         transactions.importAll(parsed.transactions().stream()
-                .map(t -> toEntity(t, statement, parsed))
+                .map(t -> toEntity(t, statement, parsed, account))
                 .toList());
 
         log.info("Imported {} statement {} (due {}, {} transactions, reconciled={})",
@@ -101,7 +101,7 @@ public class StatementImportService {
                         "No statement parser available for institution " + institution));
     }
 
-    private Transaction toEntity(ParsedTransaction t, Statement statement, ParsedStatement parsed) {
+    private Transaction toEntity(ParsedTransaction t, Statement statement, ParsedStatement parsed, Account account) {
         return Transaction.builder()
                 .accountId(statement.getAccountId())
                 .statementId(statement.getId())
@@ -109,7 +109,7 @@ public class StatementImportService {
                 .description(t.description())
                 .amount(t.amount())
                 .currency(parsed.currency())
-                .category(categoryFor(t))
+                .category(categoryFor(t, account))
                 .kind(t.kind())
                 .installment(t.installmentNumber(), t.installmentTotal())
                 // Card payments need no review; everything else lands in the "Por revisar" inbox.
@@ -117,11 +117,11 @@ public class StatementImportService {
                 .build();
     }
 
-    private Category categoryFor(ParsedTransaction t) {
+    private Category categoryFor(ParsedTransaction t, Account account) {
         return switch (t.kind()) {
             case FEE, INTEREST -> Category.FEES_INTEREST;
             case PAYMENT -> Category.OTHER;
-            default -> categorization.categorize(t.description());
+            default -> categorization.categorize(account.getSpaceId(), t.description());
         };
     }
 }

@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.luigrocha.finance.common.config.SecurityConfig;
+import dev.luigrocha.finance.support.AnySpaceMember;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,7 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(GoalController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AnySpaceMember.class})
 @ActiveProfiles("test")
 class GoalControllerTest {
 
@@ -43,7 +44,7 @@ class GoalControllerTest {
     void listMatchesContract() throws Exception {
         when(service.list()).thenReturn(List.of(TRIP));
 
-        mvc.perform(get("/api/v1/goals"))
+        mvc.perform(get("/api/v1/spaces/1/goals"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].kind").value("SAVINGS"))
                 .andExpect(jsonPath("$[0].target").value(1500.00))
@@ -58,16 +59,16 @@ class GoalControllerTest {
     void createReturns201WithLocation() throws Exception {
         when(service.create(any())).thenReturn(TRIP);
 
-        mvc.perform(post("/api/v1/goals").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/goals").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Trip","kind":"SAVINGS","currency":"USD","targetAmount":1500,
                          "targetDate":"2027-04-01","savedAmount":450}"""))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "/api/v1/goals/1"));
+                .andExpect(header().string("Location", "/api/v1/spaces/1/goals/1"));
     }
 
     @Test
     void savingsWithoutTargetAmountIs400() throws Exception {
-        mvc.perform(post("/api/v1/goals").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/goals").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Trip","kind":"SAVINGS","currency":"USD"}"""))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
@@ -75,7 +76,7 @@ class GoalControllerTest {
 
     @Test
     void emergencyWithoutMonthsIs400() throws Exception {
-        mvc.perform(post("/api/v1/goals").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/v1/spaces/1/goals").contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"Fund","kind":"EMERGENCY","currency":"BRL"}"""))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
@@ -85,7 +86,7 @@ class GoalControllerTest {
     void contributionDelegates() throws Exception {
         when(service.contribute(eq(1L), any())).thenReturn(TRIP);
 
-        mvc.perform(post("/api/v1/goals/1/contributions").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/spaces/1/goals/1/contributions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"amount\":100}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.saved").value(450.00));

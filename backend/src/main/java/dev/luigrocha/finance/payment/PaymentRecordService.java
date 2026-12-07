@@ -10,6 +10,8 @@ import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
 import dev.luigrocha.finance.schedule.ScheduledPaymentDeleted;
 import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
+import dev.luigrocha.finance.space.CurrentSpace;
+import dev.luigrocha.finance.space.SpaceDeleting;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -22,11 +24,12 @@ import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * "Mark as paid" for scheduled payments of the current user.
+ * "Mark as paid" for scheduled payments of the current space.
  *
  * <p>When {@code fromAssetId} is given the asset value is adjusted in the asset's currency: decreased for outflows,
  * increased for INCOME. DEBT assets are never touched automatically (the record keeps the link, no delta).
@@ -43,18 +46,20 @@ public class PaymentRecordService {
     private final AssetService assets;
     private final FxConverter fx;
     private final ApplicationEventPublisher events;
+    private final CurrentSpace currentSpace;
     private final CurrentUser currentUser;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
     public PaymentRecordService(PaymentRecordRepository repository, ScheduledPaymentQueries scheduled,
                                 AssetService assets, FxConverter fx, ApplicationEventPublisher events,
-                                CurrentUser currentUser, Clock clock) {
+                                CurrentSpace currentSpace, CurrentUser currentUser, Clock clock) {
         this.repository = repository;
         this.scheduled = scheduled;
         this.assets = assets;
         this.fx = fx;
         this.events = events;
+        this.currentSpace = currentSpace;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -62,9 +67,9 @@ public class PaymentRecordService {
     @Transactional(readOnly = true)
     public List<PaymentRecordDto> list(YearMonth month) {
         YearMonth period = month != null ? month : YearMonth.now(clock);
-        Long userId = currentUser.id();
-        Map<Long, ScheduledPayment> byId = scheduledById(userId);
-        return repository.findByUserIdAndPeriodOrderByPaidOnAscIdAsc(userId, period.toString()).stream()
+        Long spaceId = currentSpace.id();
+        Map<Long, ScheduledPayment> byId = scheduledById(spaceId);
+        return repository.findBySpaceIdAndPeriodOrderByPaidOnAscIdAsc(spaceId, period.toString()).stream()
                 .map(r -> toDto(r, byId))
                 .toList();
     }
@@ -72,8 +77,8 @@ public class PaymentRecordService {
     @Transactional
     public PaymentRecordDto pay(Long scheduledPaymentId, PayRequest request) {
         PayRequest r = request != null ? request : PayRequest.EMPTY;
-        Long userId = currentUser.id();
-        ScheduledPayment payment = scheduled.find(scheduledPaymentId, userId)
+        Long spaceId = currentSpace.id();
+        ScheduledPayment payment = scheduled.find(scheduledPaymentId, spaceId)
                 .orElseThrow(() -> new NotFoundException("Scheduled payment", scheduledPaymentId));
 
         LocalDate paidOn = r.paidOn() != null ? r.paidOn() : LocalDate.now(clock);
@@ -96,24 +101,24 @@ public class PaymentRecordService {
         String note = r.note() == null || r.note().isBlank() ? null : r.note().trim();
         PaymentRecord saved;
         try {
-            saved = repository.saveAndFlush(new PaymentRecord(userId, payment.getId(), period, paidOn, amount,
-                    payment.getCurrency(), r.fromAssetId(), delta, note));
+            saved = repository.saveAndFlush(new PaymentRecord(spaceId, currentUser.id(), payment.getId(), period,
+                    paidOn, amount, payment.getCurrency(), r.fromAssetId(), delta, note));
         } catch (DataIntegrityViolationException ex) {
             // Concurrent POST for the same (scheduled payment, period): the unique constraint wins.
             throw alreadyPaid(payment, period);
         }
-        events.publishEvent(new PaymentRegisterChanged(userId));
+        events.publishEvent(new PaymentRegisterChanged(spaceId));
         return PaymentRecordDto.from(saved, payment.getName());
     }
 
     @Transactional
     public void delete(Long id) {
-        Long userId = currentUser.id();
-        PaymentRecord record = repository.findByIdAndUserId(id, userId)
+        Long spaceId = currentSpace.id();
+        PaymentRecord record = repository.findByIdAndSpaceId(id, spaceId)
                 .orElseThrow(() -> new NotFoundException("Payment record", id));
         undo(record);
         repository.flush();
-        events.publishEvent(new PaymentRegisterChanged(userId));
+        events.publishEvent(new PaymentRegisterChanged(spaceId));
     }
 
     /**
@@ -122,14 +127,22 @@ public class PaymentRecordService {
      */
     @EventListener
     public void onScheduledPaymentDeleted(ScheduledPaymentDeleted event) {
-        List<PaymentRecord> records = repository.findByUserIdAndScheduledPaymentId(event.userId(),
+        List<PaymentRecord> records = repository.findBySpaceIdAndScheduledPaymentId(event.spaceId(),
                 event.scheduledPaymentId());
         if (records.isEmpty()) {
             return;
         }
         records.forEach(this::undo);
         repository.flush();
-        events.publishEvent(new PaymentRegisterChanged(event.userId()));
+        events.publishEvent(new PaymentRegisterChanged(event.spaceId()));
+    }
+
+    /** The space is being deleted: its records go first (asset values do not matter, the assets go too). */
+    @EventListener
+    @Order(SpaceDeleting.LEAVES)
+    @Transactional
+    public void onSpaceDeleting(SpaceDeleting event) {
+        repository.deleteBySpaceId(event.spaceId());
     }
 
     private void undo(PaymentRecord record) {
@@ -139,18 +152,18 @@ public class PaymentRecordService {
         repository.delete(record);
     }
 
-    /** All records of the current user, newest first, as CSV ({@value #CSV_HEADER}). */
+    /** All records of the current space, newest first, as CSV ({@value #CSV_HEADER}). */
     @Transactional(readOnly = true)
     public String exportCsv() {
-        return csvFor(currentUser.id());
+        return csvFor(currentSpace.id());
     }
 
-    /** The register of one user as CSV; used by the export endpoint and the file export listener. */
+    /** The register of one space as CSV; used by the export endpoint and the file export listener. */
     @Transactional(readOnly = true)
-    public String csvFor(Long userId) {
-        Map<Long, ScheduledPayment> byId = scheduledById(userId);
+    public String csvFor(Long spaceId) {
+        Map<Long, ScheduledPayment> byId = scheduledById(spaceId);
         StringBuilder csv = new StringBuilder(CSV_HEADER).append('\n');
-        for (PaymentRecord r : repository.findByUserIdOrderByPeriodDescPaidOnDescIdDesc(userId)) {
+        for (PaymentRecord r : repository.findBySpaceIdOrderByPeriodDescPaidOnDescIdDesc(spaceId)) {
             ScheduledPayment p = byId.get(r.getScheduledPaymentId());
             csv.append(r.getPeriod()).append(',')
                     .append(r.getPaidOn()).append(',')
@@ -162,8 +175,8 @@ public class PaymentRecordService {
         return csv.toString();
     }
 
-    private Map<Long, ScheduledPayment> scheduledById(Long userId) {
-        return scheduled.forUser(userId).stream()
+    private Map<Long, ScheduledPayment> scheduledById(Long spaceId) {
+        return scheduled.forSpace(spaceId).stream()
                 .collect(Collectors.toMap(ScheduledPayment::getId, Function.identity()));
     }
 

@@ -22,8 +22,12 @@ public class PaymentRecord {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
+    /** Who created the row (column {@code user_id}, kept from before spaces; never used for access control). */
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private Long createdBy;
 
     @Column(name = "scheduled_payment_id", nullable = false)
     private Long scheduledPaymentId;
@@ -56,9 +60,11 @@ public class PaymentRecord {
     }
 
     @SuppressWarnings("java:S107")
-    public PaymentRecord(Long userId, Long scheduledPaymentId, YearMonth period, LocalDate paidOn, BigDecimal amount,
+    public PaymentRecord(Long spaceId, Long createdBy, Long scheduledPaymentId, YearMonth period, LocalDate paidOn,
+                         BigDecimal amount,
                          CurrencyCode currency, Long fromAssetId, BigDecimal assetDelta, String note) {
-        this.userId = userId;
+        this.spaceId = spaceId;
+        this.createdBy = createdBy;
         this.scheduledPaymentId = scheduledPaymentId;
         this.period = period.toString();
         this.paidOn = paidOn;
@@ -73,8 +79,12 @@ public class PaymentRecord {
         return id;
     }
 
-    public Long getUserId() {
-        return userId;
+    public Long getSpaceId() {
+        return spaceId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
     }
 
     public Long getScheduledPaymentId() {

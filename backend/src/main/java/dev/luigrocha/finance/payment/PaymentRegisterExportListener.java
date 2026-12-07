@@ -25,7 +25,7 @@ public class PaymentRegisterExportListener {
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public void onRegisterChanged(PaymentRegisterChanged event) {
         if (exporter.enabled()) {
-            exporter.write(records.csvFor(event.userId()));
+            exporter.write(records.csvFor(event.spaceId()));
         }
     }
 }

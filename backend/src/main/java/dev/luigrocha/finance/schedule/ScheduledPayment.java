@@ -20,8 +20,12 @@ public class ScheduledPayment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
+    /** Who created the row (column {@code user_id}, kept from before spaces; never used for access control). */
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private Long createdBy;
 
     @Column(nullable = false)
     private String name;
@@ -46,9 +50,12 @@ public class ScheduledPayment {
     protected ScheduledPayment() {
     }
 
-    public ScheduledPayment(Long userId, String name, int dayOfMonth, BigDecimal amount, CurrencyCode currency,
+    @SuppressWarnings("java:S107")
+    public ScheduledPayment(Long spaceId, Long createdBy, String name, int dayOfMonth, BigDecimal amount,
+                            CurrencyCode currency,
                             Long accountId, PaymentType type) {
-        this.userId = userId;
+        this.spaceId = spaceId;
+        this.createdBy = createdBy;
         update(name, dayOfMonth, amount, currency, accountId, type);
     }
 
@@ -66,8 +73,12 @@ public class ScheduledPayment {
         return id;
     }
 
-    public Long getUserId() {
-        return userId;
+    public Long getSpaceId() {
+        return spaceId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
     }
 
     public String getName() {

@@ -22,8 +22,12 @@ public class Asset {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
+    /** Who created the row (column {@code user_id}, kept from before spaces; never used for access control). */
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private Long createdBy;
 
     @Column(nullable = false)
     private String name;
@@ -51,9 +55,10 @@ public class Asset {
     }
 
     @SuppressWarnings("java:S107")
-    public Asset(Long userId, String name, AssetType type, CurrencyCode currency, BigDecimal value,
+    public Asset(Long spaceId, Long createdBy, String name, AssetType type, CurrencyCode currency, BigDecimal value,
                  Liquidity liquidity, LocalDate updatedAt) {
-        this.userId = userId;
+        this.spaceId = spaceId;
+        this.createdBy = createdBy;
         update(name, type, currency, value, liquidity, updatedAt);
     }
 
@@ -77,8 +82,12 @@ public class Asset {
         return id;
     }
 
-    public Long getUserId() {
-        return userId;
+    public Long getSpaceId() {
+        return spaceId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
     }
 
     public String getName() {

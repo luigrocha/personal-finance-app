@@ -4,6 +4,8 @@ import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.trip.TripDto.LineDto;
+import dev.luigrocha.finance.space.CurrentSpace;
+import dev.luigrocha.finance.space.SpaceDeleting;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -15,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,21 +32,23 @@ public class TripService {
     private final TripRepository trips;
     private final TripExpenseRepository expenses;
     private final FxConverter fx;
+    private final CurrentSpace currentSpace;
     private final CurrentUser currentUser;
     private final Clock clock;
 
-    public TripService(TripRepository trips, TripExpenseRepository expenses, FxConverter fx, CurrentUser currentUser,
-                       Clock clock) {
+    public TripService(TripRepository trips, TripExpenseRepository expenses, FxConverter fx, CurrentSpace currentSpace,
+                       CurrentUser currentUser, Clock clock) {
         this.trips = trips;
         this.expenses = expenses;
         this.fx = fx;
+        this.currentSpace = currentSpace;
         this.currentUser = currentUser;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<TripDto> list() {
-        List<Trip> own = trips.findByUserIdOrderByStartDateDesc(currentUser.id());
+        List<Trip> own = trips.findBySpaceIdOrderByStartDateDesc(currentSpace.id());
         Map<Long, List<TripExpense>> byTrip = own.isEmpty() ? Map.of()
                 : expenses.findByTripIdIn(own.stream().map(Trip::getId).toList()).stream()
                         .collect(Collectors.groupingBy(TripExpense::getTripId));
@@ -51,7 +57,8 @@ public class TripService {
 
     @Transactional
     public TripDto create(TripRequest r) {
-        Trip trip = new Trip(currentUser.id(), r.name().trim(), r.startDate(), r.endDate(), r.currency());
+        Trip trip = new Trip(currentSpace.id(), currentUser.id(), r.name().trim(), r.startDate(), r.endDate(),
+                r.currency());
         r.lines().forEach(l -> trip.addLine(l.name().trim(), l.limit()));
         return toDto(trips.save(trip), List.of());
     }
@@ -116,6 +123,13 @@ public class TripService {
         return toDto(trip, expenses.findByTripIdOrderBySpentOnDescIdDesc(tripId));
     }
 
+    @EventListener
+    @Order(SpaceDeleting.LEAVES)
+    @Transactional
+    public void onSpaceDeleting(SpaceDeleting event) {
+        trips.deleteBySpaceId(event.spaceId());
+    }
+
     TripDto toDto(Trip t, List<TripExpense> all) {
         LocalDate today = LocalDate.now(clock);
         int totalDays = (int) ChronoUnit.DAYS.between(t.getStartDate(), t.getEndDate()) + 1;
@@ -154,6 +168,6 @@ public class TripService {
     }
 
     private Trip require(Long id) {
-        return trips.findByIdAndUserId(id, currentUser.id()).orElseThrow(() -> new NotFoundException("Trip", id));
+        return trips.findByIdAndSpaceId(id, currentSpace.id()).orElseThrow(() -> new NotFoundException("Trip", id));
     }
 }

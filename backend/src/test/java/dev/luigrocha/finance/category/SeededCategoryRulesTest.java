@@ -11,7 +11,10 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
-/** Runs the Flyway-seeded rules (V2) against realistic Brazilian / Ecuadorian descriptions. */
+/**
+ * Runs the Flyway-seeded rules (V2, moved to the first user's personal space by V9) against realistic Brazilian /
+ * Ecuadorian descriptions.
+ */
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -23,6 +26,9 @@ class SeededCategoryRulesTest {
 
     @Autowired
     private CategoryRuleRepository repository;
+
+    /** V9 backfill: the personal space of user 1, the first space created. */
+    private static final Long SPACE = 1L;
 
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({
@@ -52,14 +58,26 @@ class SeededCategoryRulesTest {
         "LOJA SEM REGRA, OTHER"
     })
     void categorizesKnownMerchants(String description, Category expected) {
-        assertThat(categorization.categorize(description)).isEqualTo(expected);
+        assertThat(categorization.categorize(SPACE, description)).isEqualTo(expected);
     }
 
     @Test
     void newRulesAreAppliedAfterInvalidation() {
-        assertThat(categorization.categorize("ACADEMIA FIT DEMO")).isEqualTo(Category.OTHER);
-        repository.save(new CategoryRule("ACADEMIA", Category.HEALTH, 60));
-        categorization.invalidate();
-        assertThat(categorization.categorize("ACADEMIA FIT DEMO")).isEqualTo(Category.HEALTH);
+        assertThat(categorization.categorize(SPACE, "ACADEMIA FIT DEMO")).isEqualTo(Category.OTHER);
+        repository.save(new CategoryRule(SPACE, "ACADEMIA", Category.HEALTH, 60));
+        categorization.invalidate(SPACE);
+        assertThat(categorization.categorize(SPACE, "ACADEMIA FIT DEMO")).isEqualTo(Category.HEALTH);
+    }
+
+    @Test
+    void defaultRulesForNewSpacesAreTheV2Rules() {
+        assertThat(repository.findBySpaceIdOrderByPriorityDescIdAsc(SPACE))
+                .extracting(r -> new CategoryRulesEngine.RuleDefinition(r.getPattern(), r.getCategory(), r.getPriority()))
+                .containsExactlyElementsOf(DefaultCategoryRules.RULES);
+    }
+
+    @Test
+    void rulesOfAnotherSpaceDoNotApply() {
+        assertThat(categorization.categorize(999L, "NETFLIX.COM")).isEqualTo(Category.OTHER);
     }
 }

@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * "Normal month" overview on billing basis: card spending comes from the statements whose due month falls in
  * the last {@code months} due months (ending at the most recent statement), recurring lines from the payments
- * calendar and net worth from the assets.
+ * calendar and net worth from the assets. Everything is scoped to the current space.
  */
 @Service
 @Transactional(readOnly = true)
@@ -86,7 +86,7 @@ public class OverviewService {
         Map<Category, BigDecimal> categoryAvg = categoryAverages(billed, fixed, months);
         CutBack cutBack = cutBack(categoryAvg, balance);
 
-        List<Asset> owned = assets.currentUserAssets();
+        List<Asset> owned = assets.currentSpaceAssets();
         BigDecimal netWorth = sum(owned.stream().map(a -> data.fx().toBase(a.getValue(), a.getCurrency())).toList());
         BigDecimal liquidAssets = sum(owned.stream().filter(a -> a.getLiquidity() == Liquidity.HIGH)
                 .map(a -> data.fx().toBase(a.getValue(), a.getCurrency())).toList());

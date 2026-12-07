@@ -8,6 +8,8 @@ import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.dashboard.OverviewService;
+import dev.luigrocha.finance.space.CurrentSpace;
+import dev.luigrocha.finance.space.SpaceDeleting;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -17,10 +19,12 @@ import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.function.Supplier;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Savings goals of the current user, with progress computed from linked assets or manual contributions. */
+/** Savings goals of the current space, with progress computed from linked assets or manual contributions. */
 @Service
 public class GoalService {
 
@@ -31,32 +35,35 @@ public class GoalService {
     private final AssetService assets;
     private final OverviewService overview;
     private final FxConverter fx;
+    private final CurrentSpace currentSpace;
     private final CurrentUser currentUser;
     private final Clock clock;
 
+    @SuppressWarnings("java:S107")
     public GoalService(SavingsGoalRepository repository, AssetService assets, OverviewService overview,
-                       FxConverter fx, CurrentUser currentUser, Clock clock) {
+                       FxConverter fx, CurrentSpace currentSpace, CurrentUser currentUser, Clock clock) {
         this.repository = repository;
         this.assets = assets;
         this.overview = overview;
         this.fx = fx;
+        this.currentSpace = currentSpace;
         this.currentUser = currentUser;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<GoalDto> list() {
-        List<SavingsGoal> goals = repository.findByUserIdOrderByIdAsc(currentUser.id());
-        Context ctx = new Context(assets.currentUserAssets(), memoize(this::monthlyExpenses));
+        List<SavingsGoal> goals = repository.findBySpaceIdOrderByIdAsc(currentSpace.id());
+        Context ctx = new Context(assets.currentSpaceAssets(), memoize(this::monthlyExpenses));
         return goals.stream().map(g -> toDto(g, ctx)).toList();
     }
 
     @Transactional
     public GoalDto create(GoalRequest r) {
         validateAsset(r.assetId());
-        SavingsGoal saved = repository.save(new SavingsGoal(currentUser.id(), r.name().trim(), r.kind(),
-                currencyOf(r), targetAmountOf(r), targetMonthsOf(r), r.targetDate(), r.assetId(), r.savedAmount(),
-                LocalDate.now(clock)));
+        SavingsGoal saved = repository.save(new SavingsGoal(currentSpace.id(), currentUser.id(), r.name().trim(),
+                r.kind(), currencyOf(r), targetAmountOf(r), targetMonthsOf(r), r.targetDate(), r.assetId(),
+                r.savedAmount(), LocalDate.now(clock)));
         return toDto(saved);
     }
 
@@ -91,7 +98,7 @@ public class GoalService {
     }
 
     private GoalDto toDto(SavingsGoal g) {
-        return toDto(g, new Context(assets.currentUserAssets(), memoize(this::monthlyExpenses)));
+        return toDto(g, new Context(assets.currentSpaceAssets(), memoize(this::monthlyExpenses)));
     }
 
     GoalDto toDto(SavingsGoal g, Context ctx) {
@@ -173,8 +180,15 @@ public class GoalService {
     }
 
     private SavingsGoal require(Long id) {
-        return repository.findByIdAndUserId(id, currentUser.id())
+        return repository.findByIdAndSpaceId(id, currentSpace.id())
                 .orElseThrow(() -> new NotFoundException("Goal", id));
+    }
+
+    @EventListener
+    @Order(SpaceDeleting.LEAVES)
+    @Transactional
+    public void onSpaceDeleting(SpaceDeleting event) {
+        repository.deleteBySpaceId(event.spaceId());
     }
 
     private static <T> Supplier<T> memoize(Supplier<T> s) {

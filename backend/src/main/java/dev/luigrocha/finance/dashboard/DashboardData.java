@@ -14,7 +14,7 @@ import dev.luigrocha.finance.statement.StatementQueries;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionQueries;
-import dev.luigrocha.finance.user.CurrentUser;
+import dev.luigrocha.finance.space.CurrentSpace;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.YearMonth;
@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Data access and conversions shared by the dashboard read models ({@link DashboardService},
- * {@link OverviewService}). Everything is scoped to the current user.
+ * {@link OverviewService}). Everything is scoped to the current space.
  */
 @Component
 class DashboardData {
@@ -38,20 +38,20 @@ class DashboardData {
     private final BudgetQueries budgets;
     private final ScheduledPaymentQueries scheduledPayments;
     private final FxConverter fx;
-    private final CurrentUser currentUser;
+    private final CurrentSpace currentSpace;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
     DashboardData(AccountService accounts, TransactionQueries transactions, StatementQueries statements,
                   BudgetQueries budgets, ScheduledPaymentQueries scheduledPayments, FxConverter fx,
-                  CurrentUser currentUser, Clock clock) {
+                  CurrentSpace currentSpace, Clock clock) {
         this.accounts = accounts;
         this.transactions = transactions;
         this.statements = statements;
         this.budgets = budgets;
         this.scheduledPayments = scheduledPayments;
         this.fx = fx;
-        this.currentUser = currentUser;
+        this.currentSpace = currentSpace;
         this.clock = clock;
     }
 
@@ -64,7 +64,7 @@ class DashboardData {
     }
 
     List<Account> accounts() {
-        return accounts.currentUserAccounts();
+        return accounts.currentSpaceAccounts();
     }
 
     List<Long> accountIds() {
@@ -72,7 +72,7 @@ class DashboardData {
     }
 
     List<Budget> budgets() {
-        return budgets.forUser(currentUser.id());
+        return budgets.forSpace(currentSpace.id());
     }
 
     /** Due month of the most recent imported statement, or the current month when there is none. */
@@ -125,13 +125,13 @@ class DashboardData {
 
     /** Recurring non-card outflows (rent, condo, utilities...): card bills are already counted via statements. */
     List<ScheduledPayment> fixedExpenses() {
-        return scheduledPayments.forUser(currentUser.id()).stream()
+        return scheduledPayments.forSpace(currentSpace.id()).stream()
                 .filter(p -> p.getType() != PaymentType.INCOME && p.getType() != PaymentType.CARD_BILL)
                 .toList();
     }
 
     List<ScheduledPayment> incomes() {
-        return scheduledPayments.forUser(currentUser.id(), PaymentType.INCOME);
+        return scheduledPayments.forSpace(currentSpace.id(), PaymentType.INCOME);
     }
 
     static Category categoryOf(ScheduledPayment p) {

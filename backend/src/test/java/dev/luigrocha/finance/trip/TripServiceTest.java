@@ -11,6 +11,7 @@ import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import dev.luigrocha.finance.common.money.FxConverter;
+import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -29,20 +30,22 @@ class TripServiceTest {
     private final TripRepository trips = mock(TripRepository.class);
     private final TripExpenseRepository expenses = mock(TripExpenseRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final CurrentSpace currentSpace = mock(CurrentSpace.class);
     private final List<TripExpense> stored = new ArrayList<>();
     private Trip trip;
 
     @BeforeEach
     void setUp() {
         when(currentUser.id()).thenReturn(1L);
-        trip = new Trip(1L, "Demo trip", LocalDate.of(2026, 12, 16), LocalDate.of(2027, 1, 14), CurrencyCode.USD);
+        when(currentSpace.id()).thenReturn(1L);
+        trip = new Trip(1L, 1L, "Demo trip", LocalDate.of(2026, 12, 16), LocalDate.of(2027, 1, 14), CurrencyCode.USD);
         ReflectionTestUtils.setField(trip, "id", 9L);
         TripBudgetLine food = trip.addLine("Food", new BigDecimal("1000.00"));
         TripBudgetLine gifts = trip.addLine("Gifts", new BigDecimal("200.00"));
         ReflectionTestUtils.setField(food, "id", 1L);
         ReflectionTestUtils.setField(gifts, "id", 2L);
-        when(trips.findByIdAndUserId(9L, 1L)).thenReturn(Optional.of(trip));
-        when(trips.findByUserIdOrderByStartDateDesc(1L)).thenReturn(List.of(trip));
+        when(trips.findByIdAndSpaceId(9L, 1L)).thenReturn(Optional.of(trip));
+        when(trips.findBySpaceIdOrderByStartDateDesc(1L)).thenReturn(List.of(trip));
         when(expenses.findByTripIdIn(any())).thenReturn(stored);
         when(expenses.findByTripIdOrderBySpentOnDescIdDesc(9L)).thenReturn(stored);
         when(expenses.save(any())).thenAnswer(inv -> {
@@ -53,7 +56,8 @@ class TripServiceTest {
 
     private TripService on(String isoDay) {
         Clock clock = Clock.fixed(Instant.parse(isoDay + "T12:00:00Z"), ZoneOffset.UTC);
-        return new TripService(trips, expenses, new FxConverter(new BigDecimal("5.00")), currentUser, clock);
+        return new TripService(trips, expenses, new FxConverter(new BigDecimal("5.00")), currentSpace,
+                currentUser, clock);
     }
 
     @Test

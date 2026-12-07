@@ -20,8 +20,12 @@ public class RecurringDecision {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
+    /** Who created the row (column {@code user_id}, kept from before spaces; never used for access control). */
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private Long createdBy;
 
     @Column(name = "charge_key", nullable = false)
     private String chargeKey;
@@ -45,8 +49,9 @@ public class RecurringDecision {
     protected RecurringDecision() {
     }
 
-    public RecurringDecision(Long userId, String chargeKey, CurrencyCode currency) {
-        this.userId = userId;
+    public RecurringDecision(Long spaceId, Long createdBy, String chargeKey, CurrencyCode currency) {
+        this.spaceId = spaceId;
+        this.createdBy = createdBy;
         this.chargeKey = chargeKey;
         this.currency = currency;
     }
@@ -60,6 +65,14 @@ public class RecurringDecision {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getSpaceId() {
+        return spaceId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
     }
 
     public String getChargeKey() {

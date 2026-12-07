@@ -22,6 +22,7 @@ import dev.luigrocha.finance.schedule.ScheduledPayment;
 import dev.luigrocha.finance.schedule.ScheduledPaymentDeleted;
 import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
 import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
+import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -52,6 +53,7 @@ class PaymentRecordServiceTest {
     private final ScheduledPaymentRepository scheduled = mock(ScheduledPaymentRepository.class);
     private final AssetRepository assetRepository = mock(AssetRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
+    private final CurrentSpace currentSpace = mock(CurrentSpace.class);
     private final List<PaymentRecord> stored = new ArrayList<>();
     private final List<Object> published = new ArrayList<>();
 
@@ -64,18 +66,19 @@ class PaymentRecordServiceTest {
     @BeforeEach
     void setUp() {
         when(currentUser.id()).thenReturn(1L);
+        when(currentSpace.id()).thenReturn(1L);
         rent = scheduledPayment(3L, "Rent, apt 101", new BigDecimal("2300.00"), PaymentType.RENT);
         salary = scheduledPayment(4L, "Salary", new BigDecimal("8700.00"), PaymentType.INCOME);
-        when(scheduled.findByIdAndUserId(3L, 1L)).thenReturn(Optional.of(rent));
-        when(scheduled.findByIdAndUserId(4L, 1L)).thenReturn(Optional.of(salary));
-        when(scheduled.findByUserIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(rent, salary));
+        when(scheduled.findByIdAndSpaceId(3L, 1L)).thenReturn(Optional.of(rent));
+        when(scheduled.findByIdAndSpaceId(4L, 1L)).thenReturn(Optional.of(salary));
+        when(scheduled.findBySpaceIdOrderByDayOfMonthAscIdAsc(1L)).thenReturn(List.of(rent, salary));
         when(repository.saveAndFlush(any())).thenAnswer(inv -> {
             PaymentRecord r = inv.getArgument(0);
             ReflectionTestUtils.setField(r, "id", 10L + stored.size());
             stored.add(r);
             return r;
         });
-        when(repository.findByUserIdOrderByPeriodDescPaidOnDescIdDesc(1L)).thenAnswer(inv -> List.copyOf(stored));
+        when(repository.findBySpaceIdOrderByPeriodDescPaidOnDescIdDesc(1L)).thenAnswer(inv -> List.copyOf(stored));
     }
 
     /** Wires the service with a publisher that delivers events synchronously, like Spring outside a transaction. */
@@ -89,8 +92,8 @@ class PaymentRecordServiceTest {
             }
         };
         PaymentRecordService service = new PaymentRecordService(repository, new ScheduledPaymentQueries(scheduled),
-                new AssetService(assetRepository, currentUser, DEC_6_2026), new FxConverter(new BigDecimal("5.00")),
-                events, currentUser, DEC_6_2026);
+                new AssetService(assetRepository, currentSpace, currentUser, DEC_6_2026), new FxConverter(new BigDecimal("5.00")),
+                events, currentSpace, currentUser, DEC_6_2026);
         listener.set(new PaymentRegisterExportListener(service, exporter));
         return service;
     }
@@ -133,7 +136,7 @@ class PaymentRecordServiceTest {
 
     @Test
     void unknownScheduledPaymentIsNotFound() {
-        when(scheduled.findByIdAndUserId(99L, 1L)).thenReturn(Optional.empty());
+        when(scheduled.findByIdAndSpaceId(99L, 1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service().pay(99L, null)).isInstanceOf(NotFoundException.class);
     }
@@ -147,7 +150,7 @@ class PaymentRecordServiceTest {
         assertThat(cash.getUpdatedAt()).isEqualTo(TODAY);
 
         PaymentRecord record = stored.get(0);
-        when(repository.findByIdAndUserId(record.getId(), 1L)).thenReturn(Optional.of(record));
+        when(repository.findByIdAndSpaceId(record.getId(), 1L)).thenReturn(Optional.of(record));
         service().delete(record.getId());
 
         assertThat(cash.getValue()).isEqualByComparingTo("5000.00");
@@ -161,7 +164,7 @@ class PaymentRecordServiceTest {
         service.pay(3L, new PayRequest(null, null, YearMonth.of(2026, 11), 1L, null));
         service.pay(3L, new PayRequest(null, null, null, 1L, null));
         assertThat(cash.getValue()).isEqualByComparingTo("400.00");
-        when(repository.findByUserIdAndScheduledPaymentId(1L, 3L)).thenReturn(List.copyOf(stored));
+        when(repository.findBySpaceIdAndScheduledPaymentId(1L, 3L)).thenReturn(List.copyOf(stored));
         published.clear();
 
         service.onScheduledPaymentDeleted(new ScheduledPaymentDeleted(1L, 3L));
@@ -189,7 +192,7 @@ class PaymentRecordServiceTest {
         assertThat(stored.get(0).getAssetDelta()).isEqualByComparingTo("1740.00");
 
         PaymentRecord record = stored.get(0);
-        when(repository.findByIdAndUserId(record.getId(), 1L)).thenReturn(Optional.of(record));
+        when(repository.findByIdAndSpaceId(record.getId(), 1L)).thenReturn(Optional.of(record));
         service().delete(record.getId());
         assertThat(usd.getValue()).isEqualByComparingTo("100.00");
     }
@@ -210,10 +213,10 @@ class PaymentRecordServiceTest {
 
     @Test
     void revertSkipsAnAssetThatNoLongerExists() {
-        PaymentRecord record = new PaymentRecord(1L, 3L, YearMonth.of(2026, 12), TODAY, BigDecimal.TEN,
+        PaymentRecord record = new PaymentRecord(1L, 1L, 3L, YearMonth.of(2026, 12), TODAY, BigDecimal.TEN,
                 CurrencyCode.BRL, 1L, new BigDecimal("-10.00"), null);
-        when(repository.findByIdAndUserId(7L, 1L)).thenReturn(Optional.of(record));
-        when(assetRepository.findByIdAndUserId(1L, 1L)).thenReturn(Optional.empty());
+        when(repository.findByIdAndSpaceId(7L, 1L)).thenReturn(Optional.of(record));
+        when(assetRepository.findByIdAndSpaceId(1L, 1L)).thenReturn(Optional.empty());
 
         service().delete(7L);
 
@@ -231,7 +234,7 @@ class PaymentRecordServiceTest {
                 "2026-12,2026-12-06,\"Rent, apt 101\",RENT,2300.00,BRL");
 
         PaymentRecord record = stored.get(0);
-        when(repository.findByIdAndUserId(record.getId(), 1L)).thenReturn(Optional.of(record));
+        when(repository.findByIdAndSpaceId(record.getId(), 1L)).thenReturn(Optional.of(record));
         stored.clear();
         service.delete(record.getId());
 
@@ -252,9 +255,9 @@ class PaymentRecordServiceTest {
 
     @Test
     void listDefaultsToTheCurrentMonth() {
-        PaymentRecord record = new PaymentRecord(1L, 4L, YearMonth.of(2026, 12), TODAY, BigDecimal.ONE,
+        PaymentRecord record = new PaymentRecord(1L, 1L, 4L, YearMonth.of(2026, 12), TODAY, BigDecimal.ONE,
                 CurrencyCode.BRL, null, null, null);
-        when(repository.findByUserIdAndPeriodOrderByPaidOnAscIdAsc(1L, "2026-12")).thenReturn(List.of(record));
+        when(repository.findBySpaceIdAndPeriodOrderByPaidOnAscIdAsc(1L, "2026-12")).thenReturn(List.of(record));
 
         assertThat(service().list(null)).extracting(PaymentRecordDto::name).containsExactly("Salary");
     }
@@ -266,15 +269,15 @@ class PaymentRecordServiceTest {
     }
 
     private Asset asset(Long id, AssetType type, CurrencyCode currency, String value) {
-        Asset asset = new Asset(1L, "Asset " + id, type, currency, new BigDecimal(value),
+        Asset asset = new Asset(1L, 1L, "Asset " + id, type, currency, new BigDecimal(value),
                 type == AssetType.DEBT ? Liquidity.DEBT : Liquidity.HIGH, LocalDate.of(2026, 1, 1));
         ReflectionTestUtils.setField(asset, "id", id);
-        when(assetRepository.findByIdAndUserId(id, 1L)).thenReturn(Optional.of(asset));
+        when(assetRepository.findByIdAndSpaceId(id, 1L)).thenReturn(Optional.of(asset));
         return asset;
     }
 
     private static ScheduledPayment scheduledPayment(Long id, String name, BigDecimal amount, PaymentType type) {
-        ScheduledPayment p = new ScheduledPayment(1L, name, 5, amount, CurrencyCode.BRL, null, type);
+        ScheduledPayment p = new ScheduledPayment(1L, 1L, name, 5, amount, CurrencyCode.BRL, null, type);
         ReflectionTestUtils.setField(p, "id", id);
         return p;
     }

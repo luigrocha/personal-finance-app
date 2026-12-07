@@ -8,7 +8,9 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.core.domain.JavaCall;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -16,10 +18,16 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import dev.luigrocha.finance.space.SpaceWebConfig;
 import jakarta.persistence.Entity;
+import java.util.List;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Example;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.repository.Repository;
 import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -71,6 +79,90 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule servicesAreNotControllers = classes().that().areAnnotatedWith(Service.class)
             .should().notBeAnnotatedWith(RestController.class);
+
+    /** Modules whose rows belong to a space (ADR 0010). */
+    private static final String[] DATA_MODULES = {
+        ROOT + ".account..", ROOT + ".asset..", ROOT + ".budget..", ROOT + ".category..", ROOT + ".goal..",
+        ROOT + ".payment..", ROOT + ".recurring..", ROOT + ".schedule..", ROOT + ".statement..",
+        ROOT + ".transaction..", ROOT + ".trip.."
+    };
+
+    /**
+     * A query either names the space or the id of a space-scoped parent that the service has already loaded through
+     * a space-scoped lookup (transactions and statements hang from an account, expenses from a trip...).
+     */
+    private static final List<String> SCOPE_TOKENS =
+            List.of("SpaceId", "AccountId", "StatementId", "TripId", "ScheduledPaymentId");
+
+    private static final Set<String> UNSCOPED_CRUD = Set.of("findAll", "findById", "findAllById", "existsById",
+            "count", "deleteAll", "deleteById", "deleteAllById", "getReferenceById", "getById", "getOne");
+
+    @ArchTest
+    static final ArchRule dataRepositoryQueriesAreSpaceScoped = methods().that()
+            .areDeclaredInClassesThat().areAssignableTo(Repository.class)
+            .and().areDeclaredInClassesThat().resideInAnyPackage(DATA_MODULES)
+            .and().haveNameMatching("(find|exists|count|delete|remove|get|read|query|search|stream)[A-Z].*")
+            .should(nameTheSpaceOrAScopedParent())
+            .because("every row of a data module belongs to a space: a query without the space (or a parent that is "
+                    + "itself space-scoped) could leak another space's data (ADR 0010)");
+
+    @ArchTest
+    static final ArchRule dataModulesNeverUseUnscopedCrudFinders = noClasses().that()
+            .resideInAnyPackage(DATA_MODULES)
+            .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
+                    "an inherited finder that ignores the space (findById, findAll(), count()...)",
+                    ArchitectureTest::isUnscopedCrudCall))
+            .because("findById & co. return rows of any space; use a findBy...SpaceId query (ADR 0010)");
+
+    @ArchTest
+    static final ArchRule dataControllersLiveUnderASpace = classes().that().areAnnotatedWith(RestController.class)
+            .and().resideInAnyPackage(concat(DATA_MODULES, ROOT + ".dashboard.."))
+            .should(beMappedUnder(SpaceWebConfig.SPACE_ROUTES))
+            .because("the space interceptor checks membership only on /api/v1/spaces/{spaceId}/** (ADR 0010)");
+
+    private static String[] concat(String[] a, String b) {
+        String[] out = java.util.Arrays.copyOf(a, a.length + 1);
+        out[a.length] = b;
+        return out;
+    }
+
+    private static ArchCondition<JavaClass> beMappedUnder(String prefix) {
+        return new ArchCondition<>("be mapped under " + prefix) {
+            @Override
+            public void check(JavaClass controller, ConditionEvents events) {
+                boolean ok = controller.tryGetAnnotationOfType(RequestMapping.class)
+                        .map(m -> java.util.Arrays.stream(m.value()).allMatch(v -> v.startsWith(prefix))
+                                && m.value().length > 0)
+                        .orElse(false);
+                if (!ok) {
+                    events.add(SimpleConditionEvent.violated(controller, controller.getName()
+                            + " is not mapped under " + prefix));
+                }
+            }
+        };
+    }
+
+    private static boolean isUnscopedCrudCall(JavaCall<?> call) {
+        if (!call.getTargetOwner().isAssignableTo(Repository.class)
+                || !UNSCOPED_CRUD.contains(call.getName())) {
+            return false;
+        }
+        // JpaSpecificationExecutor.findAll(spec)/count(spec): the specification carries the scope.
+        return call.getTarget().getRawParameterTypes().stream()
+                .noneMatch(t -> t.isAssignableTo(Specification.class) || t.isAssignableTo(Example.class));
+    }
+
+    private static ArchCondition<JavaMethod> nameTheSpaceOrAScopedParent() {
+        return new ArchCondition<>("name the space or a space-scoped parent (" + SCOPE_TOKENS + ")") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                if (SCOPE_TOKENS.stream().noneMatch(method.getName()::contains)) {
+                    events.add(SimpleConditionEvent.violated(method, method.getFullName()
+                            + " is not scoped to a space"));
+                }
+            }
+        };
+    }
 
     private static com.tngtech.archunit.base.DescribedPredicate<JavaClass> annotatedWithEntity() {
         return com.tngtech.archunit.base.DescribedPredicate.describe("a JPA entity",

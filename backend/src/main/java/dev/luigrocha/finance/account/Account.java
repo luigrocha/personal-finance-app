@@ -18,8 +18,12 @@ public class Account {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "space_id", nullable = false)
+    private Long spaceId;
+
+    /** Who created the row (column {@code user_id}, kept from before spaces; never used for access control). */
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private Long createdBy;
 
     @Column(nullable = false)
     private String name;
@@ -43,9 +47,11 @@ public class Account {
     protected Account() {
     }
 
-    public Account(Long userId, String name, AccountType type, Institution institution,
+    @SuppressWarnings("java:S107")
+    public Account(Long spaceId, Long createdBy, String name, AccountType type, Institution institution,
                    CurrencyCode currency, AccountOwner owner) {
-        this.userId = userId;
+        this.spaceId = spaceId;
+        this.createdBy = createdBy;
         this.name = name;
         this.type = type;
         this.institution = institution;
@@ -57,8 +63,12 @@ public class Account {
         return id;
     }
 
-    public Long getUserId() {
-        return userId;
+    public Long getSpaceId() {
+        return spaceId;
+    }
+
+    public Long getCreatedBy() {
+        return createdBy;
     }
 
     public String getName() {

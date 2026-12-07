@@ -2,8 +2,17 @@ package dev.luigrocha.finance.category;
 
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface CategoryRuleRepository extends JpaRepository<CategoryRule, Long> {
 
-    List<CategoryRule> findAllByOrderByPriorityDescIdAsc();
+    List<CategoryRule> findBySpaceIdOrderByPriorityDescIdAsc(Long spaceId);
+
+    long countBySpaceId(Long spaceId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from CategoryRule r where r.spaceId = :spaceId")
+    void deleteBySpaceId(@Param("spaceId") Long spaceId);
 }

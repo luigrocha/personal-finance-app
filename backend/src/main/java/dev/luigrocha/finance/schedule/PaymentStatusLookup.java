@@ -11,5 +11,5 @@ import java.util.Map;
 public interface PaymentStatusLookup {
 
     /** Scheduled payment id → its record for {@code period}. */
-    Map<Long, PaidThisMonth> paidIn(Long userId, YearMonth period);
+    Map<Long, PaidThisMonth> paidIn(Long spaceId, YearMonth period);
 }

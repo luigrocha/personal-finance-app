@@ -11,6 +11,7 @@ Swagger UI: <http://localhost:8080/swagger-ui.html>.
 
 ```bash
 ./mvnw spring-boot:run          # profile dev: in-memory H2 + synthetic demo data, no auth
+APP_SECURITY_MODE=dev-login ./mvnw spring-boot:run   # same, with a password-less login by email
 ./mvnw verify                   # unit, slice and integration tests + JaCoCo report (target/site/jacoco)
 ```
 
@@ -28,16 +29,20 @@ docker run -p 8080:8080 \
 
 | Profile | Database | Security | Notes |
 |---------|----------|----------|-------|
-| `dev` (default) | H2 in PostgreSQL mode, or Postgres if `SPRING_DATASOURCE_URL` is set | permit all | Includes `demo`; H2 console at `/h2-console`; CORS for `http://localhost:4200` |
+| `dev` (default) | H2 in PostgreSQL mode, or Postgres if `SPRING_DATASOURCE_URL` is set | permit all (or `APP_SECURITY_MODE`) | Includes `demo`; H2 console at `/h2-console`; CORS for `http://localhost:4200` |
 | `demo` | — | — | Seeds synthetic accounts, scheduled payments and ~3 months of transactions (only if the DB is empty) |
-| `prod` | PostgreSQL via `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` | authenticated | Swagger off unless `SWAGGER_ENABLED=true` |
+| `prod` | PostgreSQL via `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` | Google login (session cookie) | Swagger off unless `SWAGGER_ENABLED=true` |
 | `test` | H2 | permit all | Used by the test suite |
 
 | Property | Env var | Default |
 |----------|---------|---------|
 | `app.fx.usd` | `APP_FX_USD` | `5.05` (USD to BRL rate for the dashboard) |
 | `app.cors.allowed-origins` | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:4200` |
-| `app.security.permit-all` | `APP_SECURITY_PERMIT_ALL` | `true` in dev, `false` otherwise |
+| `app.security.mode` | `APP_SECURITY_MODE` | `permit-all` in dev, `oauth` otherwise (`dev-login` for local login tests) — ADR 0009 |
+| `app.security.google.client-id` / `client-secret` | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty (required by `oauth`) |
+| `app.bootstrap.owner-email` | `APP_OWNER_EMAIL` | empty; this Google email takes over user `app.demo-user-id` on first login |
+| `app.frontend-url` | `APP_FRONTEND_URL` | `http://localhost:4200` (redirect after login) |
+| `spring.session.timeout` | `SESSION_TIMEOUT` | `30d` of inactivity |
 
 The schema is owned by Flyway (`V1__schema.sql`, `V2__reference_data.sql` with category rules and
 budgets); Hibernate only validates it.
@@ -54,7 +59,7 @@ dev.luigrocha.finance
 ├── budget       monthly caps per category
 ├── dashboard    month summary and 12-month trend (read model)
 ├── schedule     payments calendar (card bills, rent, income...)
-├── user         /me and CurrentUser (single place to plug OAuth2 in)
+├── user         /me, CurrentUser, login (Google OIDC provisioning, dev-login, /auth/providers)
 ├── demo         synthetic data seeder (profile demo)
 └── common       config (security, CORS, OpenAPI, clock), RFC 7807 errors, money/FX
 ```

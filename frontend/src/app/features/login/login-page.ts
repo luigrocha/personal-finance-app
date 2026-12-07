@@ -6,11 +6,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { PersonaPicker } from '../../core/demo/persona-picker';
 
 /** /login: "Continuar con Google", the dev-login form (development only) or the demo note. */
 @Component({
   selector: 'app-login-page',
-  imports: [MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule],
+  imports: [MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, PersonaPicker],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="login">
@@ -32,7 +33,19 @@ import { AuthService } from '../../core/auth/auth.service';
         } @else if (providers.value(); as p) {
           @if (p.demo) {
             <p class="note" data-testid="demo-note" i18n="@@login.demoNote">Demo: datos de ejemplo, sin login real</p>
+            <section class="tour" aria-labelledby="tour-title" data-testid="demo-tour">
+              <h2 id="tour-title" i18n="@@login.tourTitle">Qué probar</h2>
+              <ul>
+                <li i18n="@@login.tourSpaces">Cambia de <strong>espacio</strong> en la barra superior (Personal ↔ Casa compartido): cada uno tiene sus propios datos.</li>
+                <li i18n="@@login.tourViewer">Entra como <strong>Lector</strong> (Bruno): todo pasa a solo lectura, salvo marcar pagos como pagados.</li>
+                <li i18n="@@login.tourMembers">Como <strong>Dueño</strong>, abre <strong>Miembros</strong>: roles, permisos por sección y cuentas visibles.</li>
+              </ul>
+            </section>
             <button mat-flat-button type="button" (click)="enterDemo()" data-testid="enter-demo" i18n="@@login.enterDemo">Entrar a la demo</button>
+            <!-- Persona switcher: demo builds only, in its own chunk. -->
+            @defer (on immediate) {
+              <app-persona-picker (entered)="enterDemo()" />
+            }
           } @else {
             <p class="muted" i18n="@@login.subtitle">Inicia sesión para ver tus finanzas.</p>
             @if (p.google) {
@@ -61,7 +74,7 @@ import { AuthService } from '../../core/auth/auth.service';
   `,
   styles: `
     .login { min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: var(--mat-sys-surface-container-low); }
-    .card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 32px 24px; border-radius: 24px; background: var(--mat-sys-surface); box-shadow: var(--mat-sys-level1); }
+    .card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 32px 24px; border-radius: 24px; background: var(--mat-sys-surface); box-shadow: var(--mat-sys-level1); }
     .brand { display: flex; align-items: center; gap: 10px; color: var(--mat-sys-primary); }
     .brand mat-icon { font-size: 32px; width: 32px; height: 32px; }
     h1 { margin: 0; font: var(--mat-sys-headline-small); }
@@ -69,6 +82,8 @@ import { AuthService } from '../../core/auth/auth.service';
     .hint { font: var(--mat-sys-body-small); }
     .note { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
     .error { margin: 0; color: var(--mat-sys-error); }
+    .tour h2 { margin: 0 0 4px; font: var(--mat-sys-title-small); }
+    .tour ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); }
     .dev { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--mat-sys-outline-variant); }
   `,
 })

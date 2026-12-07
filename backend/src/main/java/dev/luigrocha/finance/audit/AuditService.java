@@ -7,9 +7,11 @@ import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.space.SpaceRole;
 import dev.luigrocha.finance.user.MeResponse;
 import dev.luigrocha.finance.user.UserService;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -42,11 +44,31 @@ public class AuditService {
     @Transactional(readOnly = true)
     public List<AuditEventDto> list(Integer limit, Long before) {
         int size = limit == null ? DEFAULT_LIMIT : Math.clamp(limit, 1, MAX_LIMIT);
+        Long spaceId = currentSpace.id();
+        Optional<Set<Long>> visible = currentSpace.visibleAccountIds();
         PageRequest page = PageRequest.of(0, size);
-        List<AuditEvent> found = before == null ? events.findBySpaceIdOrderByIdDesc(currentSpace.id(), page)
-                : events.findBySpaceIdAndIdLessThanOrderByIdDesc(currentSpace.id(), before, page);
 
-        List<Map<String, Object>> details = found.stream().map(this::details).toList();
+        // Entries that name an account the reader cannot see are left out (security review 2, N3), so a page is
+        // filled from older entries until it has `size` entries or the log ends.
+        List<AuditEvent> found = new ArrayList<>();
+        List<Map<String, Object>> details = new ArrayList<>();
+        Long cursor = before;
+        while (found.size() < size) {
+            List<AuditEvent> batch = cursor == null ? events.findBySpaceIdOrderByIdDesc(spaceId, page)
+                    : events.findBySpaceIdAndIdLessThanOrderByIdDesc(spaceId, cursor, page);
+            for (AuditEvent e : batch) {
+                Map<String, Object> d = details(e);
+                if (found.size() < size && visibleTo(visible, d)) {
+                    found.add(e);
+                    details.add(d);
+                }
+            }
+            if (batch.size() < size) {
+                break;
+            }
+            cursor = batch.getLast().getId();
+        }
+
         Set<Long> userIds = new HashSet<>();
         for (int i = 0; i < found.size(); i++) {
             if (found.get(i).getActorUserId() != null) {
@@ -66,6 +88,18 @@ public class AuditService {
         }).toList();
     }
 
+    /** An entry naming an account ({@code accountId} in its details) is shown only to members who see it. */
+    static boolean visibleTo(Optional<Set<Long>> visible, Map<String, Object> details) {
+        Object account = details.get("accountId");
+        if (account == null) {
+            return true;
+        }
+        if (!(account instanceof Number n)) {
+            return visible.isEmpty();
+        }
+        return CurrentSpace.isVisible(visible, n.longValue());
+    }
+
     static String summary(AuditEvent e, Map<String, Object> d, Map<Long, MeResponse> profiles) {
         String who = d.get("userId") instanceof Number n && profiles.get(n.longValue()) != null
                 ? profiles.get(n.longValue()).displayName() : "un miembro";
@@ -77,7 +111,10 @@ public class AuditService {
             case MEMBER_REMOVED -> "Quitó a " + who + " del espacio";
             case MEMBER_LEFT -> "Salió del espacio";
             case INVITATION_CREATED -> "Invitó a " + d.get("email") + " como " + role(d.get("role"));
-            case INVITATION_REVOKED -> "Revocó la invitación a " + d.get("email");
+            case INVITATION_REVOKED -> d.get("reason") != null
+                    ? "Se revocó automáticamente la invitación a " + d.get("email")
+                            + ": quien la envió ya no puede conceder ese acceso"
+                    : "Revocó la invitación a " + d.get("email");
             case INVITATION_ACCEPTED -> "Aceptó la invitación y se unió como " + role(d.get("role"));
             case SPACE_RENAMED -> "Renombró el espacio a «" + d.get("name") + "»";
             case STATEMENT_IMPORTED -> "Importó una factura con " + d.get("transactions") + " movimientos";

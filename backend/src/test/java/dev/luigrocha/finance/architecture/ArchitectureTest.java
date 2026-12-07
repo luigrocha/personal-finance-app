@@ -98,12 +98,15 @@ class ArchitectureTest {
      * Deliberate exceptions to the space-scoping rules, each justified (ADR 0013). The invitee of an invitation is
      * not a member yet, so its link cannot live under {@code /api/v1/spaces/{spaceId}}: the token is the
      * capability (a 256-bit secret naming one invitation of one space) and the service only works on that
-     * invitation's space afterwards.
+     * invitation's space afterwards. Before the login, the invitation page stores the token's hash in the session
+     * ({@code /api/v1/auth/pending-invitation}, no lookup). The daily cap per inviting user counts the caller's own
+     * invitations in every space (a number about the caller only).
      */
     private static final Set<String> UNSCOPED_BY_DESIGN = Set.of(
             ROOT + ".invitation.InvitationRepository.findByTokenHash",
-            ROOT + ".invitation.InvitationRepository.existsByEmailAndStatusAndExpiresAtAfter",
-            ROOT + ".invitation.InvitationController");
+            ROOT + ".invitation.InvitationRepository.countByCreatedByAndCreatedAtAfter",
+            ROOT + ".invitation.InvitationController",
+            ROOT + ".invitation.PendingInvitationController");
 
     /**
      * A query either names the space or the id of a space-scoped parent that the service has already loaded through

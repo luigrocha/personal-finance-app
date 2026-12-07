@@ -5,6 +5,7 @@ import dev.luigrocha.finance.common.error.ConflictException;
 import dev.luigrocha.finance.common.error.ForbiddenException;
 import dev.luigrocha.finance.common.error.GoneException;
 import dev.luigrocha.finance.common.error.NotFoundException;
+import dev.luigrocha.finance.common.error.TooManyRequestsException;
 import dev.luigrocha.finance.space.AccountScope;
 import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.space.MemberService;
@@ -24,7 +25,9 @@ import java.util.Set;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -39,6 +42,10 @@ public class InvitationService {
     /** How long accepted, revoked and expired invitations stay in the managers' list. */
     static final Duration RECENT = Duration.ofDays(30);
     static final String PATH = "/invitacion/";
+    /** Daily caps (security review 2, N4): invitations created per space and per inviting user in 24 hours. */
+    static final int MAX_PER_SPACE_PER_DAY = 20;
+    static final int MAX_PER_USER_PER_DAY = 50;
+    static final Duration DAY = Duration.ofDays(1);
 
     private final InvitationRepository invitations;
     private final CurrentSpace currentSpace;
@@ -47,6 +54,8 @@ public class InvitationService {
     private final SpaceService spaces;
     private final UserService users;
     private final InvitationMailer mailer;
+    private final PendingInvitationSession pending;
+    private final TransactionTemplate transactions;
     private final ApplicationEventPublisher events;
     private final String frontendUrl;
     private final Clock clock;
@@ -54,6 +63,7 @@ public class InvitationService {
     @SuppressWarnings("java:S107")
     public InvitationService(InvitationRepository invitations, CurrentSpace currentSpace, CurrentUser currentUser,
                              MemberService members, SpaceService spaces, UserService users, InvitationMailer mailer,
+                             PendingInvitationSession pending, PlatformTransactionManager transactionManager,
                              ApplicationEventPublisher events, AppProperties props, Clock clock) {
         this.invitations = invitations;
         this.currentSpace = currentSpace;
@@ -62,6 +72,8 @@ public class InvitationService {
         this.spaces = spaces;
         this.users = users;
         this.mailer = mailer;
+        this.pending = pending;
+        this.transactions = new TransactionTemplate(transactionManager);
         this.events = events;
         this.frontendUrl = props.frontendUrl().replaceAll("/+$", "");
         this.clock = clock;
@@ -83,6 +95,9 @@ public class InvitationService {
         Set<Long> accountIds = scope == AccountScope.SELECTED && request.accountIds() != null
                 ? new LinkedHashSet<>(request.accountIds()) : Set.of();
         members.checkGrantable(request.role(), scope, accountIds);
+        Instant now = clock.instant();
+        Long inviter = currentUser.id();
+        requireWithinDailyCaps(spaceId, inviter, now);
         if (members.anyIsMember(spaceId, users.idsWithEmail(email))) {
             throw new ConflictException("This person is already a member of the space");
         }
@@ -92,8 +107,6 @@ public class InvitationService {
         }
 
         String token = InvitationTokens.newToken();
-        Instant now = clock.instant();
-        Long inviter = currentUser.id();
         Invitation invitation = invitations.saveAndFlush(new Invitation(spaceId, email, request.role(), scope,
                 accountIds, InvitationTokens.hash(token), inviter, now, now.plus(VALIDITY)));
         String link = frontendUrl + PATH + token;
@@ -136,6 +149,9 @@ public class InvitationService {
     @Transactional(readOnly = true)
     public InvitationPreviewDto preview(String token) {
         Invitation invitation = usable(find(token), clock.instant());
+        if (!inviterCanStillGrant(invitation)) {
+            throw inviterNoLongerAllowed();
+        }
         MeResponse inviter = users.profiles(List.of(invitation.getCreatedBy())).get(invitation.getCreatedBy());
         return new InvitationPreviewDto(spaces.describe(invitation.getSpaceId(), null).name(), displayName(inviter),
                 invitation.getRole(), InvitationTokens.mask(invitation.getEmail()), invitation.getExpiresAt(),
@@ -145,18 +161,53 @@ public class InvitationService {
     /**
      * Joins the space of the invitation. The caller's verified email must be the invited one (403, reason
      * EMAIL_MISMATCH); already a member: 409; expired or already used: 410. Single use even under concurrent
-     * requests: see {@link InvitationRepository#acceptByIdAndSpaceId}.
+     * requests: see {@link InvitationRepository#acceptByIdAndSpaceId}. When the inviter is no longer a member who
+     * could grant the invitation (removed, demoted, restricted: security review 2, N2), the invitation is revoked —
+     * in its own, committed transaction — and the answer is 410 with reason {@code INVITER_NO_LONGER_ALLOWED}.
+     */
+    public SpaceDto accept(String token) {
+        boolean revoked = Boolean.TRUE.equals(transactions.execute(status -> revokeIfInviterLostRights(token)));
+        if (revoked) {
+            throw inviterNoLongerAllowed();
+        }
+        SpaceDto joined = transactions.execute(status -> join(token));
+        pending.forget();
+        return joined;
+    }
+
+    /**
+     * Revokes the pending invitations that {@code userId} sent in {@code spaceId} and could no longer grant (N2).
+     * Runs inside the transaction of the member change that triggered it.
      */
     @Transactional
-    public SpaceDto accept(String token) {
+    public void revokeWhatInviterCannotGrant(Long spaceId, Long userId) {
+        Instant now = clock.instant();
+        for (Invitation invitation : invitations.findBySpaceIdAndCreatedByAndStatus(spaceId, userId,
+                InvitationStatus.PENDING)) {
+            if (invitation.statusAt(now) == InvitationStatus.PENDING && !inviterCanStillGrant(invitation)) {
+                revokeAutomatically(invitation);
+            }
+        }
+    }
+
+    private boolean revokeIfInviterLostRights(String token) {
+        Invitation invitation = usable(find(token), clock.instant());
+        requireInvitedEmail(invitation);
+        if (inviterCanStillGrant(invitation)) {
+            return false;
+        }
+        revokeAutomatically(invitation);
+        return true;
+    }
+
+    private SpaceDto join(String token) {
         Instant now = clock.instant();
         Invitation invitation = usable(find(token), now);
         Long userId = currentUser.id();
-        String verified = currentUser.verifiedEmail().map(InvitationService::normalize).orElse(null);
-        if (!invitation.getEmail().equals(verified)) {
-            throw new ForbiddenException("This invitation was sent to another email address. Log in with "
-                    + InvitationTokens.mask(invitation.getEmail()) + " to accept it.",
-                    Map.of("reason", "EMAIL_MISMATCH", "invitedEmail", InvitationTokens.mask(invitation.getEmail())));
+        requireInvitedEmail(invitation);
+        if (!inviterCanStillGrant(invitation)) {
+            // Changed since the first check: the member change that caused it revokes the invitation itself.
+            throw inviterNoLongerAllowed();
         }
         Long spaceId = invitation.getSpaceId();
         if (members.anyIsMember(spaceId, List.of(userId))) {
@@ -178,6 +229,46 @@ public class InvitationService {
         return spaces.describe(spaceId, invitation.getRole());
     }
 
+    private void requireInvitedEmail(Invitation invitation) {
+        String verified = currentUser.verifiedEmail().map(InvitationService::normalize).orElse(null);
+        if (!invitation.getEmail().equals(verified)) {
+            throw new ForbiddenException("This invitation was sent to another email address. Log in with "
+                    + InvitationTokens.mask(invitation.getEmail()) + " to accept it.",
+                    Map.of("reason", "EMAIL_MISMATCH", "invitedEmail", InvitationTokens.mask(invitation.getEmail())));
+        }
+    }
+
+    private boolean inviterCanStillGrant(Invitation invitation) {
+        return members.couldGrant(invitation.getSpaceId(), invitation.getCreatedBy(), invitation.getRole(),
+                invitation.getAccountScope(), invitation.getAccountIds());
+    }
+
+    private void revokeAutomatically(Invitation invitation) {
+        invitation.revoke();
+        invitations.saveAndFlush(invitation);
+        events.publishEvent(new InvitationRevoked(invitation.getSpaceId(), invitation.getId(),
+                InvitationTokens.mask(invitation.getEmail()), invitation.getRole(),
+                InvitationRevoked.INVITER_NO_LONGER_ALLOWED));
+    }
+
+    private static GoneException inviterNoLongerAllowed() {
+        return new GoneException("The person who invited you can no longer grant this access: ask for a new "
+                + "invitation", InvitationRevoked.INVITER_NO_LONGER_ALLOWED);
+    }
+
+    private void requireWithinDailyCaps(Long spaceId, Long inviter, Instant now) {
+        Instant since = now.minus(DAY);
+        if (invitations.countBySpaceIdAndCreatedAtAfter(spaceId, since) >= MAX_PER_SPACE_PER_DAY) {
+            throw new TooManyRequestsException("This space already sent " + MAX_PER_SPACE_PER_DAY
+                    + " invitations in the last 24 hours: try again later", "SPACE_DAILY_LIMIT", DAY.toSeconds());
+        }
+        if (inviter != null
+                && invitations.countByCreatedByAndCreatedAtAfter(inviter, since) >= MAX_PER_USER_PER_DAY) {
+            throw new TooManyRequestsException("You already sent " + MAX_PER_USER_PER_DAY
+                    + " invitations in the last 24 hours: try again later", "USER_DAILY_LIMIT", DAY.toSeconds());
+        }
+    }
+
     private void revoke(Invitation invitation) {
         if (!currentSpace.permissions().canGrantRole(invitation.getRole())) {
             throw new ForbiddenException("You cannot revoke an invitation as " + invitation.getRole());
@@ -185,7 +276,7 @@ public class InvitationService {
         invitation.revoke();
         invitations.saveAndFlush(invitation);
         events.publishEvent(new InvitationRevoked(invitation.getSpaceId(), invitation.getId(),
-                InvitationTokens.mask(invitation.getEmail()), invitation.getRole()));
+                InvitationTokens.mask(invitation.getEmail()), invitation.getRole(), null));
     }
 
     private Invitation find(String token) {

@@ -143,6 +143,35 @@ public class MemberService {
         }
     }
 
+    /**
+     * Whether {@code userId} is <em>still</em> a member of {@code spaceId} who could grant this role and these accounts
+     * today: {@code MEMBERS EDIT}, {@link EffectivePermissions#canGrantRole}, and every selected account that still
+     * exists visible to them (or, for every account, an unrestricted account scope). An owner always passes. Used to
+     * re-check a pending invitation against its inviter's current rights (security review 2, N2): an invitation
+     * never outlives the inviter's removal or demotion. Works on any space (no current space needed).
+     */
+    @Transactional(readOnly = true)
+    public boolean couldGrant(Long spaceId, Long userId, SpaceRole role, AccountScope scope,
+                              Collection<Long> accountIds) {
+        Optional<SpaceMember> member = spaceId == null || userId == null ? Optional.empty()
+                : members.findBySpaceIdAndUserId(spaceId, userId);
+        if (member.isEmpty()) {
+            return false;
+        }
+        EffectivePermissions p = access.permissionsOf(member.get());
+        if (p.role() == SpaceRole.OWNER) {
+            return true;
+        }
+        if (!p.allows(Section.MEMBERS, AccessLevel.EDIT) || !p.canGrantRole(role)) {
+            return false;
+        }
+        if (scope != AccountScope.SELECTED) {
+            return p.accountScope() == AccountScope.ALL;
+        }
+        Set<Long> existing = spaceAccounts.accountIdsIn(spaceId);
+        return accountIds == null || accountIds.stream().filter(existing::contains).allMatch(p::canSeeAccount);
+    }
+
     /** True when one of these users already belongs to the space. */
     @Transactional(readOnly = true)
     public boolean anyIsMember(Long spaceId, Collection<Long> userIds) {

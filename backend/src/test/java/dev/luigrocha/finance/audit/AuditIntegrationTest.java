@@ -1,5 +1,6 @@
 package dev.luigrocha.finance.audit;
 
+import static dev.luigrocha.finance.support.InvitationRequests.acceptRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.Mockito.when;
@@ -97,7 +98,7 @@ class AuditIntegrationTest {
         ok(mvc.perform(delete(base + "/invitations/" + JsonPath.read(revoked, "$.id"))));
         String link = JsonPath.read(invite("carla-audit@example.com"), "$.link");
         actAs(INVITEE_USER, "carla-audit@example.com");
-        ok(mvc.perform(post("/api/v1/invitations/" + link.substring(link.lastIndexOf('/') + 1) + "/accept")));
+        ok(mvc.perform(acceptRequest(link.substring(link.lastIndexOf('/') + 1))));
         actAs(1L, null);
         ok(mvc.perform(delete(base + "/members/" + editorMember)));
         actAs(VIEWER_USER, null);
@@ -130,6 +131,42 @@ class AuditIntegrationTest {
                 spaceId);
         assertThat(rows.toString()).doesNotContain("carla-audit@").doesNotContain("dora@")
                 .doesNotContain("Rent (test)").doesNotContain("Trip (test)");
+    }
+
+    @Test
+    void entriesAboutHiddenAccountsAreLeftOut() throws Exception {
+        // Security review 2, N3: an admin limited to one account saw imports into the others in the log.
+        SpaceData data = SpaceData.populate(mvc, spaceId); // imports a statement into data.account()
+        long visible = id(mvc.perform(post(base + "/accounts").contentType(MediaType.APPLICATION_JSON).content("""
+                {"name":"Visible (test)","type":"CREDIT_CARD","institution":"SANTANDER","currency":"BRL"}""")));
+        ok(mvc.perform(patch(base + "/members/" + adminMember).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"accountScope\":\"SELECTED\",\"accountIds\":[" + visible + "]}")));
+        for (int i = 1; i <= 3; i++) { // newer entries, so the import is not on the first page of 2
+            ok(mvc.perform(patch(base).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"Nombre " + i + "\"}")));
+        }
+
+        String owner = mvc.perform(get(base + "/audit")).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(owner, "$[*].action")).contains("STATEMENT_IMPORTED");
+
+        actAs(ADMIN_USER, null);
+        mvc.perform(get(base + "/statements")).andExpect(status().isOk());
+        String admin = mvc.perform(get(base + "/audit")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(admin, "$[*].action")).doesNotContain("STATEMENT_IMPORTED")
+                .contains("SPACE_RENAMED", "MEMBER_ACCOUNTS_CHANGED");
+        assertThat(admin).doesNotContain("Importó una factura");
+        // paging skips the hidden entry and still fills the page from older ones
+        String page = mvc.perform(get(base + "/audit").param("limit", "2").param("before",
+                        Long.toString(firstIdOf(owner, "MEMBER_ACCOUNTS_CHANGED"))))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(page, "$[*].action")).doesNotContain("STATEMENT_IMPORTED");
+        assertThat(data.account()).isNotEqualTo(visible);
+    }
+
+    private static long firstIdOf(String json, String action) {
+        List<Number> ids = JsonPath.read(json, "$[?(@.action == '" + action + "')].id");
+        return ids.getFirst().longValue();
     }
 
     @Test

@@ -4,6 +4,8 @@ import static dev.luigrocha.finance.space.SpaceRole.ADMIN;
 import static dev.luigrocha.finance.space.SpaceRole.EDITOR;
 import static dev.luigrocha.finance.space.SpaceRole.OWNER;
 import static dev.luigrocha.finance.space.SpaceRole.VIEWER;
+import static dev.luigrocha.finance.support.InvitationRequests.acceptRequest;
+import static dev.luigrocha.finance.support.InvitationRequests.previewRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -114,22 +116,22 @@ class InvitationIntegrationTest {
                 .andExpect(jsonPath("$[0].link").doesNotExist());
 
         actAs(INVITEE_USER, INVITEE.toUpperCase()); // emails compare case-insensitively
-        mvc.perform(get("/api/v1/invitations/" + token)).andExpect(status().isOk())
+        mvc.perform(previewRequest(token)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.spaceName").value("Casa (test)"))
                 .andExpect(jsonPath("$.role").value("EDITOR"))
                 .andExpect(jsonPath("$.email").value("c***@example.com"))
                 .andExpect(jsonPath("$.status").value("PENDING"));
-        mvc.perform(post("/api/v1/invitations/" + token + "/accept")).andExpect(status().isOk())
+        mvc.perform(acceptRequest(token)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(spaceId))
                 .andExpect(jsonPath("$.name").value("Casa (test)"))
                 .andExpect(jsonPath("$.role").value("EDITOR"));
         mvc.perform(get(base + "/me")).andExpect(status().isOk()).andExpect(jsonPath("$.role").value("EDITOR"));
 
-        mvc.perform(post("/api/v1/invitations/" + token + "/accept")).andExpect(status().isGone()); // single use
+        mvc.perform(acceptRequest(token)).andExpect(status().isGone()); // single use
         actAs(OUTSIDER_USER, INVITEE);
-        mvc.perform(post("/api/v1/invitations/" + token + "/accept")).andExpect(status().isGone())
+        mvc.perform(acceptRequest(token)).andExpect(status().isGone())
                 .andExpect(jsonPath("$.reason").value("ACCEPTED"));
-        mvc.perform(get("/api/v1/invitations/" + token)).andExpect(status().isGone())
+        mvc.perform(previewRequest(token)).andExpect(status().isGone())
                 .andExpect(jsonPath("$.spaceName").doesNotExist());
 
         actAs(1L, null);
@@ -153,11 +155,11 @@ class InvitationIntegrationTest {
     void anotherOrUnverifiedEmailCannotAccept() throws Exception {
         String token = token(invite(INVITEE, "VIEWER").andReturn().getResponse().getContentAsString());
         actAs(OUTSIDER_USER, "outsider@example.com");
-        mvc.perform(post("/api/v1/invitations/" + token + "/accept")).andExpect(status().isForbidden())
+        mvc.perform(acceptRequest(token)).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.reason").value("EMAIL_MISMATCH"))
                 .andExpect(jsonPath("$.invitedEmail").value("c***@example.com"));
         actAs(INVITEE_USER, null); // e.g. Google did not verify the address
-        mvc.perform(post("/api/v1/invitations/" + token + "/accept")).andExpect(status().isForbidden());
+        mvc.perform(acceptRequest(token)).andExpect(status().isForbidden());
         assertThat(memberCount()).isEqualTo(4);
     }
 
@@ -168,9 +170,9 @@ class InvitationIntegrationTest {
                 Timestamp.from(Instant.now().minusSeconds(1)), spaceId);
         entities.clear(); // the test transaction still caches the invitation as created
         actAs(INVITEE_USER, INVITEE);
-        mvc.perform(get("/api/v1/invitations/" + token)).andExpect(status().isGone())
+        mvc.perform(previewRequest(token)).andExpect(status().isGone())
                 .andExpect(jsonPath("$.reason").value("EXPIRED"));
-        mvc.perform(post("/api/v1/invitations/" + token + "/accept")).andExpect(status().isGone());
+        mvc.perform(acceptRequest(token)).andExpect(status().isGone());
         actAs(1L, null);
         mvc.perform(get(base + "/invitations")).andExpect(jsonPath("$[0].status").value("EXPIRED"));
     }
@@ -183,10 +185,10 @@ class InvitationIntegrationTest {
         mvc.perform(delete(base + "/invitations/" + id)).andExpect(status().isConflict());
 
         actAs(INVITEE_USER, INVITEE);
-        mvc.perform(get("/api/v1/invitations/" + token(created))).andExpect(status().isNotFound());
-        mvc.perform(post("/api/v1/invitations/" + token(created) + "/accept")).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/invitations/" + InvitationTokens.newToken())).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/invitations/not-a-token")).andExpect(status().isNotFound());
+        mvc.perform(previewRequest(token(created))).andExpect(status().isNotFound());
+        mvc.perform(acceptRequest(token(created))).andExpect(status().isNotFound());
+        mvc.perform(previewRequest(InvitationTokens.newToken())).andExpect(status().isNotFound());
+        mvc.perform(previewRequest("not-a-token")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -197,8 +199,8 @@ class InvitationIntegrationTest {
                 .andExpect(jsonPath("$[0].status").value("PENDING"))
                 .andExpect(jsonPath("$[1].status").value("REVOKED"));
         actAs(INVITEE_USER, INVITEE);
-        mvc.perform(get("/api/v1/invitations/" + first)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/invitations/" + second)).andExpect(jsonPath("$.role").value("EDITOR"));
+        mvc.perform(previewRequest(first)).andExpect(status().isNotFound());
+        mvc.perform(previewRequest(second)).andExpect(jsonPath("$.role").value("EDITOR"));
     }
 
     @Test
@@ -208,7 +210,7 @@ class InvitationIntegrationTest {
         String token = token(invite(INVITEE, "VIEWER").andReturn().getResponse().getContentAsString());
         memberService.addMember(spaceId, INVITEE_USER, VIEWER); // joined meanwhile by other means
         actAs(INVITEE_USER, INVITEE);
-        mvc.perform(post("/api/v1/invitations/" + token + "/accept")).andExpect(status().isConflict());
+        mvc.perform(acceptRequest(token)).andExpect(status().isConflict());
     }
 
     @Test
@@ -284,11 +286,114 @@ class InvitationIntegrationTest {
                 .andExpect(status().isNotFound());
 
         actAs(INVITEE_USER, INVITEE);
-        mvc.perform(post("/api/v1/invitations/" + token + "/accept")).andExpect(status().isOk());
+        mvc.perform(acceptRequest(token)).andExpect(status().isOk());
         mvc.perform(get(base + "/me")).andExpect(jsonPath("$.accountScope").value("SELECTED"))
                 .andExpect(jsonPath("$.accountIds", hasSize(1)))
                 .andExpect(jsonPath("$.accountIds[0]").value(shown));
         mvc.perform(get(base + "/accounts")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void restrictingOrRemovingTheInviterRevokesWhatTheyCouldNoLongerGrant() throws Exception {
+        // Security review 2, N2 (proven): an admin invites an alias as ADMIN, the owner restricts and removes the
+        // admin, and the alias still joined as a full ADMIN. Now the invitations go with the inviter's rights.
+        actAs(users.get(ADMIN), null);
+        String asAdmin = token(invite("alias-admin@example.com", "ADMIN").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+        String asEditor = token(invite(INVITEE, "EDITOR").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+
+        actAs(1L, null);
+        mvc.perform(patch(base + "/members/" + memberIds.get(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"overrides\":{\"ASSETS\":\"VIEW\"}}")).andExpect(status().isOk());
+        assertThat(statusOf(asAdmin)).isEqualTo("REVOKED"); // the admin can no longer grant ADMIN
+        assertThat(statusOf(asEditor)).isEqualTo("PENDING"); // but still EDITOR
+        mvc.perform(get(base + "/audit")).andExpect(jsonPath("$[0].action").value("INVITATION_REVOKED"))
+                .andExpect(jsonPath("$[0].actor.userId").doesNotExist())
+                .andExpect(jsonPath("$[0].summary").value(matchesPattern(
+                        "Se revocó automáticamente la invitación a a\\*\\*\\*@example.com.*")));
+
+        mvc.perform(delete(base + "/members/" + memberIds.get(ADMIN))).andExpect(status().isNoContent());
+        assertThat(statusOf(asEditor)).isEqualTo("REVOKED");
+
+        actAs(INVITEE_USER, INVITEE);
+        mvc.perform(acceptRequest(asEditor)).andExpect(status().isNotFound());
+        actAs(OUTSIDER_USER, "alias-admin@example.com");
+        mvc.perform(acceptRequest(asAdmin)).andExpect(status().isNotFound());
+        assertThat(memberCount()).isEqualTo(3); // owner, editor, viewer
+    }
+
+    @Test
+    void acceptingRechecksTheInviterAndRevokesWhenTheyLostTheirRights() throws Exception {
+        // N2 (a): whatever way the inviter lost their rights (here a row deleted behind the service's back), the
+        // accept re-checks them: 410 INVITER_NO_LONGER_ALLOWED, and the invitation is revoked for good.
+        actAs(users.get(ADMIN), null);
+        String token = token(invite(INVITEE, "EDITOR").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+        jdbc.update("DELETE FROM space_member WHERE id = ?", memberIds.get(ADMIN));
+
+        actAs(INVITEE_USER, INVITEE);
+        mvc.perform(previewRequest(token)).andExpect(status().isGone())
+                .andExpect(jsonPath("$.reason").value("INVITER_NO_LONGER_ALLOWED"))
+                .andExpect(jsonPath("$.spaceName").doesNotExist());
+        mvc.perform(acceptRequest(token)).andExpect(status().isGone())
+                .andExpect(jsonPath("$.reason").value("INVITER_NO_LONGER_ALLOWED"));
+        assertThat(statusOf(token)).isEqualTo("REVOKED");
+        mvc.perform(acceptRequest(token)).andExpect(status().isNotFound());
+        assertThat(memberCount()).isEqualTo(3);
+    }
+
+    @Test
+    void anInviterWhoseAccountsShrankCannotGrantTheHiddenOnes() throws Exception {
+        long first = account("Card A (test)");
+        long second = account("Card B (test)");
+        actAs(users.get(ADMIN), null);
+        String both = token(invite(INVITEE, "VIEWER",
+                ",\"accountScope\":\"SELECTED\",\"accountIds\":[" + first + "," + second + "]")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String one = token(invite("dora@example.com", "VIEWER",
+                ",\"accountScope\":\"SELECTED\",\"accountIds\":[" + first + "]")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        actAs(1L, null);
+        mvc.perform(patch(base + "/members/" + memberIds.get(ADMIN)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"accountScope\":\"SELECTED\",\"accountIds\":[" + first + "]}"))
+                .andExpect(status().isOk());
+        assertThat(statusOf(both)).isEqualTo("REVOKED");
+        assertThat(statusOf(one)).isEqualTo("PENDING");
+    }
+
+    @Test
+    void invitationsAreCappedPerSpaceAndPerInviterPerDay() throws Exception {
+        // Security review 2, N4: at most 20 invitations per space and 50 per inviting user in 24 hours.
+        for (int i = 0; i < InvitationService.MAX_PER_SPACE_PER_DAY; i++) {
+            invite("cap-" + i + "@example.com", "VIEWER").andExpect(status().isCreated());
+        }
+        invite("cap-over@example.com", "VIEWER").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.reason").value("SPACE_DAILY_LIMIT"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .exists("Retry-After"));
+
+        int sent = InvitationService.MAX_PER_SPACE_PER_DAY;
+        while (sent < InvitationService.MAX_PER_USER_PER_DAY) {
+            long other = id(mvc.perform(post("/api/v1/spaces").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"Otro " + sent + " (test)\",\"baseCurrency\":\"BRL\"}"))
+                    .andExpect(status().isCreated()));
+            for (int i = 0; i < InvitationService.MAX_PER_SPACE_PER_DAY && sent < InvitationService.MAX_PER_USER_PER_DAY;
+                    i++, sent++) {
+                mvc.perform(post("/api/v1/spaces/" + other + "/invitations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"cap-" + sent + "@example.com\",\"role\":\"VIEWER\"}"))
+                        .andExpect(status().isCreated());
+            }
+        }
+        long fresh = id(mvc.perform(post("/api/v1/spaces").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Nuevo (test)\",\"baseCurrency\":\"BRL\"}")).andExpect(status().isCreated()));
+        mvc.perform(post("/api/v1/spaces/" + fresh + "/invitations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"cap-over@example.com\",\"role\":\"VIEWER\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.reason").value("USER_DAILY_LIMIT"));
+
+        actAs(users.get(ADMIN), null); // another inviter, but the space is full for today
+        invite("cap-admin@example.com", "VIEWER").andExpect(status().isTooManyRequests());
     }
 
     @Test
@@ -330,6 +435,11 @@ class InvitationIntegrationTest {
 
     private void insertUser(long id, String email, String name) {
         jdbc.update("INSERT INTO app_user (id, name, email, base_currency) VALUES (?, ?, ?, 'BRL')", id, name, email);
+    }
+
+    private String statusOf(String token) {
+        return jdbc.queryForObject("SELECT status FROM space_invitation WHERE token_hash = ?", String.class,
+                InvitationTokens.hash(token));
     }
 
     private int memberCount() {

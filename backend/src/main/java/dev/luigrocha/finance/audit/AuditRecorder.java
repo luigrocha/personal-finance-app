@@ -71,6 +71,12 @@ class AuditRecorder {
 
     @EventListener
     void on(InvitationRevoked e) {
+        if (e.automatic()) {
+            // A system action: the inviter lost the right to grant it (security review 2, N2).
+            record(e.spaceId(), null, AuditAction.INVITATION_REVOKED, INVITATION, e.invitationId(),
+                    details("email", e.maskedEmail(), "role", e.role(), "reason", e.reason()));
+            return;
+        }
         record(e.spaceId(), AuditAction.INVITATION_REVOKED, INVITATION, e.invitationId(),
                 details("email", e.maskedEmail(), "role", e.role()));
     }
@@ -105,9 +111,14 @@ class AuditRecorder {
 
     private void record(Long spaceId, AuditAction action, String targetType, Long targetId,
                         Map<String, Object> details) {
+        record(spaceId, actor(), action, targetType, targetId, details);
+    }
+
+    private void record(Long spaceId, Long actor, AuditAction action, String targetType, Long targetId,
+                        Map<String, Object> details) {
         try {
             String detailsJson = details.isEmpty() ? null : json.writeValueAsString(details);
-            events.save(new AuditEvent(spaceId, actor(), action, targetType, targetId, detailsJson,
+            events.save(new AuditEvent(spaceId, actor, action, targetType, targetId, detailsJson,
                     clock.instant()));
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Audit details are plain values", ex);

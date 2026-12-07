@@ -5,6 +5,7 @@ import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.space.SpaceCreated;
 import dev.luigrocha.finance.space.SpaceDeleting;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
@@ -31,16 +32,33 @@ public class CategoryRuleService {
                 .map(CategoryRuleDto::from).toList();
     }
 
+    /**
+     * A user-written rule: must compile with RE2/J (linear-time matching) and be at most
+     * {@value CategoryRulesEngine#MAX_PATTERN_LENGTH} characters, else 400 (security review #7).
+     */
     @Transactional
     public CategoryRuleDto create(CreateCategoryRuleRequest request) {
+        String pattern = request.pattern() == null ? null : request.pattern().trim();
         try {
-            CategoryRulesEngine.compile(request.pattern());
+            CategoryRulesEngine.compile(pattern);
         } catch (IllegalArgumentException ex) {
             throw new BadRequestException(ex.getMessage());
         }
+        return save(pattern, request.category(), request.priority());
+    }
+
+    /**
+     * A rule learned from a transaction description ("always categorize this one like this"): the description is
+     * matched literally ({@code \Q…\E}), so it is safe at any length a description can have.
+     */
+    @Transactional
+    public CategoryRuleDto learnLiteral(String description, Category category, int priority) {
+        return save(Pattern.quote(description.trim()), category, priority);
+    }
+
+    private CategoryRuleDto save(String pattern, Category category, int priority) {
         Long spaceId = currentSpace.id();
-        CategoryRule saved = repository.save(
-                new CategoryRule(spaceId, request.pattern().trim(), request.category(), request.priority()));
+        CategoryRule saved = repository.save(new CategoryRule(spaceId, pattern, category, priority));
         categorization.invalidate(spaceId);
         return CategoryRuleDto.from(saved);
     }

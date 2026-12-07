@@ -40,6 +40,7 @@ Enum, with labels in Spanish on the frontend:
 
 `GET /category-rules` → `CategoryRule[]` `{ "id": 1, "pattern": "AMAZON|SHOPEE|MERCADOLIVRE", "category": "ONLINE_SHOPPING", "priority": 10 }`
 `POST /category-rules` same body without id → created.
+  `pattern`: at most 200 characters, RE2 syntax (matched in linear time with RE2/J: no look-around or back-references); otherwise `400`.
 
 ## Budgets (monthly caps)
 `GET /budgets` → `Budget[]` `{ "id": 1, "category": "ONLINE_SHOPPING", "monthlyLimit": 300.00, "currency": "BRL" }`

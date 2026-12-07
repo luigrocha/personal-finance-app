@@ -88,6 +88,13 @@
             <version>${pdfbox.version}</version>
         </dependency>
 
+        <!-- User-defined category rules: linear-time regex, no catastrophic backtracking (security review #7) -->
+        <dependency>
+            <groupId>com.google.re2j</groupId>
+            <artifactId>re2j</artifactId>
+            <version>1.8</version>
+        </dependency>
+
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

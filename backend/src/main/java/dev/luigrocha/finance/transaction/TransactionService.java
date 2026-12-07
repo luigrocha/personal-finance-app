@@ -11,14 +11,12 @@ import dev.luigrocha.finance.account.Account;
 import dev.luigrocha.finance.account.AccountService;
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.category.CategoryRuleService;
-import dev.luigrocha.finance.category.CreateCategoryRuleRequest;
 import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.space.SpaceDeleting;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -73,8 +71,7 @@ public class TransactionService {
                 .orElseThrow(() -> new NotFoundException("Transaction", id));
         tx.recategorize(request.category());
         if (request.shouldCreateRule()) {
-            String pattern = Pattern.quote(tx.getDescription().trim());
-            rules.create(new CreateCategoryRuleRequest(pattern, request.category(), USER_RULE_PRIORITY));
+            rules.learnLiteral(tx.getDescription(), request.category(), USER_RULE_PRIORITY);
         }
         return TransactionDto.from(tx);
     }
@@ -107,8 +104,7 @@ public class TransactionService {
                 tx.recategorize(request.category());
                 String description = tx.getDescription().trim();
                 if (request.shouldCreateRule() && learned.add(description)) {
-                    rules.create(new CreateCategoryRuleRequest(Pattern.quote(description), request.category(),
-                            USER_RULE_PRIORITY));
+                    rules.learnLiteral(description, request.category(), USER_RULE_PRIORITY);
                 }
             } else {
                 tx.markReviewed();

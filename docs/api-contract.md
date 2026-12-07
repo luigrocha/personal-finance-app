@@ -67,6 +67,7 @@ Enum, with labels in Spanish on the frontend:
 
 ## Errors
 RFC 7807 `application/problem+json` (`type`, `title`, `status`, `detail`). Unknown PDF layout → `422` with `title: "Unsupported statement layout"`.
+Too many requests from one client (ADR 0012: 20/min on `/api/v1/auth/**` and the login redirects, 300/min on the rest of `/api/**`) → `429` with a `Retry-After` header (seconds) and `type …/problems/too-many-requests`. Clients should wait that long; the SPA shows the error like any other.
 
 ## Data privacy rule
 All seed data, fixtures and sample PDFs are **synthetic**. Names: "Demo User". Card numbers: `4000 XXXX XXXX 0000`. Never commit real statements.

@@ -281,7 +281,7 @@ Bodies and responses are unchanged. A space the caller is not a member of (or th
 [{ "id": 1, "name": "Personal", "personal": true, "baseCurrency": "BRL", "role": "OWNER" },
  { "id": 7, "name": "Casa (compartido)", "personal": false, "baseCurrency": "BRL", "role": "OWNER" }]
 ```
-`role`: `OWNER | ADMIN | EDITOR | VIEWER` (the caller's role; only `OWNER` is created for now).
+`role`: `OWNER | ADMIN | EDITOR | VIEWER` (the caller's role; what each role may do: "Permissions (v1.8)").
 
 `POST /spaces` `{ "name": "Casa", "baseCurrency": "BRL" }` → `201` + `Location`, a shared space with the
 caller as `OWNER`. It starts with a copy of the default categorization rules and no other data.

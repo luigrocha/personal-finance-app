@@ -55,8 +55,52 @@ export interface AuthProviders {
   demo: boolean;
 }
 
-/** Role of the current user inside a space (phase 2 only creates OWNER members). */
+/** Role of a member inside a space (ADR 0011). */
 export type SpaceRole = 'OWNER' | 'ADMIN' | 'EDITOR' | 'VIEWER';
+
+/** Areas of a space a member may see or change (ADR 0011). MEMBERS follows the role only. */
+export type Section = 'DASHBOARD' | 'TRANSACTIONS' | 'IMPORT' | 'BUDGETS' | 'PAYMENTS' | 'ASSETS' | 'PLANNING' | 'ACCOUNTS' | 'MEMBERS';
+
+/** `NONE < VIEW < EDIT`. */
+export type AccessLevel = 'NONE' | 'VIEW' | 'EDIT';
+
+/** Which accounts of the space a member sees. */
+export type AccountScope = 'ALL' | 'SELECTED';
+
+export type SectionLevels = Record<Section, AccessLevel>;
+
+/** `GET /spaces/{id}/me` (v1.8): the caller's own permissions in a space. */
+export interface MyPermissions {
+  memberId: number | null;
+  role: SpaceRole;
+  effective: SectionLevels;
+  accountScope: AccountScope;
+  /** Selected accounts when `accountScope` is SELECTED, else empty. */
+  accountIds: number[];
+}
+
+/** `GET /spaces/{id}/members` (v1.8). */
+export interface Member {
+  memberId: number;
+  userId: number;
+  displayName: string | null;
+  email: string | null;
+  avatarUrl: string | null;
+  role: SpaceRole;
+  /** Only the levels that differ from the role's defaults. */
+  overrides: Partial<SectionLevels>;
+  accountScope: AccountScope;
+  accountIds: number[];
+  effective: SectionLevels;
+}
+
+/** `PATCH /spaces/{id}/members/{memberId}`: absent fields stay; `overrides` replaces all of them. */
+export interface MemberUpdate {
+  role?: SpaceRole;
+  overrides?: Partial<SectionLevels>;
+  accountScope?: AccountScope;
+  accountIds?: number[];
+}
 
 /** A space ("espacio") is the boundary of the data: every account, budget, payment... belongs to one. */
 export interface Space {

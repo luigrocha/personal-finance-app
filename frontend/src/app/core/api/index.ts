@@ -10,3 +10,4 @@ export * from './payment-records.api';
 export * from './scheduled-payments.api';
 export * from './statements.api';
 export * from './transactions.api';
+export * from './members.api';

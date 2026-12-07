@@ -14,6 +14,7 @@ import { initials } from './core/auth/initials';
 import { UserMenu } from './core/auth/user-menu';
 import { environment } from '../environments/environment';
 import { LoadingService } from './core/services/loading.service';
+import { PermissionsService } from './core/permissions/permissions.service';
 import { SpaceService } from './core/services/space.service';
 import { ShortcutReader } from './core/services/shortcuts';
 import { ThemeService } from './core/services/theme.service';
@@ -41,6 +42,7 @@ export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly loading = inject(LoadingService);
   protected readonly spaces = inject(SpaceService);
+  protected readonly permissions = inject(PermissionsService);
 
   constructor() {
     // The active space must be known before any data request; pages wait for it (see SpaceService).
@@ -61,10 +63,12 @@ export class App {
   protected onSpaceChange(event: Event): void {
     this.spaces.select(Number((event.target as HTMLSelectElement).value));
   }
-  protected readonly navGroups = NAV_GROUPS;
-  protected readonly primaryNav = NAV_ITEMS.filter((i) => i.primary);
+  /** Sections the member cannot see (level NONE in the active space) are not shown (ADR 0011). */
+  private readonly visibleNav = computed(() => NAV_ITEMS.filter((i) => this.permissions.canView(i.section)));
+  protected readonly primaryNav = computed(() => this.visibleNav().filter((i) => i.primary));
+  protected readonly navGroupsShown = computed(() => NAV_GROUPS.filter((g) => this.visibleNav().some((i) => i.group === g.id)));
   protected itemsOf(group: NavGroup) {
-    return NAV_ITEMS.filter((i) => i.group === group);
+    return this.visibleNav().filter((i) => i.group === group);
   }
 
   private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
@@ -136,7 +140,9 @@ export class App {
     ]).pipe(
       // Only with a session and an active space: on /login (or before logging in) the API would answer 401.
       switchMap(([spaceId]) =>
-        spaceId === undefined || this.router.url.startsWith('/login') ? of(null) : from(this.auth.check()),
+        spaceId === undefined || this.router.url.startsWith('/login') || !this.permissions.canView('TRANSACTIONS')
+          ? of(null)
+          : from(this.auth.check()),
       ),
       switchMap((user) =>
         user

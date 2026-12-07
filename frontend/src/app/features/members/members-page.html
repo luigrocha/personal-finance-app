@@ -1,0 +1,74 @@
+<header class="page-header">
+  <h1 i18n="@@members.title">Miembros y permisos</h1>
+</header>
+
+<p class="muted intro" i18n="@@members.intro">
+  Quién participa en «{{ spaceName() }}» y qué puede ver o cambiar. Los cambios se aplican en la siguiente acción de cada persona.
+</p>
+
+<section class="card" aria-labelledby="members-list-title">
+  <h2 id="members-list-title" i18n="@@members.list">Miembros ({{ members.value().length }})</h2>
+  <ul class="members">
+    @for (m of members.value(); track m.memberId) {
+      <li class="member" data-testid="member-row" [attr.data-member]="m.memberId">
+        <div class="summary">
+          @if (m.avatarUrl; as src) {
+            <img class="avatar" [src]="src" alt="" referrerpolicy="no-referrer" width="40" height="40" />
+          } @else {
+            <span class="avatar" aria-hidden="true">{{ initials(m.displayName ?? m.email) }}</span>
+          }
+          <div class="who">
+            <span class="name">
+              {{ displayName(m) }}
+              @if (isMe(m)) {
+                <span class="muted" i18n="@@members.you">(tú)</span>
+              }
+            </span>
+            @if (m.email) {
+              <span class="muted email">{{ m.email }}</span>
+            }
+            @if (m.accountScope === 'SELECTED') {
+              <span class="muted scope" i18n="@@members.onlyAccounts">Solo: {{ accountNames(m) || '—' }}</span>
+            }
+          </div>
+          <span class="badge role" data-testid="member-role">{{ roleLabels[m.role] }}</span>
+          <div class="row-actions">
+            @if (canManage(m) && editing() !== m.memberId) {
+              <button mat-stroked-button type="button" (click)="edit(m)" [attr.data-testid]="'edit-member-' + m.memberId">
+                <mat-icon>edit</mat-icon>
+                <span i18n="@@members.edit">Editar permisos</span>
+              </button>
+            }
+            @if (isMe(m)) {
+              <button mat-button type="button" (click)="remove(m)" data-testid="leave-space">
+                <mat-icon>logout</mat-icon>
+                <span i18n="@@members.leave">Salir del espacio</span>
+              </button>
+            } @else if (canManage(m)) {
+              <button mat-icon-button type="button" (click)="remove(m)" [attr.aria-label]="'Quitar a ' + displayName(m)" [attr.data-testid]="'remove-member-' + m.memberId">
+                <mat-icon>delete</mat-icon>
+              </button>
+            }
+          </div>
+        </div>
+        @if (editing() === m.memberId) {
+          <app-member-editor
+            [member]="m"
+            [accounts]="accounts.value()"
+            [actorRole]="actorRole()"
+            [actorLevels]="actorLevels()"
+            [actorAccounts]="actorAccounts()"
+            [saving]="saving()"
+            (saved)="save(m, $event)"
+            (cancelled)="editing.set(null)"
+          />
+        }
+      </li>
+    } @empty {
+      @if (!members.isLoading()) {
+        <li class="empty-state" i18n="@@members.empty">No hay miembros que mostrar.</li>
+      }
+    }
+  </ul>
+  <p class="muted hint" i18n="@@members.inviteLater">Pronto podrás invitar a otras personas a este espacio.</p>
+</section>

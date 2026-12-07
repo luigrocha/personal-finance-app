@@ -91,7 +91,10 @@ flowchart LR
 The public demo runs the same rules in the browser: the mock backend applies the route table of ADR 0011 and
 the visible-account filter, and "Ver la demo como…" (Dueño / Editor / Lector) shows them from another member's
 seat (`frontend/src/app/core/demo`, wired only in the `mock` and `demo` builds through
-`environments/demo-hooks.ts`).
+`environments/demo-hooks.ts`). In those builds the mock is `HttpClient`'s `HttpBackend` (`environments/mock-http.ts`),
+behind every interceptor. The `demo` build (GitHub Pages) also prerenders `/` and `/login` at build time and
+hydrates them in the browser, replaying the mock answers from the HTTP transfer cache (`app.config.server.ts`,
+`environments/hydration.ts`); the production build stays a plain SPA served by nginx (ADR 0008).
 
 ## Tenancy: spaces
 
@@ -243,7 +246,9 @@ sequenceDiagram
   `permit-all` it returns `app.demo-user-id`.
 - A new user publishes `user.UserSignedUp(userId)` so other modules can prepare what a new user needs.
 - Public: health, OpenAPI/Swagger, `/oauth2/**`, `/login/**`, `GET /api/v1/auth/providers`.
-- Frontend: `authGuard` on every route but `/login`; `authInterceptor` sends a 401 to
+- Frontend: `SessionBootstrap` asks `/me`, and in parallel `/spaces` and the likely space's permissions when a
+  session hint says a session is plausible (quiet probes: a 401 there neither redirects nor shows an error);
+  `authGuard` on every route but `/login`; `authInterceptor` sends a 401 to
   `/login?returnUrl=…`; `credentialsInterceptor` adds cookies and the XSRF header when the API is on another
   origin (`ng serve`). The demo build answers `/me` and `/auth/providers` from the mock backend (no login).
 

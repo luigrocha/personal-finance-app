@@ -33,7 +33,9 @@ guarded in CI, from ArchUnit rules to Playwright, Lighthouse and a CSP check in 
 - **Architecture tests**: ArchUnit fails the build on module cycles, unscoped queries or a handler without a
   declared permission; ESLint forbids imports between frontend features ([ADR 0005](docs/adr/0005-modular-monolith-enforced-rules.md)).
 - **Fast, accessible PWA**: Angular signals and standalone components, lazy routes, a performance budget
-  ([ADR 0008](docs/adr/0008-frontend-performance-budget.md)) and Lighthouse CI on every push.
+  ([ADR 0008](docs/adr/0008-frontend-performance-budget.md)) and Lighthouse CI on every push. The public demo is
+  prerendered at build time and hydrated (incremental hydration, HTTP transfer cache): Lighthouse mobile 97–99,
+  LCP 0.9 s, CLS 0.
 
 > **Try the demo as three different people** (menu of the avatar, or "Entrar a la demo como…" on the login page):
 >
@@ -89,7 +91,7 @@ against the bank total, and rolled into budgets and forecasts.
 
 ## Live demo
 
-**[luigrocha.github.io/personal-finance-app](https://luigrocha.github.io/personal-finance-app/)** — the Angular PWA running in mock mode with synthetic data (no backend, nothing leaves your browser). Try importing one of the [sample statements](samples/), switching between the personal and the shared space, and viewing the demo as Ana (editor) or Bruno (viewer), see [What's inside](#whats-inside).
+**[luigrocha.github.io/personal-finance-app](https://luigrocha.github.io/personal-finance-app/)** — the Angular PWA running in mock mode with synthetic data (no backend, nothing leaves your browser), with the summary and login pages prerendered at build time. Try importing one of the [sample statements](samples/), switching between the personal and the shared space, and viewing the demo as Ana (editor) or Bruno (viewer), see [What's inside](#whats-inside).
 
 ![Demo: review inbox, bulk confirm with a learned rule, savings goals](docs/screenshots/demo-flow.gif)
 
@@ -103,7 +105,7 @@ Every push runs, in GitHub Actions:
 | Backend on PostgreSQL | the test suite on PostgreSQL 16 with a non-superuser role, so Row-Level Security is enforced |
 | Frontend | ESLint + icon-subset check, Vitest unit tests, `npm audit --omit=dev --audit-level=high`, production build, **`npm run check:csp`** (the built app runs in headless Chrome under the real CSP with no violations) |
 | End-to-end | Playwright on desktop and mobile against the mock build: review inbox, mark as paid, goals, spaces, members and the demo personas |
-| Lighthouse CI | demo build: accessibility, best practices and SEO ≥ 95, layout shift ≤ 0.1 (performance is a warning) |
+| Lighthouse CI | demo build: accessibility, best practices and SEO ≥ 95, layout shift ≤ 0.1; performance ≥ 90 and LCP ≤ 2.5 s on the prerendered pages (warnings); **`npm run check:prerender`** (the prerendered pages hydrate without re-rendering or console errors) |
 | Docker | both images build |
 
 CodeQL scans Java and TypeScript weekly and on pull requests; Dependabot keeps dependencies current.

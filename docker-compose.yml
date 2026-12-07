@@ -56,6 +56,10 @@ services:
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75}
       # Sign-up allow-list (emails and @domains, comma-separated); empty = any Google account (security review #9).
       APP_SECURITY_ALLOWED_EMAILS: ${APP_SECURITY_ALLOWED_EMAILS:-}
+      # Forwarded / X-Forwarded-* headers are honoured only from nginx's fixed address below (security review 2, N5).
+      # Anything else that reaches backend:8080 (another container, the bridge gateway for traffic from the host)
+      # cannot choose its rate-limit key or the OAuth redirect URI. Change both together if 172.28.0.0/24 collides.
+      APP_TRUSTED_PROXIES: ${APP_TRUSTED_PROXIES:-172.28.0.10}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
     # Not published: nginx (frontend) is the entry point, with the CSP and the forwarded-header rules (ADR 0012).
     # To reach the API directly for debugging, publish it on loopback only: "127.0.0.1:8080:8080".
@@ -71,6 +75,17 @@ services:
       - backend
     ports:
       - "${FRONTEND_PORT:-8081}:80"
+    networks:
+      default:
+        # Fixed, so the backend can trust exactly this address (APP_TRUSTED_PROXIES).
+        ipv4_address: 172.28.0.10
+
+networks:
+  default:
+    # A fixed subnet for nginx's fixed address. Changing it on an existing setup: docker compose down, then up.
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
 
 volumes:
   pgdata:

@@ -69,10 +69,12 @@ springdoc:
 app:
   demo-user-id: 1
   # Proxies whose Forwarded / X-Forwarded-* headers are honoured (client IP for the rate limit, host/proto for the
-  # OAuth redirect URI): IPs or CIDR ranges, comma-separated. Default: loopback and private ranges (nginx on the Docker
-  # network). Headers from any other address are dropped (security review #5). Never set
-  # server.forward-headers-strategy (framework would trust every client; startup fails).
-  trusted-proxies: ${APP_TRUSTED_PROXIES:127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}
+  # OAuth redirect URI): IPs or CIDR ranges, comma-separated. Default: loopback only (a proxy on the same host, e.g.
+  # ng serve's dev proxy); docker-compose.yml sets nginx's fixed address on the compose network (security review 2,
+  # N5: private ranges also covered other containers and LANs). Headers from any other address are dropped
+  # (security review #5); the effective list is logged at startup. Never set server.forward-headers-strategy
+  # (framework would trust every client; startup fails).
+  trusted-proxies: ${APP_TRUSTED_PROXIES:127.0.0.1,::1}
   # Where the browser lands after a successful login (the SPA).
   frontend-url: ${APP_FRONTEND_URL:http://localhost:4200}
   environment: ${APP_ENVIRONMENT:local}

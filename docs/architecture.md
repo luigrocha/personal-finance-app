@@ -306,7 +306,7 @@ The findings of the security review of 2026-12-07 and their fixes are listed in
 | `APP_ENVIRONMENT` | `app.environment` | `local`; `prod` in the `prod` profile |
 | `SESSION_TIMEOUT` | `spring.session.timeout` | `30d` |
 | `SESSION_COOKIE_SECURE` | `server.servlet.session.cookie.secure` | `true`; `false` in the `dev` profile |
-| `APP_TRUSTED_PROXIES` | `app.trusted-proxies` | loopback + private ranges: `Forwarded`/`X-Forwarded-*` honoured only from these (nginx) |
+| `APP_TRUSTED_PROXIES` | `app.trusted-proxies` | `127.0.0.1,::1` (compose: nginx's fixed `172.28.0.10`): `Forwarded`/`X-Forwarded-*` honoured only from these; logged at startup |
 
 ## Domain model
 

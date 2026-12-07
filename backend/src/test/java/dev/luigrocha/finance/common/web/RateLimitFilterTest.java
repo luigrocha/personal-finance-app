@@ -49,6 +49,20 @@ class RateLimitFilterTest {
         }
     }
 
+    @Test
+    void theStrictBucketIsChosenOnTheDecodedNormalizedPath() throws Exception {
+        assertThat(call("/%61pi/v1/auth/providers", "10.0.0.5").getStatus()).isEqualTo(200);
+        assertThat(call("/api/v1/x/../auth/providers", "10.0.0.5").getStatus()).isEqualTo(200);
+        assertThat(call("/api/v1/auth;jsessionid=1/providers", "10.0.0.5").getStatus()).isEqualTo(429);
+    }
+
+    @Test
+    void encodedSlashesDotsAndPercentsAreRefused() throws Exception {
+        for (String path : new String[] {"/api/v1%2Fauth/x", "/api/v1/%2e%2e/x", "/api%5cv1", "/api/%2561"}) {
+            assertThat(call(path, "10.0.0.6").getStatus()).as(path).isEqualTo(400);
+        }
+    }
+
     private MockHttpServletResponse call(String path, String ip) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         request.setRemoteAddr(ip);

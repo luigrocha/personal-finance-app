@@ -70,19 +70,25 @@ upgrade-insecure-requests   (only when served over HTTPS)
 
 `common.web.RateLimitFilter`: in-memory GCRA token buckets keyed by client IP, 20 requests/min on
 `/oauth2/authorization/**`, `/login/oauth2/**`, `/api/v1/auth/**` and 300/min on the rest of `/api/**`;
-`429` problem+json with `Retry-After`. It runs right after Spring's `ForwardedHeaderFilter` (so the IP is
-the client's, from `X-Forwarded-For`) and before Spring Security (a refused request costs no session
-lookup). At most `app.rate-limit.max-keys` (10 000) clients are tracked, least recently seen dropped first.
+`429` problem+json with `Retry-After`. It runs right after `common.web.TrustedForwardedHeaderFilter` (so the IP
+is the client's, from `X-Forwarded-For`) and before Spring Security (a refused request costs no session
+lookup). The bucket is chosen on the decoded, normalized path (`/%61pi/v1/auth/…` is `/api/v1/auth/…`), and URIs
+with an encoded `/`, `\`, `.` or `%` are refused with 400 before any routing (security review #6). At most `app.rate-limit.max-keys` (10 000) clients are tracked, least recently seen dropped first.
 Properties `app.rate-limit.*`; off in the test profile.
 
 - **Keyed by IP, not by session**: a session cookie is attacker-chosen before login, so a new random
   cookie per request would get a fresh bucket each time. Users behind one NAT share a budget; 300/min is
   generous for one household.
-- **`X-Forwarded-For` is trustworthy only through nginx**, which now overwrites it with `$remote_addr`
-  instead of appending to what the client sent. With another proxy in front of nginx, configure nginx's
-  realip module. The backend port published by `docker-compose.yml` bypasses nginx: anyone reaching it
-  directly can choose their `X-Forwarded-For`; bind it to `127.0.0.1` (as `docker-compose.local.yml`
-  does) or do not publish it in production.
+- **Forwarded headers are honoured only from trusted proxies** (security review #5).
+  `TrustedForwardedHeaderFilter` applies Spring's `ForwardedHeaderFilter` when the remote address is in
+  `app.trusted-proxies` (`APP_TRUSTED_PROXIES`, default loopback + private ranges, i.e. nginx on the Docker
+  network) and strips `Forwarded` / `X-Forwarded-*` from everyone else. `server.forward-headers-strategy` is no
+  longer set (startup fails with `framework`, which trusts every client; Tomcat's `native` valve was rejected
+  because it drops the port of `X-Forwarded-Host`, which the OAuth `redirect_uri` needs behind
+  `localhost:8081`). nginx (`backend-proxy.inc`) overwrites `X-Forwarded-For/Proto/Host` with what it saw and
+  clears `Forwarded`, `X-Forwarded-Prefix`, `X-Forwarded-Port` and `X-Real-IP`. With another proxy in front of
+  nginx, configure nginx's realip module. The default `docker-compose.yml` no longer publishes the backend port
+  (#8); if you publish it, narrow `APP_TRUSTED_PROXIES` to the nginx address.
 - Per instance: with several backend replicas each counts on its own (fine at this scale).
 
 ### Row-Level Security in PostgreSQL (defense in depth)

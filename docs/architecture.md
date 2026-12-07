@@ -213,7 +213,7 @@ Layers that limit the damage of a bug or an attack ([ADR 0012](adr/0012-security
 ```mermaid
 flowchart LR
   B[Browser] -->|CSP, HSTS, nosniff…<br/>security-headers.inc| N[nginx]
-  N -->|X-Forwarded-For = $remote_addr| F1[ForwardedHeaderFilter]
+  N -->|X-Forwarded-For = $remote_addr| F1[TrustedForwardedHeaderFilter]
   subgraph Spring Boot
     F1 --> RL[RateLimitFilter<br/>429 + Retry-After] --> SR[Spring Session JDBC] --> MA[SessionMaxAgeFilter] --> SEC[Spring Security<br/>headers, CSRF, auth] --> I[SpaceAccessInterceptor<br/>membership]
     I --> S[Services → repositories]
@@ -262,7 +262,7 @@ flowchart LR
 | `APP_ENVIRONMENT` | `app.environment` | `local`; `prod` in the `prod` profile |
 | `SESSION_TIMEOUT` | `spring.session.timeout` | `30d` |
 | `SESSION_COOKIE_SECURE` | `server.servlet.session.cookie.secure` | `true`; `false` in the `dev` profile |
-| `FORWARD_HEADERS_STRATEGY` | `server.forward-headers-strategy` | `framework` (trust `X-Forwarded-*` from nginx) |
+| `APP_TRUSTED_PROXIES` | `app.trusted-proxies` | loopback + private ranges: `Forwarded`/`X-Forwarded-*` honoured only from these (nginx) |
 
 ## Domain model
 

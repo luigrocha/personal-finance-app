@@ -14,7 +14,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
  *
  * <ul>
  *   <li>HSTS (1 year, subdomains): Spring only writes it on secure requests, i.e. HTTPS or
- *       {@code X-Forwarded-Proto: https} from the proxy ({@code server.forward-headers-strategy}).
+ *       {@code X-Forwarded-Proto: https} from a trusted proxy ({@code TrustedForwardedHeaderFilter}).
  *   <li>{@code X-Content-Type-Options: nosniff}, {@code Referrer-Policy: strict-origin-when-cross-origin},
  *       {@code Permissions-Policy} (no camera, microphone, geolocation, payment) and
  *       {@code Cross-Origin-Opener-Policy: same-origin} on every response.

@@ -15,7 +15,7 @@ import org.springframework.core.Ordered;
 public class RateLimitConfig {
 
     /**
-     * Right after Spring Boot's {@code ForwardedHeaderFilter} ({@link Ordered#HIGHEST_PRECEDENCE}), so the remote
+     * Right after {@link TrustedForwardedHeaderFilter} ({@link Ordered#HIGHEST_PRECEDENCE}), so the remote
      * address is already the real client, and before Spring Security, so refused requests cost no session lookup.
      */
     static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 10;

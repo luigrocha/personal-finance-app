@@ -69,7 +69,7 @@ public class SecurityConfig {
         SecurityMode mode = checkMode(props, env.acceptsProfiles(Profiles.of("prod")));
 
         http.cors(Customizer.withDefaults())
-            .headers(h -> h.frameOptions(f -> f.sameOrigin())) // H2 console in dev
+            .headers(SecurityHeaders::apply) // ADR 0012
             .logout(logout -> logout.logoutUrl(LOGOUT_URL)
                     .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
                     .invalidateHttpSession(true)

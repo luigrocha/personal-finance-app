@@ -24,7 +24,10 @@ export interface InvitationContext {
   spaceAccountIds: number[];
 }
 
-type Result = { status: number; body: unknown };
+interface Result {
+  status: number;
+  body: unknown;
+}
 
 /**
  * Invitations and audit log of one mock space (ADR 0013), with the backend's rules: personal spaces are not shared,
@@ -82,7 +85,7 @@ export class MockInvitations {
   }
 
   private list(): Invitation[] {
-    return [...this.invitations].sort((a, b) => b.id - a.id).map(({ token: _token, ...dto }) => ({ ...dto, status: this.statusOf(dto), link: null }));
+    return [...this.invitations].sort((a, b) => b.id - a.id).map((i) => ({ ...dto(i), status: this.statusOf(i), link: null }));
   }
 
   private create(body: InvitationCreate, ctx: InvitationContext): Result {
@@ -116,8 +119,7 @@ export class MockInvitations {
     };
     this.invitations.push(invitation);
     this.record(ctx.actorName, 'INVITATION_CREATED', id, `Invitó a ${mask(email)} como ${ROLE_NAMES[body.role]}`);
-    const { token: _token, ...dto } = invitation;
-    return { status: 201, body: { ...dto, link: linkFor(token) } };
+    return { status: 201, body: { ...dto(invitation), link: linkFor(token) } };
   }
 
   private revoke(id: number, ctx: InvitationContext): Result {
@@ -178,6 +180,13 @@ export class MockInvitations {
     this.events.push({ id: this.nextEventId++, at: iso(-4), actor: { userId: 2, displayName: 'Ana Ejemplo' }, action: 'TRIP_DELETED', targetType: 'TRIP', targetId: 3, summary: 'Eliminó un viaje (#3)' });
     this.record(owner, 'INVITATION_CREATED', 203, 'Invitó a c***@example.com como Lector', now - 2 * DAY);
   }
+}
+
+/** The API shape: everything but the token (never returned, only its hash would be stored). */
+function dto(stored: Stored): Invitation {
+  const copy: Partial<Stored> = { ...stored };
+  delete copy.token;
+  return copy as Invitation;
 }
 
 export function mask(email: string): string {

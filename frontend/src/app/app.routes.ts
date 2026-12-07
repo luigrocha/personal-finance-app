@@ -79,6 +79,12 @@ const appRoutes: Routes = [
     title: $localize`:@@title.members:Miembros y permisos`,
     loadComponent: () => import('./features/members/members-page').then((m) => m.MembersPage),
   },
+  {
+    // The invitee is not a member yet: no permission guard, only the session (ADR 0013).
+    path: 'invitacion/:token',
+    title: $localize`:@@title.invitation:Invitación`,
+    loadComponent: () => import('./features/invitation/invitation-page').then((m) => m.InvitationPage),
+  },
 ];
 
 export const routes: Routes = [

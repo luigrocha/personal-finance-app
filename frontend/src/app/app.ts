@@ -1,11 +1,11 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { catchError, combineLatest, filter, from, map, of, startWith, switchMap } from 'rxjs';
 import { TransactionsApi } from './core/api/transactions.api';
 import { AuthService } from './core/auth/auth.service';
@@ -27,7 +27,6 @@ import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
   imports: [
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
     MatToolbarModule,
     NgTemplateOutlet,
     MatIconModule,
@@ -48,8 +47,11 @@ export class App {
   protected readonly permissions = inject(PermissionsService);
 
   constructor() {
-    // The active space must be known before any data request; pages wait for it (see SpaceService).
-    inject(SessionBootstrap).start();
+    // The active space must be known before any data request; pages wait for it (see SpaceService). Started in a task
+    // of its own, right after the shell's first render: two shorter main-thread tasks instead of one (Total Blocking
+    // Time); the route guards ask /me themselves if they run first.
+    const session = inject(SessionBootstrap);
+    setTimeout(() => session.start());
   }
 
   protected onSpaceChange(event: Event): void {
@@ -65,10 +67,19 @@ export class App {
 
   private readonly drawer = viewChild<ElementRef<HTMLDialogElement>>('drawer');
 
+  /** The drawer's links are rendered the first time it opens (phones only), not at startup. */
+  protected readonly drawerUsed = signal(false);
+
   /** Mobile menu: a modal <dialog> (focus trap, Esc and inert background come from the browser). */
   protected openDrawer(): void {
     const dialog = this.drawer()?.nativeElement;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog || dialog.open) return;
+    if (this.drawerUsed()) {
+      dialog.showModal();
+    } else {
+      this.drawerUsed.set(true);
+      afterNextRender(() => dialog.showModal(), { injector: this.injector });
+    }
   }
 
   protected closeDrawer(): void {
@@ -96,6 +107,18 @@ export class App {
     // Before the first navigation the router still says `/`: the address bar knows (a hydrated /login must start bare).
     { initialValue: this.router.navigated ? this.router.url : inject(Location).path() || '/' },
   );
+  /** The current path, without query or fragment. */
+  private readonly path = computed(() => this.url().split(/[?#]/)[0] || '/');
+
+  /**
+   * Active navigation entry (`/` only exactly, any other section with its sub-pages). A plain class binding instead
+   * of RouterLinkActive: two navigations of ~15 links each made it a visible part of the startup cost.
+   */
+  protected isActive(itemPath: string): boolean {
+    const path = this.path();
+    return itemPath === '/' ? path === '/' : path === itemPath || path.startsWith(`${itemPath}/`);
+  }
+
   /** /login is a full page, without navigation or toolbar. */
   protected readonly bare = computed(() => this.url().startsWith('/login'));
   private readonly injector = inject(Injector);

@@ -50,13 +50,17 @@
       <button mat-stroked-button type="button" (click)="overview.reload()" i18n="@@common.retry">Reintentar</button>
     </div>
   } @else if (ov(); as o) {
-    <section class="kpi-grid overview-kpis" aria-label="Indicadores de un mes normal" i18n-aria-label="@@dashboard.overviewKpis">
-      @for (k of overviewKpis(); track k.id) {
-        <app-kpi-card [label]="k.label" [icon]="k.icon" [value]="k.value" [secondary]="k.secondary" [tone]="k.tone" [attr.data-kpi]="k.id">
-          <div class="kpi-goal">{{ k.goal }}</div>
-        </app-kpi-card>
-      }
-    </section>
+    <!-- Prerendered demo: the KPI tiles are hydrated when seen, outside the startup task (their numbers are already in
+         the prerendered HTML). Client-rendered builds render them at once. -->
+    @defer (on immediate; hydrate on viewport) {
+      <section class="kpi-grid overview-kpis" aria-label="Indicadores de un mes normal" i18n-aria-label="@@dashboard.overviewKpis">
+        @for (k of overviewKpis(); track k.id) {
+          <app-kpi-card [label]="k.label" [icon]="k.icon" [value]="k.value" [secondary]="k.secondary" [tone]="k.tone" [attr.data-kpi]="k.id">
+            <div class="kpi-goal">{{ k.goal }}</div>
+          </app-kpi-card>
+        }
+      </section>
+    }
 
     <p class="card lead" data-testid="lead" [class.is-negative]="o.normalMonth.balance < 0">
       <mat-icon aria-hidden="true">{{ o.normalMonth.balance < 0 ? 'trending_down' : 'trending_up' }}</mat-icon>
@@ -75,7 +79,12 @@
         <p class="empty-state" role="alert" i18n="@@dashboard.projectionError">No se pudo calcular la proyección.</p>
       } @else if (proj(); as p) {
         <p class="proj-lead" [class.is-negative]="!!p.firstNegative" data-testid="projection-lead">{{ projectionText() }}</p>
-        <app-projection-chart [data]="p" [label]="projectionText()" data-testid="projection-chart" />
+        <!-- Its own chunk; in the prerendered demo hydrated (pointer tooltip, current data) when scrolled into view. -->
+        @defer (on immediate; hydrate on viewport) {
+          <app-projection-chart [data]="p" [label]="projectionText()" data-testid="projection-chart" />
+        } @placeholder {
+          <div class="chart-placeholder projection-chart-placeholder" aria-hidden="true"></div>
+        }
         @if (projectionEvents().length) {
           <ul class="proj-events" aria-label="Próximos movimientos" i18n-aria-label="@@dashboard.nextEvents">
             @for (e of projectionEvents(); track e.date + e.scheduledPaymentId) {

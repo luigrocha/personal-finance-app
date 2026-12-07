@@ -6,10 +6,17 @@
   <!-- Both navigations are always rendered and CSS picks one by width (no breakpoint in code): the prerendered demo
        page then matches every screen, and hydration keeps it as is. -->
   <dialog #drawer class="sidenav drawer" aria-label="Menú" i18n-aria-label="@@app.menu" tabindex="-1" (click)="onDrawerClick($event)" (keydown.escape)="closeDrawer()">
-    <ng-container [ngTemplateOutlet]="navTpl" />
+    <!-- Filled the first time it opens: a closed drawer costs nothing at startup. -->
+    @if (drawerUsed()) {
+      <ng-container [ngTemplateOutlet]="navTpl" />
+    }
   </dialog>
   <aside class="sidenav">
-    <ng-container [ngTemplateOutlet]="navTpl" />
+    <!-- Prerendered demo: hydrated when shown (never on phones, where it is hidden), not in the startup task.
+         Client-rendered builds render it at once ("on immediate"). -->
+    @defer (on immediate; hydrate on viewport) {
+      <ng-container [ngTemplateOutlet]="navTpl" />
+    }
   </aside>
 
   <div class="content">
@@ -72,28 +79,26 @@
       <router-outlet />
     </main>
 
-    <nav class="bottom-nav" aria-label="Navegación principal" i18n-aria-label="@@app.mainNav">
-      @for (item of primaryNav(); track item.path) {
-        <a
-          [routerLink]="item.path"
-          routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: item.path === '/' }"
-          ariaCurrentWhenActive="page"
-        >
-          <span class="icon-wrap">
-            <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
-            @if (item.reviewBadge && reviewCount() > 0) {
-              <span class="dot-badge" aria-hidden="true">{{ reviewCount() > 99 ? '99+' : reviewCount() }}</span>
-            }
-          </span>
-          <span>{{ item.label }}</span>
-        </a>
-      }
-      <button type="button" class="more" (click)="openDrawer()" data-testid="nav-more">
-        <span class="icon-wrap"><mat-icon aria-hidden="true">menu</mat-icon></span>
-        <span i18n="@@app.more">Más</span>
-      </button>
-    </nav>
+    <!-- Prerendered demo: hydrated once the page is idle (a tap before that is replayed), not in the startup task. -->
+    @defer (on immediate; hydrate on idle) {
+      <nav class="bottom-nav" aria-label="Navegación principal" i18n-aria-label="@@app.mainNav">
+        @for (item of primaryNav(); track item.path) {
+          <a [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.aria-current]="isActive(item.path) ? 'page' : null">
+            <span class="icon-wrap">
+              <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+              @if (item.reviewBadge && reviewCount() > 0) {
+                <span class="dot-badge" aria-hidden="true">{{ reviewCount() > 99 ? '99+' : reviewCount() }}</span>
+              }
+            </span>
+            <span>{{ item.label }}</span>
+          </a>
+        }
+        <button type="button" class="more" (click)="openDrawer()" data-testid="nav-more">
+          <span class="icon-wrap"><mat-icon aria-hidden="true">menu</mat-icon></span>
+          <span i18n="@@app.more">Más</span>
+        </button>
+      </nav>
+    }
   </div>
 </div>
 
@@ -112,9 +117,8 @@
         <a
           class="nav-item"
           [routerLink]="item.path"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: item.path === '/' }"
+          [class.active]="isActive(item.path)"
+          [attr.aria-current]="isActive(item.path) ? 'page' : null"
           (click)="closeDrawer()"
         >
           <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>

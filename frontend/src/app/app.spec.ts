@@ -46,6 +46,7 @@ describe('App shell', () => {
   async function start(spaces: Space[], pending = 0, permissions: MyPermissions = owner()) {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
+    await tick(); // the session starts in a task of its own
     expect(http.match((r) => r.url.includes('/transactions/'))).toHaveLength(0);
     http.expectOne('/api/me').flush(USER);
     await tick();
@@ -133,6 +134,23 @@ describe('App shell', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="nav-review-badge"]')).toBeNull();
   });
 
+  it('fills the drawer the first time it opens, and marks the current section', async () => {
+    const fixture = await start([TEST_SPACE]);
+    const el = fixture.nativeElement as HTMLElement;
+    const dialog = el.querySelector('dialog')!;
+    expect(dialog.querySelector('.side-nav')).toBeNull();
+    dialog.showModal ??= function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    el.querySelector<HTMLButtonElement>('.menu-btn')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(dialog.querySelectorAll('.side-nav a').length).toBeGreaterThan(5);
+    const current = Array.from(el.querySelectorAll('aside .side-nav a[aria-current="page"]')).map((a) => a.textContent?.trim());
+    expect(current).toHaveLength(1);
+    expect(current[0]).toContain('Resumen');
+  });
+
   it('shows the account button with the initials once logged in', async () => {
     const fixture = await start([TEST_SPACE]);
     const button = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="user-menu"]');
@@ -142,6 +160,7 @@ describe('App shell', () => {
   it('loads neither spaces nor the badge without a session', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
+    await tick(); // the session starts in a task of its own
     http.expectOne('/api/me').flush(null, { status: 401, statusText: 'Unauthorized' });
     await tick();
     fixture.detectChanges();
@@ -156,6 +175,7 @@ describe('App shell', () => {
     it('asks for the user, the spaces and the permissions of the last space in parallel', async () => {
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
+      await tick(); // the session starts in a task of its own
       // All three before any answer: one round trip instead of three.
       const me = http.expectOne('/api/me');
       const spaces = http.expectOne('/api/spaces');
@@ -180,6 +200,7 @@ describe('App shell', () => {
       localStorage.setItem('pf.space', '2');
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
+      await tick(); // the session starts in a task of its own
       http.expectOne('/api/spaces/2/me').flush(owner());
       http.expectOne('/api/spaces').flush([TEST_SPACE, SHARED]);
       http.expectOne('/api/me').flush(USER);
@@ -194,6 +215,7 @@ describe('App shell', () => {
     it('a 401 on the parallel requests neither redirects nor shows an error; the hint is forgotten', async () => {
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
+      await tick(); // the session starts in a task of its own
       http.expectOne('/api/spaces').flush(null, { status: 401, statusText: 'Unauthorized' });
       http.expectOne('/api/spaces/2/me').flush(null, { status: 401, statusText: 'Unauthorized' });
       http.expectOne('/api/me').flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -207,6 +229,7 @@ describe('App shell', () => {
     it('asks for the spaces again when the parallel request failed but the session is valid', async () => {
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
+      await tick(); // the session starts in a task of its own
       http.expectOne('/api/spaces').flush(null, { status: 503, statusText: 'Unavailable' });
       http.expectOne('/api/spaces/2/me').flush(null, { status: 503, statusText: 'Unavailable' });
       http.expectOne('/api/me').flush(USER);

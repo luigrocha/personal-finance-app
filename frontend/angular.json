@@ -121,7 +121,15 @@
                 }
               ],
               "server": "src/main.server.ts",
-              "outputMode": "static"
+              "outputMode": "static",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
             }
           },
           "defaultConfiguration": "production"

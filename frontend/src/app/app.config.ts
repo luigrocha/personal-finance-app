@@ -23,7 +23,13 @@ registerLocaleData(localeEs);
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes, withComponentInputBinding(), withViewTransitions(), withInMemoryScrolling({ scrollPositionRestoration: 'top' })),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      // No transition for the first navigation: nothing to animate from, and it costs a screen capture at startup.
+      withViewTransitions({ skipInitialTransition: true }),
+      withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+    ),
     provideHttpClient(
       withFetch(),
       // Same-origin requests: Angular copies the XSRF-TOKEN cookie into X-XSRF-TOKEN (Spring Security's names).

@@ -1,5 +1,5 @@
 import { EnvironmentProviders, Provider } from '@angular/core';
-import { provideClientHydration, withHttpTransferCacheOptions, withI18nSupport } from '@angular/platform-browser';
+import { provideClientHydration, withHttpTransferCacheOptions, withI18nSupport, withIncrementalHydration } from '@angular/platform-browser';
 import { readPersona } from '../app/core/demo/personas';
 
 /**
@@ -8,7 +8,9 @@ import { readPersona } from '../app/core/demo/personas';
  */
 export const HYDRATION_PROVIDERS: (Provider | EnvironmentProviders)[] = [
   // i18n: the templates use i18n blocks; without it Angular skips hydrating those components.
-  provideClientHydration(withI18nSupport(), withHttpTransferCacheOptions({})),
+  // Incremental hydration: `@defer (…; hydrate on …)` blocks stay as prerendered until their trigger, so their cost
+  // leaves the startup task (Total Blocking Time).
+  provideClientHydration(withI18nSupport(), withIncrementalHydration(), withHttpTransferCacheOptions({})),
 ];
 
 /** Attribute the prerender writes on `<app-root>`: the route it rendered (`/`, `/login`). */

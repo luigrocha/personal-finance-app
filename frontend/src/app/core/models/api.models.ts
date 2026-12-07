@@ -40,7 +40,19 @@ export type ImportableInstitution = (typeof IMPORTABLE_INSTITUTIONS)[number];
 export interface CurrentUser {
   id: number;
   name: string;
+  email: string | null;
+  /** Name to show (Google name, else `name`). */
+  displayName: string;
+  avatarUrl: string | null;
   baseCurrency: CurrencyCode;
+}
+
+/** `GET /auth/providers`: login methods the server offers. */
+export interface AuthProviders {
+  google: boolean;
+  devLogin: boolean;
+  /** No real login: every request is the demo user (demo build, or a backend in permit-all mode). */
+  demo: boolean;
 }
 
 export interface Account {

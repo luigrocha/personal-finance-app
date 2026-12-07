@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/auth/auth.guard';
 import { DashboardPage } from './features/dashboard/dashboard-page';
 
-export const routes: Routes = [
+/** Every app page; all of them need a session (see authGuard). */
+const appRoutes: Routes = [
   {
     path: '',
     pathMatch: 'full',
@@ -59,5 +61,14 @@ export const routes: Routes = [
     title: $localize`:@@title.rules:Reglas de categorías`,
     loadComponent: () => import('./features/rules/rules-page').then((m) => m.RulesPage),
   },
+];
+
+export const routes: Routes = [
+  {
+    path: 'login',
+    title: $localize`:@@title.login:Iniciar sesión`,
+    loadComponent: () => import('./features/login/login-page').then((m) => m.LoginPage),
+  },
+  { path: '', canActivateChild: [authGuard], children: appRoutes },
   { path: '**', redirectTo: '' },
 ];

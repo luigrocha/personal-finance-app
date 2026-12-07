@@ -7,8 +7,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { catchError, filter, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, filter, from, map, of, startWith, switchMap } from 'rxjs';
 import { TransactionsApi } from './core/api/transactions.api';
+import { AuthService } from './core/auth/auth.service';
+import { initials } from './core/auth/initials';
+import { UserMenu } from './core/auth/user-menu';
 import { environment } from '../environments/environment';
 import { LoadingService } from './core/services/loading.service';
 import { ShortcutReader } from './core/services/shortcuts';
@@ -26,6 +29,7 @@ import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
     MatIconModule,
     MatButtonModule,
     MatProgressBarModule,
+    UserMenu,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
@@ -63,11 +67,24 @@ export class App {
 
   private readonly transactionsApi = inject(TransactionsApi);
   private readonly router = inject(Router);
+  protected readonly auth = inject(AuthService);
+  protected readonly initials = initials;
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** /login is a full page, without navigation or toolbar. */
+  protected readonly bare = computed(() => this.url().startsWith('/login'));
   private readonly injector = inject(Injector);
   private readonly shortcuts = new ShortcutReader(NAV_ITEMS);
 
   /** "g" + letter navigates, "?" opens the list of shortcuts (dialog loaded on demand). */
   protected onKey(event: KeyboardEvent): void {
+    if (this.bare()) return;
     const action = this.shortcuts.read(event);
     if (!action) return;
     event.preventDefault();
@@ -91,11 +108,15 @@ export class App {
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
       startWith(null),
-      switchMap(() =>
-        this.transactionsApi.reviewCount().pipe(
-          map((r) => r.pending),
-          catchError(() => of(0)),
-        ),
+      // Only with a session: on /login (or before logging in) the API would answer 401.
+      switchMap(() => (this.router.url.startsWith('/login') ? of(null) : from(this.auth.check()))),
+      switchMap((user) =>
+        user
+          ? this.transactionsApi.reviewCount().pipe(
+              map((r) => r.pending),
+              catchError(() => of(0)),
+            )
+          : of(0),
       ),
     ),
     { initialValue: 0 },

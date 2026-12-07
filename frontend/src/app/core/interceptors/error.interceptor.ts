@@ -27,7 +27,8 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notifications = inject(NotificationService);
   return next(req).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse) {
+      // 401 is not an error to show: the auth interceptor sends the user to /login.
+      if (error instanceof HttpErrorResponse && error.status !== 401) {
         notifications.error(describeHttpError(error));
       }
       return throwError(() => error);

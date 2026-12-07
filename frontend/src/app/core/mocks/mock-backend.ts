@@ -167,6 +167,9 @@ export class MockBackend {
       switch (path) {
         case '/me':
           return ok(DEMO_USER);
+        case '/auth/providers':
+          // The demo has no real login: the demo user is always "logged in".
+          return ok({ google: false, devLogin: false, demo: true });
         case '/accounts':
           return ok(DEMO_ACCOUNTS);
         case '/statements':
@@ -206,6 +209,9 @@ export class MockBackend {
         case '/transactions/review/count':
           return ok({ pending: this.transactions.filter((t) => !t.reviewed).length });
       }
+    }
+    if (method === 'POST' && path === '/auth/logout') {
+      return { status: 204, body: null };
     }
     if (method === 'POST' && path === '/statements/import') {
       return this.importStatement(req.body);

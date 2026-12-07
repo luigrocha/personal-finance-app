@@ -1,3 +1,6 @@
+@if (bare()) {
+  <router-outlet />
+} @else {
 <!-- Plain layout + native <dialog> instead of mat-sidenav: smaller initial bundle, same focus trap and Esc. -->
 <div class="shell">
   @if (isHandset()) {
@@ -31,6 +34,20 @@
       >
         <mat-icon>{{ themeIcon() }}</mat-icon>
       </button>
+      @if (auth.user(); as user) {
+        <!-- MatMenu pulls in the CDK overlay: the real menu loads on the first click (or when the browser is idle). -->
+        @defer (on interaction; prefetch on idle) {
+          <app-user-menu [user]="user" [demo]="auth.isDemo()" [openOnInit]="true" />
+        } @placeholder {
+          <button type="button" class="avatar-btn" data-testid="user-menu" aria-label="Cuenta de usuario" i18n-aria-label="@@auth.accountMenu">
+            @if (user.avatarUrl; as src) {
+              <img [src]="src" alt="" referrerpolicy="no-referrer" width="32" height="32" />
+            } @else {
+              <span aria-hidden="true">{{ initials(user.displayName) }}</span>
+            }
+          </button>
+        }
+      }
     </mat-toolbar>
     @if (loading.isLoading()) {
       <mat-progress-bar mode="indeterminate" class="global-progress" />
@@ -66,6 +83,8 @@
     }
   </div>
 </div>
+
+}
 
 <ng-template #navTpl>
   <div class="brand">

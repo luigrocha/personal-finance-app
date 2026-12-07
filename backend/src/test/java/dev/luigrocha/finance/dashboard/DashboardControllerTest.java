@@ -143,7 +143,7 @@ class DashboardControllerTest {
         when(projectionService.project(90)).thenReturn(new Projection(d, 90, CurrencyCode.BRL, new BigDecimal("5.05"),
                 new BigDecimal("1000.00"), new BigDecimal("4300.00"), p, null, java.util.List.of(p),
                 java.util.List.of(new Projection.Event(d, 2L, "Phone", dev.luigrocha.finance.schedule.PaymentType.UTILITY,
-                        CurrencyCode.BRL, new BigDecimal("100.00"), new BigDecimal("-100.00"), true))));
+                        CurrencyCode.BRL, new BigDecimal("100.00"), new BigDecimal("-100.00"), true)), true));
 
         mvc.perform(get("/api/v1/spaces/1/dashboard/projection"))
                 .andExpect(status().isOk())

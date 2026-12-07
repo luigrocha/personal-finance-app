@@ -34,6 +34,7 @@ import {
   flowTotal,
   leadSentence,
 } from './overview-view';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService, inSpace } from '../../core/services/space.service';
 
 export type DashboardMode = 'normal' | 'month';
@@ -66,6 +67,9 @@ export class DashboardPage {
   private readonly api = inject(DashboardApi);
   private readonly activeSpace = inject(SpaceService);
   private readonly assetsApi = inject(AssetsApi);
+  private readonly permissions = inject(PermissionsService);
+  /** Net worth and asset values need ASSETS VIEW (ADR 0011): without it the section is hidden and not requested. */
+  readonly canSeeAssets = computed(() => this.permissions.canView('ASSETS'));
   private readonly theme = inject(ThemeService);
   private readonly paymentsApi = inject(ScheduledPaymentsApi);
   private readonly transactionsApi = inject(TransactionsApi);
@@ -104,7 +108,7 @@ export class DashboardPage {
   });
 
   readonly assets = rxResource({
-    params: () => inSpace(this.activeSpace.activeId(), this.mode() === 'normal' ? true : undefined),
+    params: () => inSpace(this.activeSpace.activeId(), this.mode() === 'normal' && this.canSeeAssets() ? true : undefined),
     stream: () => this.assetsApi.list(),
   });
 

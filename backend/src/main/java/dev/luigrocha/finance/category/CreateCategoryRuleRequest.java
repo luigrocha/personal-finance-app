@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record CreateCategoryRuleRequest(
-        @NotBlank @Size(max = 500) String pattern,
+        @NotBlank @Size(max = CategoryRulesEngine.MAX_PATTERN_LENGTH) String pattern,
         @NotNull Category category,
         @NotNull @Min(0) @Max(1000) Integer priority) {
 }

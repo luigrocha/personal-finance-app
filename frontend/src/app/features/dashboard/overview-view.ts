@@ -28,7 +28,7 @@ const decimalFmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const goodBad = (good: boolean): KpiTone => (good ? 'positive' : 'negative');
 const approxUsd = (brl: number, fx: number) => `≈ ${formatMoney(brlToUsd(brl, fx), 'USD')}`;
 
-/** The six KPI tiles of the "normal month" view. `onlineCap` = ONLINE_SHOPPING budget, if any. */
+/** The KPI tiles of the "normal month" view (six, or four without ASSETS VIEW). `onlineCap` = ONLINE_SHOPPING budget, if any. */
 /** Display order: the monthly balance and the reserve first, since they decide how safe the month is. */
 export const OVERVIEW_KPI_ORDER: OverviewKpi['id'][] = ['balance', 'reserveMonths', 'savingsRate', 'onlineShopping', 'futureInstallments', 'netWorth'];
 
@@ -74,7 +74,10 @@ export function buildOverviewKpis(o: DashboardOverview, onlineCap: number | null
       goal: $localize`:@@ov.goal.future:Meta: ${formatMoneyWhole(OVERVIEW_GOALS.futureInstallments)}:goal:`,
       tone: goodBad(k.futureInstallments <= OVERVIEW_GOALS.futureInstallments),
     },
-    {
+  ];
+  // Asset figures are null for members without ASSETS VIEW (ADR 0011): those tiles are left out.
+  if (k.reserveMonths !== null && k.liquidAssets !== null) {
+    list.push({
       id: 'reserveMonths',
       label: $localize`:@@ov.kpi.reserve:Meses de gasto que cubre la reserva`,
       icon: 'shield',
@@ -82,8 +85,10 @@ export function buildOverviewKpis(o: DashboardOverview, onlineCap: number | null
       secondary: $localize`:@@ov.kpi.liquid:Reserva líquida ${formatMoneyWhole(k.liquidAssets)}:liquid:`,
       goal: $localize`:@@ov.goal.reserve:Meta: ${OVERVIEW_GOALS.reserveMonths}:goal: meses`,
       tone: goodBad(k.reserveMonths >= OVERVIEW_GOALS.reserveMonths),
-    },
-    {
+    });
+  }
+  if (k.netWorth !== null) {
+    list.push({
       id: 'netWorth',
       label: $localize`:@@ov.kpi.netWorth:Patrimonio neto (R$)`,
       icon: 'account_balance_wallet',
@@ -91,9 +96,9 @@ export function buildOverviewKpis(o: DashboardOverview, onlineCap: number | null
       secondary: approxUsd(k.netWorth, fx),
       goal: $localize`:@@ov.goal.netWorth:Activos menos deudas`,
       tone: goodBad(k.netWorth >= 0),
-    },
-  ];
-  return OVERVIEW_KPI_ORDER.map((id) => list.find((kpi) => kpi.id === id)!);
+    });
+  }
+  return OVERVIEW_KPI_ORDER.flatMap((id) => list.filter((kpi) => kpi.id === id));
 }
 
 /** One-line verdict on the normal month. */

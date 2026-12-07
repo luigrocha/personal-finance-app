@@ -11,6 +11,8 @@ import { currentYearMonth, shiftYearMonth } from '../../shared/utils/format';
 import { ScheduledPayment } from '../../core/models';
 import { DashboardPage } from './dashboard-page';
 import { provideActiveSpace } from '../../../testing/space';
+import { TestPermissions } from '../../../testing/permissions';
+import { PermissionsService } from '../../core/permissions/permissions.service';
 
 const scheduled = (id: number, type: ScheduledPayment['type'], paid: boolean): ScheduledPayment => ({
   id,
@@ -172,6 +174,31 @@ describe('DashboardPage', () => {
     expect(el.querySelector('app-month-picker')).toBeNull();
   });
 
+  it('without ASSETS VIEW: no asset request, no net worth, a projection from zero (security review #3)', async () => {
+    // Start again with the permissions set before the first render.
+    fixture.destroy();
+    http.match(() => true);
+    (TestBed.inject(PermissionsService) as unknown as TestPermissions).setLevels({ ASSETS: 'NONE' }, 'EDITOR');
+    fixture = TestBed.createComponent(DashboardPage);
+    el = fixture.nativeElement;
+    fixture.detectChanges();
+    const o = anOverview();
+    http.expectOne(`/api/spaces/1/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
+    http.expectOne('/api/spaces/1/dashboard/overview?months=4').flush({ ...o, kpis: { ...o.kpis, netWorth: null, liquidAssets: null, reserveMonths: null } });
+    http.expectNone('/api/spaces/1/assets');
+    http.expectOne('/api/spaces/1/scheduled-payments').flush(SCHEDULED);
+    http.expectOne('/api/spaces/1/dashboard/projection?days=90').flush({ ...PROJECTION, startBalance: 0, includesAssets: false });
+    http.expectOne('/api/spaces/1/transactions/review/count').flush({ pending: 0 });
+    http.expectOne('/api/spaces/1/dashboard/trend?months=12').flush([]);
+    await fixture.whenStable();
+    await renderDeferred();
+    const kpis = Array.from(el.querySelectorAll<HTMLElement>('app-kpi-card[data-kpi]')).map((k) => k.dataset['kpi']);
+    expect(kpis).not.toContain('netWorth');
+    expect(kpis).not.toContain('reserveMonths');
+    expect(el.querySelector('[data-testid="net-worth"]')).toBeNull();
+    expect(el.querySelector('[data-testid="projection-no-assets"]')).not.toBeNull();
+  });
+
   it('renders month KPI cards with BRL and USD values in "Mes específico"', async () => {
     await flushInitial();
     await selectMode('month');
@@ -282,6 +309,7 @@ const PROJECTION: Projection = {
   currency: 'BRL',
   fxUsd: 5,
   startBalance: 1000,
+  includesAssets: true,
   endBalance: 4000,
   lowest: { date: '2026-12-06', balance: 800 },
   firstNegative: null,

@@ -1,6 +1,8 @@
 package dev.luigrocha.finance.common.config;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -18,8 +20,10 @@ import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
@@ -28,6 +32,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.session.DisableEncodeUrlFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -47,8 +52,12 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @EnableConfigurationProperties(AppProperties.class)
 public class SecurityConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
     public static final String LOGOUT_URL = "/api/v1/auth/logout";
     public static final String DEV_LOGIN_URL = "/api/v1/auth/dev-login";
+    /** OAuth2 error code of a Google login refused by the sign-up policy (security review #9). */
+    public static final String SIGN_UP_NOT_ALLOWED = "sign_up_not_allowed";
 
     private static final String[] PUBLIC_ENDPOINTS = {
         "/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
@@ -77,7 +86,11 @@ public class SecurityConfig {
                     .deleteCookies(sessionCookie));
 
         if (mode == SecurityMode.PERMIT_ALL) {
+            log.warn("app.security.mode=permit-all: NO LOGIN, every request acts as user {}. Only for a private "
+                    + "local setup; requests are limited to localhost (Host header) plus app.security.allowed-hosts {}",
+                    props.demoUserId(), props.security().allowedHosts());
             return http.csrf(csrf -> csrf.disable()) // no session, no cookies to protect
+                .addFilterBefore(new LocalHostOnlyFilter(props.security().allowedHosts()), DisableEncodeUrlFilter.class)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .build();
@@ -107,12 +120,25 @@ public class SecurityConfig {
                     .authorizedClientRepository(new NoTokenStorage())
                     .loginPage(frontend + "/login")
                     .successHandler(new SimpleUrlAuthenticationSuccessHandler(frontend + "/"))
-                    .failureHandler(new SimpleUrlAuthenticationFailureHandler(frontend + "/login?error=oauth"));
+                    .failureHandler(loginFailure(frontend));
                 // The user module's provisioner links the Google account to an app user (no dependency on it here).
                 oidcUserService.ifAvailable(service -> login.userInfoEndpoint(u -> u.oidcUserService(service)));
             });
         }
         return http.build();
+    }
+
+    /** {@code /login?error=not-allowed} for a refused sign-up, {@code /login?error=oauth} for anything else. */
+    public static AuthenticationFailureHandler loginFailure(String frontend) {
+        SimpleUrlAuthenticationFailureHandler other =
+                new SimpleUrlAuthenticationFailureHandler(frontend + "/login?error=oauth");
+        SimpleUrlAuthenticationFailureHandler notAllowed =
+                new SimpleUrlAuthenticationFailureHandler(frontend + "/login?error=not-allowed");
+        return (request, response, ex) -> {
+            boolean refused = ex instanceof OAuth2AuthenticationException oauth
+                    && SIGN_UP_NOT_ALLOWED.equals(oauth.getError().getErrorCode());
+            (refused ? notAllowed : other).onAuthenticationFailure(request, response, ex);
+        };
     }
 
     /**

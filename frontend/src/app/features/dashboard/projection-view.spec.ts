@@ -2,7 +2,7 @@ import { Projection } from '../../core/models';
 import { projectionSentence, upcomingEvents } from './projection-view';
 
 const P: Projection = {
-  start: '2026-12-06', days: 30, currency: 'BRL', fxUsd: 5, startBalance: 1000, endBalance: 2500,
+  start: '2026-12-06', days: 30, currency: 'BRL', fxUsd: 5, startBalance: 1000, endBalance: 2500, includesAssets: true,
   lowest: { date: '2026-12-10', balance: 300 }, firstNegative: null,
   points: [
     { date: '2026-12-06', balance: 1000 },

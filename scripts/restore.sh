@@ -19,6 +19,7 @@ file=${1:?usage: scripts/restore.sh <backup file> [--yes]}
 if [[ -f .env && -z "${DATABASE_URL:-}" ]]; then
   POSTGRES_USER=${POSTGRES_USER:-$(sed -n 's/^POSTGRES_USER=//p' .env | tail -n 1)}
   POSTGRES_DB=${POSTGRES_DB:-$(sed -n 's/^POSTGRES_DB=//p' .env | tail -n 1)}
+  APP_DB_USER=${APP_DB_USER:-$(sed -n 's/^APP_DB_USER=//p' .env | tail -n 1)}
 fi
 db_user=${POSTGRES_USER:-finance}
 db_name=${POSTGRES_DB:-finance}
@@ -41,6 +42,11 @@ if [[ "${2:-}" != "--yes" ]]; then
 fi
 
 restore_args=(--clean --if-exists --no-owner --no-privileges --single-transaction --exit-on-error)
+# The compose superuser restores the objects as the application role (README "Database role"), so the backend
+# still owns them afterwards and Row-Level Security keeps applying.
+if [[ -z "${DATABASE_URL:-}" && -n "${APP_DB_USER:-}" ]]; then
+  restore_args+=(--role="$APP_DB_USER")
+fi
 if [[ -n "${DATABASE_URL:-}" ]]; then
   decrypt | pg_restore "${restore_args[@]}" --dbname="$DATABASE_URL"
 else

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.annotation.Validated;
@@ -39,14 +40,30 @@ public record AppProperties(
     }
 
     /**
-     * @param mode    authentication mode
-     * @param google  OAuth client of the Google login, from {@code GOOGLE_CLIENT_ID} / {@code GOOGLE_CLIENT_SECRET}
+     * @param mode          authentication mode
+     * @param google        OAuth client of the Google login, from {@code GOOGLE_CLIENT_ID} / {@code GOOGLE_CLIENT_SECRET}
+     * @param allowedHosts  {@code permit-all} only: Host names accepted besides {@code localhost}, {@code 127.0.0.1}
+     *                      and {@code [::1]} (DNS rebinding guard, security review #12)
+     * @param allowedEmails who may sign up: emails or {@code @domain} entries; empty = anyone (security review #9)
      */
-    public record Security(@DefaultValue("oauth") SecurityMode mode, @DefaultValue Google google) {
+    public record Security(@DefaultValue("oauth") SecurityMode mode, @DefaultValue Google google,
+                           @DefaultValue List<String> allowedHosts, @DefaultValue List<String> allowedEmails) {
 
+        @ConstructorBinding
         public Security {
             mode = mode == null ? SecurityMode.OAUTH : mode;
             google = google == null ? new Google(null, null) : google;
+            allowedHosts = clean(allowedHosts);
+            allowedEmails = clean(allowedEmails);
+        }
+
+        public Security(SecurityMode mode, Google google) {
+            this(mode, google, List.of(), List.of());
+        }
+
+        private static List<String> clean(List<String> values) {
+            return values == null ? List.of()
+                    : values.stream().filter(StringUtils::hasText).map(String::trim).toList();
         }
 
         /** Google login is offered when the mode authenticates and a client is configured. */

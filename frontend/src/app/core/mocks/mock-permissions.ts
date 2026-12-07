@@ -26,7 +26,7 @@ export function requirementOf(method: string, path: string): Requirement | undef
     case 'accounts':
       return read ? req('VIEW', ...ALL_DATA) : req('EDIT', 'ACCOUNTS');
     case 'assets':
-      return read ? req('VIEW', 'ASSETS', 'PAYMENTS', 'DASHBOARD') : req('EDIT', 'ASSETS');
+      return req(read ? 'VIEW' : 'EDIT', 'ASSETS');
     case 'goals':
       return read ? req('VIEW', 'ASSETS') : req('EDIT', 'ASSETS');
     case 'budgets':

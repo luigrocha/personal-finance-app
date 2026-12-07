@@ -1,6 +1,7 @@
 package dev.luigrocha.finance.invitation;
 
 import java.time.Instant;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,6 +22,12 @@ interface InvitationRepository extends JpaRepository<Invitation, Long> {
      * It is a 256-bit secret that names exactly one invitation of one space; everything after works on that space.
      */
     Optional<Invitation> findByTokenHash(String tokenHash);
+
+    /**
+     * Also unscoped by design (ADR 0013): at sign-up the person is in no space yet. Only answers yes/no for one
+     * verified email, so the allow-list lets invited people in without revealing anything about any space.
+     */
+    boolean existsByEmailAndStatusAndExpiresAtAfter(String email, InvitationStatus status, Instant now);
 
     /**
      * Single use, race-safe: only one concurrent caller turns PENDING into ACCEPTED (the row lock serialises them

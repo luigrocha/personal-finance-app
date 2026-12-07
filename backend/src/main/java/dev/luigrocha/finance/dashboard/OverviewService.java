@@ -86,12 +86,18 @@ public class OverviewService {
         Map<Category, BigDecimal> categoryAvg = categoryAverages(billed, fixed, months);
         CutBack cutBack = cutBack(categoryAvg, balance);
 
-        List<Asset> owned = assets.currentSpaceAssets();
-        BigDecimal netWorth = sum(owned.stream().map(a -> data.fx().toBase(a.getValue(), a.getCurrency())).toList());
-        BigDecimal liquidAssets = sum(owned.stream().filter(a -> a.getLiquidity() == Liquidity.HIGH)
-                .map(a -> data.fx().toBase(a.getValue(), a.getCurrency())).toList());
-        BigDecimal reserveMonths = expenses.signum() == 0
-                ? zero() : liquidAssets.divide(expenses, 2, RoundingMode.HALF_UP);
+        // Asset figures only for members who may see the assets (ADR 0011, security review #3): null otherwise.
+        BigDecimal netWorth = null;
+        BigDecimal liquidAssets = null;
+        BigDecimal reserveMonths = null;
+        if (data.canSeeAssets()) {
+            List<Asset> owned = assets.currentSpaceAssets();
+            netWorth = sum(owned.stream().map(a -> data.fx().toBase(a.getValue(), a.getCurrency())).toList());
+            liquidAssets = sum(owned.stream().filter(a -> a.getLiquidity() == Liquidity.HIGH)
+                    .map(a -> data.fx().toBase(a.getValue(), a.getCurrency())).toList());
+            reserveMonths = expenses.signum() == 0
+                    ? zero() : liquidAssets.divide(expenses, 2, RoundingMode.HALF_UP);
+        }
         Kpis kpis = new Kpis(categoryAvg.getOrDefault(Category.ONLINE_SHOPPING, zero()),
                 data.futureInstallments(accountIds), netWorth, liquidAssets, reserveMonths);
 

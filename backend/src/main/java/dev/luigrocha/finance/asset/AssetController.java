@@ -3,8 +3,6 @@ package dev.luigrocha.finance.asset;
 import static dev.luigrocha.finance.space.AccessLevel.EDIT;
 import static dev.luigrocha.finance.space.AccessLevel.VIEW;
 import static dev.luigrocha.finance.space.Section.ASSETS;
-import static dev.luigrocha.finance.space.Section.DASHBOARD;
-import static dev.luigrocha.finance.space.Section.PAYMENTS;
 
 import dev.luigrocha.finance.space.RequiresPermission;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,8 +30,9 @@ public class AssetController {
         this.service = service;
     }
 
+    /** Values and net worth: only with {@code ASSETS >= VIEW} (ADR 0011; no supporting read, security review #3). */
     @GetMapping
-    @RequiresPermission(section = {ASSETS, PAYMENTS, DASHBOARD}, level = VIEW)
+    @RequiresPermission(section = ASSETS, level = VIEW)
     public List<AssetDto> list() {
         return service.list();
     }

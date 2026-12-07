@@ -4,13 +4,16 @@ import dev.luigrocha.finance.asset.Asset;
 import dev.luigrocha.finance.asset.AssetService;
 import dev.luigrocha.finance.asset.AssetType;
 import dev.luigrocha.finance.common.error.ConflictException;
+import dev.luigrocha.finance.common.error.ForbiddenException;
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
 import dev.luigrocha.finance.schedule.ScheduledPaymentDeleted;
 import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
+import dev.luigrocha.finance.space.AccessLevel;
 import dev.luigrocha.finance.space.CurrentSpace;
+import dev.luigrocha.finance.space.Section;
 import dev.luigrocha.finance.space.SpaceDeleting;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
@@ -95,6 +98,7 @@ public class PaymentRecordService {
 
         BigDecimal delta = null;
         if (r.fromAssetId() != null) {
+            requireAssetsEdit("Paying from an asset changes its value");
             Asset asset = assets.require(r.fromAssetId());
             if (asset.getType() != AssetType.DEBT) {
                 BigDecimal converted = fx.convert(amount, payment.getCurrency(), asset.getCurrency());
@@ -122,6 +126,9 @@ public class PaymentRecordService {
         PaymentRecord record = repository.findByIdAndSpaceId(id, spaceId)
                 .filter(r -> !hiddenScheduledPayments(scheduledById(spaceId)).contains(r.getScheduledPaymentId()))
                 .orElseThrow(() -> new NotFoundException("Payment record", id));
+        if (record.getAssetDelta() != null) {
+            requireAssetsEdit("Deleting this record gives the amount back to its asset");
+        }
         undo(record);
         repository.flush();
         events.publishEvent(new PaymentRegisterChanged(spaceId));
@@ -137,6 +144,9 @@ public class PaymentRecordService {
                 event.scheduledPaymentId());
         if (records.isEmpty()) {
             return;
+        }
+        if (records.stream().anyMatch(r -> r.getAssetDelta() != null)) {
+            requireAssetsEdit("Its payment records changed an asset; deleting it gives the amounts back");
         }
         records.forEach(this::undo);
         repository.flush();
@@ -211,15 +221,34 @@ public class PaymentRecordService {
         return PaymentRecordDto.from(r, p != null ? p.getName() : null);
     }
 
+    /**
+     * Moving money in or out of an asset is an asset write: {@code PAYMENTS EDIT} (checked by the handler) is not
+     * enough, the member also needs {@code ASSETS EDIT} (ADR 0011, security review #4). Depends on the request body,
+     * so it is checked here rather than by an annotation.
+     */
+    private void requireAssetsEdit(String why) {
+        if (!currentSpace.allows(Section.ASSETS, AccessLevel.EDIT)) {
+            throw new ForbiddenException(why + ": that needs edit access to Patrimonio (ASSETS EDIT)");
+        }
+    }
+
     private static ConflictException alreadyPaid(ScheduledPayment payment, YearMonth period) {
         return new ConflictException("Scheduled payment " + payment.getId() + " is already marked as paid for "
                 + period);
     }
 
+    /**
+     * One text cell (the payment's name; dates, enums and amounts are written as they are, so numbers stay numeric).
+     * A cell starting with {@code = + - @}, tab or CR would run as a formula in Excel or Sheets (CSV injection,
+     * security review #10): it gets a leading {@code '}. Then the usual RFC 4180 quoting.
+     */
     static String escape(String value) {
-        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
-            return '"' + value.replace("\"", "\"\"") + '"';
+        String cell = !value.isEmpty() && FORMULA_START.indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
+        if (cell.contains(",") || cell.contains("\"") || cell.contains("\n") || cell.contains("\r")) {
+            return '"' + cell.replace("\"", "\"\"") + '"';
         }
-        return value;
+        return cell;
     }
+
+    private static final String FORMULA_START = "=+-@\t\r";
 }

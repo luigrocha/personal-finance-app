@@ -202,26 +202,50 @@ Requirements: Docker with Compose v2.
 ```bash
 git clone https://github.com/luigrocha/personal-finance-app.git
 cd personal-finance-app
-cp .env.example .env          # set POSTGRES_PASSWORD, GOOGLE_CLIENT_ID/SECRET, APP_OWNER_EMAIL
+cp .env.example .env          # set POSTGRES_PASSWORD, APP_DB_PASSWORD (openssl rand -base64 32),
+                              # GOOGLE_CLIENT_ID/SECRET, APP_OWNER_EMAIL
 docker compose up --build     # or: make up
 ```
 
 The stack requires a login with Google (see [Login with Google](#login-with-google)). For a private,
 single-user setup without login use `docker compose -f docker-compose.yml -f docker-compose.local.yml up`
-(`APP_SECURITY_MODE=permit-all`, ports bound to 127.0.0.1).
+(`APP_SECURITY_MODE=permit-all`, ports bound to 127.0.0.1; `scripts/local-up.sh` creates the `.env` with random
+passwords and starts it).
 
 | Service | URL |
 |---------|-----|
 | Web app (PWA) | http://localhost:8081 |
-| REST API | http://localhost:8080/api/v1 |
-| Swagger UI | http://localhost:8080/swagger-ui.html |
+| REST API | http://localhost:8081/api/v1 (through nginx; the backend port is not published) |
+| Swagger UI | `./mvnw spring-boot:run` (dev profile): http://localhost:8080/swagger-ui.html |
 
-Then import one of the [synthetic sample statements](samples/) from the *Import* screen, or:
+Then import one of the [synthetic sample statements](samples/) from the *Import* screen, or, with the local
+(no login) setup:
 
 ```bash
 curl -F file=@samples/nubank-example.pdf -F institution=NUBANK -F accountId=2 \
      http://localhost:8080/api/v1/spaces/1/statements/import
 ```
+
+### Database role
+
+The backend connects as `APP_DB_USER` (`finance_app`), a regular role that owns the database, so PostgreSQL
+Row-Level Security applies to it; `POSTGRES_USER` stays the superuser for administration and backups. On a new
+data volume `scripts/db/10-app-role.sh` creates the role on the first start (`docker-compose.yml` mounts it in
+`/docker-entrypoint-initdb.d`). Compose refuses to start when `APP_DB_USER` is set without `APP_DB_PASSWORD`.
+
+An `.env` from before 2026-12-07 has neither variable: the stack keeps working as before, connected as the
+superuser (RLS inert; the backend logs a warning). To switch an **existing volume** to the role, once:
+
+```bash
+docker compose stop backend
+# add to .env:  APP_DB_USER=finance_app  and  APP_DB_PASSWORD=<openssl rand -base64 32>
+docker compose up -d db          # recreates the db container with the new variables (the volume is kept)
+docker compose exec db sh /docker-entrypoint-initdb.d/10-app-role.sh   # creates the role, hands over ownership
+docker compose up -d             # the backend now connects as finance_app
+```
+
+The script is idempotent (running it again only resets the password). Take a backup first
+(`scripts/backup.sh`, which keeps using the superuser).
 
 ### Local development
 
@@ -284,11 +308,19 @@ npx ng serve --configuration mock
 - **Spaces**: every data route is `/api/v1/spaces/{spaceId}/…`, membership checked on each request,
   non-members get 404; ArchUnit fails the build if a query forgets its space ([ADR 0010](docs/adr/0010-spaces-tenancy.md)).
 - **Row-Level Security** in PostgreSQL as a second check: a space-scoped request only sees its space's rows
-  even if a query forgets the filter. Needs a non-superuser database role to be active
-  ([ADR 0012](docs/adr/0012-security-hardening.md)).
+  even if a query forgets the filter. Docker Compose connects the backend as the non-superuser owner role
+  `finance_app`, so it is active by default ([Database role](#database-role),
+  [ADR 0012](docs/adr/0012-security-hardening.md)).
 - **Headers**: strict Content-Security-Policy for the SPA (verified in headless Chrome by `npm run check:csp`),
   HSTS over HTTPS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, no framing.
-- **Rate limiting**: 20 requests/min per IP on the login endpoints, 300/min on the API (`429` + `Retry-After`).
+- **Rate limiting**: 20 requests/min per IP on the login endpoints, 300/min on the API (`429` + `Retry-After`),
+  chosen on the decoded path; `X-Forwarded-*` is honoured only from trusted proxies (`APP_TRUSTED_PROXIES`).
+- **Exposure**: Compose publishes only nginx; the database and the API are internal. The no-login `permit-all`
+  mode only answers `Host: localhost` (DNS rebinding), and a jar started without a profile requires login.
+- **Sign-up**: optional allow-list `APP_SECURITY_ALLOWED_EMAILS` (emails and `@domains`); empty = any Google
+  account.
+- **Data hygiene**: the service worker caches no API response (cleared on logout / 401); category rules run on
+  RE2/J (no ReDoS); CSV exports neutralize spreadsheet formulas.
 - **Sessions**: new id on login, 30-day inactivity timeout and 30-day absolute lifetime, logout deletes the
   session server side.
 - **Backups**: encrypted with age or openssl, see below.

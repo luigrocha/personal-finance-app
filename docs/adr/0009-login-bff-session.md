@@ -61,5 +61,5 @@ Two common designs for an Angular SPA + Spring API:
 - Every state-changing request needs the CSRF header; the Angular HTTP client adds it.
 - A Google OAuth client must be created per environment, with the redirect URI
   `<origin>/login/oauth2/code/google` (see the README). Behind nginx the backend builds that URI from
-  `X-Forwarded-Host/Proto` (`server.forward-headers-strategy=framework`), so the backend port must not be
-  reachable from untrusted networks.
+  `X-Forwarded-Host/Proto`, honoured only from the proxies listed in `app.trusted-proxies`
+  (`TrustedForwardedHeaderFilter`, ADR 0012); the backend port is still best kept off untrusted networks.

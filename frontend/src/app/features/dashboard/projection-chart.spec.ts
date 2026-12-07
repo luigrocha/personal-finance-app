@@ -4,7 +4,7 @@ import { Projection } from '../../core/models';
 import { ProjectionChart } from './projection-chart';
 
 const P: Projection = {
-  start: '2026-12-06', days: 3, currency: 'BRL', fxUsd: 5, startBalance: 1000, endBalance: 2500,
+  start: '2026-12-06', days: 3, currency: 'BRL', fxUsd: 5, startBalance: 1000, endBalance: 2500, includesAssets: true,
   lowest: { date: '2026-12-07', balance: -300 }, firstNegative: '2026-12-07',
   points: [
     { date: '2026-12-06', balance: 1000 },

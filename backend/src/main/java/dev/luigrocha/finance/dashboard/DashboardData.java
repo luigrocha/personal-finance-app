@@ -14,7 +14,9 @@ import dev.luigrocha.finance.statement.StatementQueries;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
 import dev.luigrocha.finance.transaction.TransactionQueries;
+import dev.luigrocha.finance.space.AccessLevel;
 import dev.luigrocha.finance.space.CurrentSpace;
+import dev.luigrocha.finance.space.Section;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.YearMonth;
@@ -133,6 +135,11 @@ class DashboardData {
 
     List<ScheduledPayment> incomes() {
         return scheduledPayments.forSpace(currentSpace.id(), PaymentType.INCOME).stream().filter(this::visible).toList();
+    }
+
+    /** Net worth and liquid assets are shown only to members with {@code ASSETS >= VIEW} (ADR 0011). */
+    boolean canSeeAssets() {
+        return currentSpace.allows(Section.ASSETS, AccessLevel.VIEW);
     }
 
     /** A scheduled payment charged to an account the member cannot see does not count (ADR 0011). */

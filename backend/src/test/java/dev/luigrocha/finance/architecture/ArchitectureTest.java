@@ -102,6 +102,7 @@ class ArchitectureTest {
      */
     private static final Set<String> UNSCOPED_BY_DESIGN = Set.of(
             ROOT + ".invitation.InvitationRepository.findByTokenHash",
+            ROOT + ".invitation.InvitationRepository.existsByEmailAndStatusAndExpiresAtAfter",
             ROOT + ".invitation.InvitationController");
 
     /**

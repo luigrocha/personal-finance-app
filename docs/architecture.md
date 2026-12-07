@@ -230,7 +230,7 @@ sequenceDiagram
 |---|---|---|
 | `oauth` (default) | production | Google login, session + CSRF, `/api/**` → 401 without session. Needs `GOOGLE_CLIENT_ID/SECRET` |
 | `dev-login` | local dev, E2E against the real backend | as `oauth` + `POST /api/v1/auth/dev-login {email}`; startup fails with profile `prod` or `app.environment=prod` |
-| `permit-all` | tests, the private local setup, `dev` profile default | no login, every request is the demo user |
+| `permit-all` | tests, the private local setup, `dev` profile default | no login, every request is the demo user; only `Host` localhost (DNS rebinding guard) |
 
 - `common.config.SecurityConfig` builds the filter chain; it does not know the `user` module: the
   provisioner is plugged in as an `OAuth2UserService<OidcUserRequest, OidcUser>` bean.
@@ -249,7 +249,7 @@ Layers that limit the damage of a bug or an attack ([ADR 0012](adr/0012-security
 ```mermaid
 flowchart LR
   B[Browser] -->|CSP, HSTS, nosniff…<br/>security-headers.inc| N[nginx]
-  N -->|X-Forwarded-For = $remote_addr| F1[ForwardedHeaderFilter]
+  N -->|X-Forwarded-For = $remote_addr| F1[TrustedForwardedHeaderFilter]
   subgraph Spring Boot
     F1 --> RL[RateLimitFilter<br/>429 + Retry-After] --> SR[Spring Session JDBC] --> MA[SessionMaxAgeFilter] --> SEC[Spring Security<br/>headers, CSRF, auth] --> I[SpaceAccessInterceptor<br/>membership]
     I --> S[Services → repositories]
@@ -273,6 +273,13 @@ flowchart LR
 | `APP_RATE_LIMIT_AUTH` / `APP_RATE_LIMIT_API` | `app.rate-limit.auth.requests` / `.api.requests` (per minute) | `20` / `300` |
 | `SESSION_MAX_AGE` | `app.security.session.max-age` | `30d` |
 | `APP_RLS_ENABLED` | `app.security.rls.enabled` | `true` |
+| `APP_SECURITY_ALLOWED_HOSTS` | `app.security.allowed-hosts` | empty: `permit-all` only answers `Host` localhost / 127.0.0.1 / [::1] |
+| `APP_SECURITY_ALLOWED_EMAILS` | `app.security.allowed-emails` | empty: anyone may sign up; else emails and `@domains` (`user.SignUpPolicy`) |
+| `SWAGGER_ENABLED` | `springdoc.*.enabled` | `false`; `true` in the `dev` profile |
+| `APP_DB_USER` / `APP_DB_PASSWORD` | Compose only: the backend's database role | `finance_app`, see README "Database role" |
+
+The findings of the security review of 2026-12-07 and their fixes are listed in
+[ADR 0012](adr/0012-security-hardening.md#security-review-2026-12-07).
 
 ### Running the login locally
 
@@ -295,10 +302,11 @@ flowchart LR
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | `app.security.google.*` | empty |
 | `APP_OWNER_EMAIL` | `app.bootstrap.owner-email` | empty (no linking) |
 | `APP_FRONTEND_URL` | `app.frontend-url` | `http://localhost:4200` |
+| `APP_CORS_ALLOWED_ORIGINS` | `app.cors.allowed-origins` | `app.frontend-url` |
 | `APP_ENVIRONMENT` | `app.environment` | `local`; `prod` in the `prod` profile |
 | `SESSION_TIMEOUT` | `spring.session.timeout` | `30d` |
 | `SESSION_COOKIE_SECURE` | `server.servlet.session.cookie.secure` | `true`; `false` in the `dev` profile |
-| `FORWARD_HEADERS_STRATEGY` | `server.forward-headers-strategy` | `framework` (trust `X-Forwarded-*` from nginx) |
+| `APP_TRUSTED_PROXIES` | `app.trusted-proxies` | loopback + private ranges: `Forwarded`/`X-Forwarded-*` honoured only from these (nginx) |
 
 ## Domain model
 

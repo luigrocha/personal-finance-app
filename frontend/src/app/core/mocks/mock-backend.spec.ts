@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Account, Asset, Member, CategoryRule, Space, DashboardOverview, RecurringReport, Trip, TripExpense, Goal, Projection, MonthSummary, PaymentRecord, ProblemDetail, ScheduledPayment, Transaction, TrendPoint } from '../models';
-import { MockBackend } from './mock-backend';
+import { MockBackend, csvCell } from './mock-backend';
 
 describe('MockBackend', () => {
   let backend: MockBackend;
@@ -84,7 +84,7 @@ describe('MockBackend', () => {
       expect(i.savings).toBeCloseTo(i.avgSpent - i.limit, 2);
     }
     expect(o.cutBack.balanceWithCaps).toBeCloseTo(o.normalMonth.balance + o.cutBack.totalSavings, 1);
-    expect(o.kpis.reserveMonths).toBeCloseTo(o.kpis.liquidAssets / o.normalMonth.expenses, 2);
+    expect(o.kpis.reserveMonths).toBeCloseTo(o.kpis.liquidAssets! / o.normalMonth.expenses, 2);
     expect((get('/spaces/1/dashboard/overview', { months: '12' }).body as DashboardOverview).period.months).toBe(12);
   });
 
@@ -98,7 +98,7 @@ describe('MockBackend', () => {
     });
     expect(created.status).toBe(201);
     const id = (created.body as Asset).id;
-    expect((get('/spaces/1/dashboard/overview').body as DashboardOverview).kpis.netWorth).toBeCloseTo(before + 1000, 2);
+    expect((get('/spaces/1/dashboard/overview').body as DashboardOverview).kpis.netWorth).toBeCloseTo(before! + 1000, 2);
     const updated = backend.handle({ method: 'PUT', path: `/spaces/1/assets/${id}`, params: {}, body: { name: 'Demo 2', type: 'CASH', currency: 'BRL', value: 10, liquidity: 'HIGH' } });
     expect((updated.body as Asset).name).toBe('Demo 2');
     expect(backend.handle({ method: 'DELETE', path: `/spaces/1/assets/${id}`, params: {}, body: null }).status).toBe(204);
@@ -158,6 +158,13 @@ describe('MockBackend', () => {
     expect(lines).toContain('2026-11,2026-11-28,Freelance Demo (Ecuador),INCOME,250.00,USD');
     const dates = lines.slice(1).map((l) => l.split(',')[1]);
     expect([...dates].sort().reverse()).toEqual(dates);
+  });
+
+  it('neutralizes spreadsheet formulas in CSV text cells, like the backend', () => {
+    expect(csvCell('=HYPERLINK("https://x.example")')).toBe(`"'=HYPERLINK(""https://x.example"")"`);
+    expect(['+1', '-1', '@A', '\tT'].map(csvCell)).toEqual(["'+1", "'-1", "'@A", "'\tT"]);
+    expect(csvCell('Luz, agua')).toBe('"Luz, agua"');
+    expect(csvCell('Arriendo')).toBe('Arriendo');
   });
 
   it('returns 404 for unknown routes', () => {
@@ -357,6 +364,25 @@ describe('MockBackend', () => {
 
       backend.actAs(2, null);
       expect(get('/spaces/2/me').body).toMatchObject({ role: 'OWNER' });
+    });
+
+    it('hides asset figures without ASSETS VIEW and needs ASSETS EDIT to pay from an asset (security review #3, #4)', () => {
+      const asset = (get('/spaces/2/assets').body as Asset[]).find((a) => a.type !== 'DEBT')!;
+      const payment = (get('/spaces/2/scheduled-payments').body as ScheduledPayment[])[0];
+      backend.actAs(2, 23); // Bruno: VIEWER with PAYMENTS = EDIT, ASSETS = VIEW
+      expect(send('POST', `/spaces/2/scheduled-payments/${payment.id}/pay`, { period: '2031-01', fromAssetId: asset.id }).status).toBe(403);
+      expect(send('POST', `/spaces/2/scheduled-payments/${payment.id}/pay`, { period: '2031-01' }).status).toBe(201);
+      expect((get('/spaces/2/assets').body as Asset[]).find((a) => a.id === asset.id)!.value).toBe(asset.value);
+
+      backend.actAs(2, null);
+      expect(send('PATCH', '/spaces/2/members/23', { overrides: { PAYMENTS: 'EDIT', ASSETS: 'NONE' } }).status).toBe(200);
+      backend.actAs(2, 23);
+      expect(get('/spaces/2/assets').status).toBe(403);
+      const kpis = (get('/spaces/2/dashboard/overview').body as DashboardOverview).kpis;
+      expect([kpis.netWorth, kpis.liquidAssets, kpis.reserveMonths]).toEqual([null, null, null]);
+      const projection = get('/spaces/2/dashboard/projection').body as Projection;
+      expect(projection.includesAssets).toBe(false);
+      expect(projection.startBalance).toBe(0);
     });
 
     it('a member who leaves no longer sees the space', () => {

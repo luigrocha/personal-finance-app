@@ -12,7 +12,9 @@ import dev.luigrocha.finance.payment.PaymentRecordQueries;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
 import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
+import dev.luigrocha.finance.space.AccessLevel;
 import dev.luigrocha.finance.space.CurrentSpace;
+import dev.luigrocha.finance.space.Section;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -87,7 +89,10 @@ public class ProjectionService {
         events.sort(Comparator.comparing(Event::date).thenComparing(e -> e.amountBase().signum() < 0)
                 .thenComparing(Event::name));
 
-        BigDecimal start = assets.currentSpaceAssets().stream()
+        // Without ASSETS >= VIEW the liquid assets stay hidden (ADR 0011, security review #3): the projection then
+        // starts from zero and shows only the scheduled flows.
+        boolean includesAssets = currentSpace.allows(Section.ASSETS, AccessLevel.VIEW);
+        BigDecimal start = !includesAssets ? BigDecimal.ZERO.setScale(2) : assets.currentSpaceAssets().stream()
                 .filter(a -> a.getLiquidity() == Liquidity.HIGH)
                 .map(a -> fx.toBase(a.getValue(), a.getCurrency()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2);
@@ -111,6 +116,6 @@ public class ProjectionService {
             }
         }
         return new Projection(today, days, CurrencyCode.BRL, fx.usdRate(), start, balance, lowest, firstNegative,
-                points, events);
+                points, events, includesAssets);
     }
 }

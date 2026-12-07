@@ -84,3 +84,9 @@ its parent) `invitation_account`. The invitee endpoints run with `app.space_id` 
 - The audit log is per space and append-only in the API; it is not a security log of logins (out of scope).
 - Demo build: the mock backend has an invented pending invitation (`/invitacion/demo-token`), an expired one and
   invented history; accepting there only marks the invitation used.
+
+## Invitations and the sign-up allow-list
+
+When `app.security.allowed-emails` restricts sign-ups (security review #9), `InvitedEmailSignUpPolicy` still lets in a
+person whose **verified** email has a pending, unexpired invitation: being invited by a member is the permission.
+The lookup only answers yes/no for that email and is an explicit ArchUnit exception to the space-scoping rule.

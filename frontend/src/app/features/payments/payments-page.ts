@@ -70,7 +70,15 @@ export class PaymentsPage {
 
   readonly payments = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.list(), defaultValue: [] as ScheduledPayment[] });
   readonly accounts = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
-  readonly assets = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.assetsApi.list(), defaultValue: [] as Asset[] });
+  /**
+   * Assets for "pay from an asset": only loaded with ASSETS EDIT, which the backend requires to move money in or out
+   * of an asset (ADR 0011, security review #3/#4). Without it the dialog has no asset selector.
+   */
+  readonly assets = rxResource({
+    params: () => inSpace(this.activeSpace.activeId(), this.permissions.canEdit('ASSETS') ? true : undefined),
+    stream: () => this.assetsApi.list(),
+    defaultValue: [] as Asset[],
+  });
 
   /** Month whose paid / pending status is shown (`YYYY-MM`), current month by default. */
   readonly month = signal(currentYearMonth());

@@ -9,6 +9,7 @@ import { authGuard } from './auth.guard';
 import { authInterceptor, credentialsInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 import { initials } from './initials';
+import { clearServiceWorkerDataCaches } from './sw-data-cache';
 
 const USER: CurrentUser = { id: 7, name: 'Ana Example', email: 'ana@example.com', displayName: 'Ana Example', avatarUrl: null, baseCurrency: 'BRL' };
 const tick = () => new Promise((resolve) => setTimeout(resolve));
@@ -154,5 +155,62 @@ describe('initials', () => {
     expect(initials('Ana María Example')).toBe('AE');
     expect(initials('eva@example.com')).toBe('E');
     expect(initials('')).toBe('?');
+  });
+});
+
+describe('service worker data caches (security review #1)', () => {
+  const NAMES = ['ngsw:/:db:control', 'ngsw:/:1a2b:assets:app:cache', 'ngsw:/:1a2b:data:api-read:cache', 'ngsw:/:1a2b:data:api-read:lru', 'other-cache'];
+  let deleted: string[];
+
+  function stubCaches(names = NAMES) {
+    deleted = [];
+    vi.stubGlobal('caches', {
+      keys: vi.fn().mockResolvedValue(names),
+      delete: vi.fn((name: string) => {
+        deleted.push(name);
+        return Promise.resolve(true);
+      }),
+    });
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('deletes only the ngsw data caches, keeping the app shell', async () => {
+    stubCaches();
+    await clearServiceWorkerDataCaches();
+    expect(deleted).toEqual(['ngsw:/:1a2b:data:api-read:cache', 'ngsw:/:1a2b:data:api-read:lru']);
+  });
+
+  it('never throws: no Cache Storage, or a failing one', async () => {
+    vi.stubGlobal('caches', undefined);
+    await expect(clearServiceWorkerDataCaches()).resolves.toBeUndefined();
+    vi.stubGlobal('caches', { keys: vi.fn().mockRejectedValue(new Error('SecurityError')) });
+    await expect(clearServiceWorkerDataCaches()).resolves.toBeUndefined();
+  });
+
+  it('runs on logout, even when the server call fails', async () => {
+    stubCaches();
+    const { http, auth } = setup();
+    const done = auth.logout().catch(() => undefined);
+    http.expectOne('/api/v1/auth/logout').flush(null, { status: 500, statusText: 'Error' });
+    await done;
+    expect(deleted).toContain('ngsw:/:1a2b:data:api-read:cache');
+  });
+
+  it('runs on a 401 from /me and from any other API call', async () => {
+    stubCaches();
+    const { http, auth } = setup();
+    const check = auth.check();
+    http.expectOne('/api/v1/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await check;
+    await tick();
+    expect(deleted.length).toBe(2);
+
+    stubCaches();
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    TestBed.inject(HttpClient).get('/api/v1/goals').subscribe({ error: () => undefined });
+    http.expectOne('/api/v1/goals').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await tick();
+    expect(deleted.length).toBe(2);
   });
 });

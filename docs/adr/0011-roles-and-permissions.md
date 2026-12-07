@@ -45,7 +45,13 @@ not touch the net worth, a relative who only sees one card, a read-only accounta
   count). Scheduled payments charged to a hidden account are hidden too (list, pay, update, delete, projection,
   dashboard fixed costs and incomes, payment records and the CSV export). A write that names a hidden account is
   **404**, exactly like an id of another space. **Assets and goals are not filtered** (they are not accounts);
-  a member who must not see them gets `ASSETS = NONE`.
+  a member who must not see them gets `ASSETS = NONE`, which hides them everywhere: the asset list, goals, the
+  dashboard's net worth / liquid reserve KPIs (`null`) and the projection's starting balance (it starts at 0,
+  `includesAssets: false`). Since the security review of 2026-12-07 (#3) there is no supporting read for assets.
+- **Moving money in or out of an asset is an asset write**: paying a scheduled payment with `fromAssetId`, deleting a
+  payment record that adjusted an asset, or deleting a scheduled payment whose records did, needs `ASSETS EDIT` on top
+  of `PAYMENTS EDIT` (403 otherwise; checked in `PaymentRecordService` because it depends on the body). The payments
+  page offers "pay from an asset" only with `ASSETS EDIT` (security review #4).
 - **Enforcement**: `@RequiresPermission(section = {...}, level = ...)` on every space-scoped handler (any listed
   section at that level is enough), checked by `PermissionInterceptor`, registered right after
   `SpaceAccessInterceptor`. The member exists, so an insufficient level is **403** problem+json (404 stays for
@@ -55,8 +61,7 @@ not touch the net worth, a relative who only sees one card, a read-only accounta
   `spaceHandlersDeclareTheirPermission`.
 - **Supporting reads** are granted to the pages that need them, so a page never breaks because of a neighbouring
   section: the accounts list to any data section at VIEW (it feeds every filter, restricted to the visible accounts);
-  assets to `ASSETS | PAYMENTS | DASHBOARD` (pay from an asset, net worth); scheduled payments and the review count
-  to `DASHBOARD` too; dashboard aggregates to the pages that show them (`BUDGETS`, `PAYMENTS`, `ASSETS`).
+  scheduled payments and the review count to `DASHBOARD` too; dashboard aggregates to the pages that show them (`BUDGETS`, `PAYMENTS`, `ASSETS`).
 - **Invariants** (`MemberService`): a space always keeps at least one `OWNER` (the last owner cannot step down or
   leave: 409); nobody grants more than they have (a role above their own, a level above their effective level, an
   account they cannot see or "all accounts" when they are restricted: 403/404); an `ADMIN` never modifies or removes

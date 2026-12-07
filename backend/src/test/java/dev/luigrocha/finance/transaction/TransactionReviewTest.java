@@ -3,6 +3,8 @@ package dev.luigrocha.finance.transaction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,7 +16,6 @@ import dev.luigrocha.finance.account.Account;
 import dev.luigrocha.finance.account.AccountService;
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.category.CategoryRuleService;
-import dev.luigrocha.finance.category.CreateCategoryRuleRequest;
 import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
 import java.math.BigDecimal;
@@ -23,7 +24,6 @@ import java.util.Collection;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class TransactionReviewTest {
@@ -72,7 +72,7 @@ class TransactionReviewTest {
         assertThat(result).extracting(TransactionDto::id).containsExactly(12L, 10L); // newest first (Dec 3, Dec 2)
         assertThat(result).allMatch(TransactionDto::reviewed);
         assertThat(market1.getCategory()).isEqualTo(Category.OTHER);
-        verify(rules, never()).create(any());
+        verify(rules, never()).learnLiteral(any(), any(), anyInt());
     }
 
     @Test
@@ -81,10 +81,7 @@ class TransactionReviewTest {
 
         assertThat(market1.getCategory()).isEqualTo(Category.GROCERIES);
         assertThat(market2.isReviewed()).isTrue();
-        ArgumentCaptor<CreateCategoryRuleRequest> rule = ArgumentCaptor.forClass(CreateCategoryRuleRequest.class);
-        verify(rules, times(1)).create(rule.capture());
-        assertThat(rule.getValue().category()).isEqualTo(Category.GROCERIES);
-        assertThat("MERCADO DEMO").matches(rule.getValue().pattern());
+        verify(rules, times(1)).learnLiteral(eq("MERCADO DEMO"), eq(Category.GROCERIES), anyInt());
     }
 
     @Test

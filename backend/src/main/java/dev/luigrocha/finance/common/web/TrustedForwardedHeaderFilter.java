@@ -13,7 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Honours {@code Forwarded} / {@code X-Forwarded-*} only from a trusted proxy (security review #5, ADR 0012).
  *
- * <p>A request whose remote address is one of {@code app.trusted-proxies} (nginx on the Docker network by default) goes
+ * <p>A request whose remote address is one of {@code app.trusted-proxies} (by default loopback only; nginx's fixed address on the compose network in docker-compose.yml) goes
  * through Spring's {@link ForwardedHeaderFilter}: the client address comes from {@code X-Forwarded-For} (rate-limit
  * key) and the scheme, host and port from {@code X-Forwarded-Proto/Host} (the Google {@code redirect_uri}, ADR 0009).
  * From any other address the same headers are removed and ignored ({@code removeOnly}), so a client that reaches the
@@ -25,15 +25,21 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class TrustedForwardedHeaderFilter extends OncePerRequestFilter {
 
+    private final List<String> trustedProxies;
     private final List<IpAddressMatcher> trusted;
     private final ForwardedHeaderFilter apply = new ForwardedHeaderFilter();
     private final ForwardedHeaderFilter remove = new ForwardedHeaderFilter();
 
     /** @param trustedProxies IP addresses or CIDR ranges ({@code 10.0.0.0/8}, {@code ::1}) */
     public TrustedForwardedHeaderFilter(List<String> trustedProxies) {
-        this.trusted = trustedProxies.stream().map(String::trim).filter(s -> !s.isEmpty()).map(IpAddressMatcher::new)
-                .toList();
+        this.trustedProxies = trustedProxies.stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
+        this.trusted = this.trustedProxies.stream().map(IpAddressMatcher::new).toList();
         remove.setRemoveOnly(true);
+    }
+
+    /** The effective list (trimmed, blanks dropped), as logged at startup. */
+    public List<String> trustedProxies() {
+        return trustedProxies;
     }
 
     boolean isTrusted(String remoteAddr) {

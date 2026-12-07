@@ -5,6 +5,10 @@
 # - Security is relaxed (single local user, no login) — never expose this setup to the internet. The backend only
 #   answers Host localhost / 127.0.0.1 (DNS rebinding guard, ADR 0012).
 # - Database role: like docker-compose.yml (APP_DB_USER / APP_DB_PASSWORD, or the superuser of an older .env).
+# - Forwarded headers: only nginx (172.28.0.10, from docker-compose.yml) is trusted. Requests to the published
+#   127.0.0.1:8080 reach the backend from the bridge gateway (172.28.0.1), which is deliberately NOT trusted: they are
+#   direct traffic, their X-Forwarded-* headers are dropped, and they all share one rate-limit key (the gateway's
+#   address). Fine for a single local user; never trust the gateway, or anything on the host could pick its key.
 services:
   db:
     ports:

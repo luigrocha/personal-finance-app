@@ -360,6 +360,8 @@ export interface ProblemDetail {
   status?: number;
   detail?: string;
   instance?: string;
+  /** Machine-readable cause on some problems (e.g. 410 EXPIRED, 429 SPACE_DAILY_LIMIT). */
+  reason?: string;
 }
 
 // ---------------------------------------------------------------------------

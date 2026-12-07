@@ -18,18 +18,21 @@ describe('Mock invitations and audit log', () => {
     const list = call('GET', '/spaces/2/invitations').body as Invitation[];
     expect(list.find((i) => i.status === 'PENDING')!.email).toBe('carla@example.com');
     expect(list.every((i) => i.email.endsWith('@example.com') && i.link === null)).toBe(true);
-    const preview = call('GET', `/invitations/${DEMO_INVITATION_TOKEN}`);
+    const preview = call('POST', '/invitations/preview', { token: DEMO_INVITATION_TOKEN });
     expect(preview.status).toBe(200);
     expect(preview.body).toMatchObject({ spaceName: 'Casa (compartido)', invitedBy: 'Demo User', role: 'VIEWER', email: 'c***@example.com' });
-    expect(call('GET', `/invitations/${DEMO_EXPIRED_TOKEN}`)).toMatchObject({ status: 410, body: { reason: 'EXPIRED' } });
-    expect(call('GET', '/invitations/nope').status).toBe(404);
+    expect(call('POST', '/invitations/preview', { token: DEMO_EXPIRED_TOKEN })).toMatchObject({ status: 410, body: { reason: 'EXPIRED' } });
+    expect(call('POST', '/invitations/preview', { token: 'nope' }).status).toBe(404);
+    // the token never travels in a URL any more (security review 2, N6)
+    expect(call('GET', `/invitations/${DEMO_INVITATION_TOKEN}`).status).toBe(404);
+    expect(call('POST', '/auth/pending-invitation', { token: DEMO_INVITATION_TOKEN }).status).toBe(204);
   });
 
   it('accepting in the demo only marks the invitation as used', () => {
     const members = call('GET', '/spaces/2/members').body as unknown[];
-    expect(call('POST', `/invitations/${DEMO_INVITATION_TOKEN}/accept`)).toMatchObject({ status: 200, body: { id: 2 } });
+    expect(call('POST', '/invitations/accept', { token: DEMO_INVITATION_TOKEN })).toMatchObject({ status: 200, body: { id: 2 } });
     expect((call('GET', '/spaces/2/members').body as unknown[]).length).toBe(members.length);
-    expect(call('POST', `/invitations/${DEMO_INVITATION_TOKEN}/accept`)).toMatchObject({ status: 410, body: { reason: 'ACCEPTED' } });
+    expect(call('POST', '/invitations/accept', { token: DEMO_INVITATION_TOKEN })).toMatchObject({ status: 410, body: { reason: 'ACCEPTED' } });
   });
 
   it('creates, replaces and revokes invitations with the backend rules', () => {
@@ -39,7 +42,7 @@ describe('Mock invitations and audit log', () => {
     expect(inv.email).toBe('eva@example.com');
     expect(inv.link).toMatch(/\/invitacion\/demo-/);
     const token = inv.link!.split('/invitacion/')[1];
-    expect(call('GET', `/invitations/${token}`).status).toBe(200);
+    expect(call('POST', '/invitations/preview', { token }).status).toBe(200);
 
     expect(call('POST', '/spaces/2/invitations', { email: 'ana.ejemplo@example.com', role: 'VIEWER' }).status).toBe(409);
     expect(call('POST', '/spaces/1/invitations', { email: 'eva@example.com', role: 'VIEWER' }).status).toBe(409);
@@ -47,7 +50,7 @@ describe('Mock invitations and audit log', () => {
     expect(call('POST', '/spaces/2/invitations', { email: 'eva@example.com', role: 'VIEWER', accountScope: 'SELECTED', accountIds: [999] }).status).toBe(404);
 
     const again = call('POST', '/spaces/2/invitations', { email: 'eva@example.com', role: 'EDITOR' }).body as Invitation;
-    expect(call('GET', `/invitations/${token}`).status).toBe(404); // replaced
+    expect(call('POST', '/invitations/preview', { token }).status).toBe(404); // replaced
     expect(call('DELETE', `/spaces/2/invitations/${again.id}`).status).toBe(204);
     expect(call('DELETE', `/spaces/2/invitations/${again.id}`).status).toBe(409);
 

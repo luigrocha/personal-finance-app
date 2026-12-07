@@ -395,7 +395,8 @@ level (`403`), including levels raised indirectly by removing overrides or chang
 |---|---|---|
 | `/spaces/{spaceId}/invitations[/{id}]` | `MEMBERS VIEW` | create / revoke `MEMBERS EDIT` |
 | `/spaces/{spaceId}/audit` | `MEMBERS VIEW` | — |
-| `/invitations/{token}`, `/invitations/{token}/accept` | any logged-in user (not under a space; strict rate limit: 20/min per IP) | CSRF on `POST` |
+| `POST /invitations/preview`, `POST /invitations/accept` (token in the body) | — | any logged-in user (not under a space; strict rate limit: 20/min per IP); CSRF |
+| `POST /auth/pending-invitation` (token in the body) | — | public (before the login); CSRF; strict rate limit |
 
 ## Invitations (managers)
 `POST /spaces/{spaceId}/invitations` `{ "email", "role", "accountScope"?: "ALL" | "SELECTED", "accountIds"? }` →
@@ -411,7 +412,11 @@ token's SHA-256). The email is stored lower-cased. A new invitation to an email 
 (the old link stops working). With `app.mail.enabled=true` and `spring.mail.host` set, the link is also emailed
 (plain text). Errors: `400` invalid email / missing role / owner with a selection / `SELECTED` without accounts;
 `403` a role you may not grant, "all accounts" while restricted; `404` an account of another space or hidden;
-`409` personal space, or the email belongs to a member already.
+`409` personal space, or the email belongs to a member already; `429` (`Retry-After`, `"reason":
+"SPACE_DAILY_LIMIT" | "USER_DAILY_LIMIT"`) after 20 invitations from the space, or 50 from the same inviting user
+in any spaces, in the last 24 hours (revoked and replaced ones count). The email never carries user text in its
+subject ("Te invitaron a un espacio en Finanzas personales"); names in the body are stripped of control characters
+and cut to 80 characters.
 
 `GET /spaces/{spaceId}/invitations` → pending ones plus those accepted, revoked or expired in the last 30 days,
 newest first (`link` is always `null`). `status`: `PENDING | ACCEPTED | REVOKED | EXPIRED` (a pending one past
@@ -420,20 +425,39 @@ newest first (`link` is always `null`). `status`: `PENDING | ACCEPTED | REVOKED 
 `DELETE /spaces/{spaceId}/invitations/{id}` → `204`. `403` for an invitation with a role you could not grant (an
 admin never revokes an owner's invitation); `409` when it is no longer pending.
 
+**Invitations follow their inviter's rights.** When a member is removed, leaves, or gets a lower role, fewer section
+levels or fewer accounts, their pending invitations they could no longer create are revoked at once (audit
+`INVITATION_REVOKED` with no actor and the summary "Se revocó automáticamente…").
+
 ## Invitations (invitee)
-`GET /invitations/{token}` → preview
+The token never travels in a URL of the API (URLs end up in access logs): it goes in a JSON body. The browser link
+`/invitacion/{token}` is the SPA, which keeps the token in the tab's `sessionStorage` and replaces the URL by
+`/invitacion` at once; nginx does not log `/invitacion/` and serves it with `Referrer-Policy: no-referrer`.
+
+`POST /invitations/preview` `{ "token" }` → preview
 ```json
 { "spaceName": "Casa", "invitedBy": "Ana Ejemplo", "role": "EDITOR", "email": "c***@example.com",
   "expiresAt": "2026-12-14T10:00:00Z", "status": "PENDING" }
 ```
-Unknown or revoked link: `404` (nothing about the space). Expired or used: `410` with
-`"reason": "EXPIRED" | "ACCEPTED"`, nothing about the space either.
+Unknown, malformed or revoked link: `404` (nothing about the space). Expired or used: `410` with
+`"reason": "EXPIRED" | "ACCEPTED"`, nothing about the space either. The inviter is no longer a member who could
+grant it: `410` `"reason": "INVITER_NO_LONGER_ALLOWED"`.
 
-`POST /invitations/{token}/accept` → `200` the space (`{ id, name, personal, baseCurrency, role }`). The logged-in
-user's **verified** email (Google `email_verified`; the dev-login email) must equal the invited one,
+`POST /invitations/accept` `{ "token" }` → `200` the space (`{ id, name, personal, baseCurrency, role }`). The
+logged-in user's **verified** email (Google `email_verified`; the dev-login email) must equal the invited one,
 case-insensitively, else `403` with `"reason": "EMAIL_MISMATCH", "invitedEmail": "c***@example.com"`. Already a
-member: `409`. Expired / already used: `410`. Single use even with concurrent requests (conditional update on
-`status = 'PENDING'`). The new member gets the invited role and account scope.
+member: `409`. Expired / already used: `410`. Inviter removed or no longer allowed to grant this role / these
+accounts: `410` `"reason": "INVITER_NO_LONGER_ALLOWED"`, and the invitation is revoked (later: `404`). Single use
+even with concurrent requests (conditional update on `status = 'PENDING'`). The new member gets the invited role and
+account scope.
+
+`POST /auth/pending-invitation` `{ "token" }` → `204`, also without a session. Called by the invitation page right
+before it sends a logged-out user to the login: the server keeps the token's SHA-256 in the HTTP session (the id
+changes at login, the attribute stays). Nothing is looked up (the answer is the same for any well-formed token);
+malformed: `400`. When `app.security.allowed-emails` restricts sign-ups, a **new** account for an email not on the
+list is created only if the login carries such a pending invitation that is still pending, was sent to exactly the
+verified login email, and whose inviter can still grant it; an invitation that merely exists for the email lets
+nobody in. Existing users are not affected. No-op in `permit-all`.
 
 ## Audit log
 `GET /spaces/{spaceId}/audit?limit=50&before={id}` → newest first; `limit` 1–100 (default 50), `before` = id of the
@@ -447,5 +471,6 @@ last entry already shown.
 `MEMBER_LEFT`, `INVITATION_CREATED`, `INVITATION_REVOKED`, `INVITATION_ACCEPTED`, `SPACE_RENAMED`,
 `STATEMENT_IMPORTED` (transaction count only), `SCHEDULED_PAYMENT_DELETED`, `TRIP_DELETED` (ids only).
 `summary` is written by the server in Spanish. Entries store metadata only — never amounts, descriptions or full
-emails — and are deleted with the space.
+emails — and are deleted with the space. Entries that name an account (`STATEMENT_IMPORTED`) are left out for a
+reader who cannot see that account; a page is still filled up to `limit` from older entries.
 

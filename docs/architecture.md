@@ -161,10 +161,15 @@ sequenceDiagram
   API-)DB: audit INVITATION_CREATED (same transaction)
   API-->>O: 201 {link: /invitacion/{token}} (shown once; optional email after commit)
   O-->>I: shares the link
-  I->>API: GET /invitations/{token} (session, strict rate limit)
+  I->>I: /invitacion/{token} → token in sessionStorage, URL replaced by /invitacion
+  opt not logged in
+    I->>API: POST /auth/pending-invitation {token} (CSRF) → sha256 in the HTTP session
+    I->>API: login (Google / dev) → a new account only for this invitation's verified email
+  end
+  I->>API: POST /invitations/preview {token} (session, strict rate limit)
   API-->>I: preview {spaceName, invitedBy, role, c***@example.com}
-  I->>API: POST /invitations/{token}/accept (CSRF)
-  API->>API: verified email == invited email (else 403)
+  I->>API: POST /invitations/accept {token} (CSRF)
+  API->>API: verified email == invited email (else 403); inviter can still grant it (else 410, revoked)
   API->>DB: UPDATE … SET status=ACCEPTED WHERE id=? AND status='PENDING' (0 rows → 410)
   API->>DB: insert space_member (role, account scope)
   API-)DB: audit INVITATION_ACCEPTED
@@ -306,7 +311,7 @@ The findings of the security review of 2026-12-07 and their fixes are listed in
 | `APP_ENVIRONMENT` | `app.environment` | `local`; `prod` in the `prod` profile |
 | `SESSION_TIMEOUT` | `spring.session.timeout` | `30d` |
 | `SESSION_COOKIE_SECURE` | `server.servlet.session.cookie.secure` | `true`; `false` in the `dev` profile |
-| `APP_TRUSTED_PROXIES` | `app.trusted-proxies` | loopback + private ranges: `Forwarded`/`X-Forwarded-*` honoured only from these (nginx) |
+| `APP_TRUSTED_PROXIES` | `app.trusted-proxies` | `127.0.0.1,::1` (compose: nginx's fixed `172.28.0.10`): `Forwarded`/`X-Forwarded-*` honoured only from these; logged at startup |
 
 ## Domain model
 

@@ -1,7 +1,6 @@
 package dev.luigrocha.finance.invitation;
 
 import java.time.Instant;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -23,11 +22,17 @@ interface InvitationRepository extends JpaRepository<Invitation, Long> {
      */
     Optional<Invitation> findByTokenHash(String tokenHash);
 
+    /** Pending invitations a member sent in a space: re-checked when that member is demoted or removed (N2). */
+    List<Invitation> findBySpaceIdAndCreatedByAndStatus(Long spaceId, Long createdBy, InvitationStatus status);
+
+    /** Invitations created in a space since a moment: the daily cap per space (security review 2, N4). */
+    long countBySpaceIdAndCreatedAtAfter(Long spaceId, Instant since);
+
     /**
-     * Also unscoped by design (ADR 0013): at sign-up the person is in no space yet. Only answers yes/no for one
-     * verified email, so the allow-list lets invited people in without revealing anything about any space.
+     * Unscoped by design (ArchUnit exception, ADR 0013): the daily cap per inviting user counts the caller's own
+     * invitations in every space (security review 2, N4). Returns only a number about the caller.
      */
-    boolean existsByEmailAndStatusAndExpiresAtAfter(String email, InvitationStatus status, Instant now);
+    long countByCreatedByAndCreatedAtAfter(Long createdBy, Instant since);
 
     /**
      * Single use, race-safe: only one concurrent caller turns PENDING into ACCEPTED (the row lock serialises them

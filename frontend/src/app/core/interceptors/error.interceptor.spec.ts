@@ -48,6 +48,12 @@ describe('describeHttpError', () => {
     expect(describeHttpError(error)).toBe('Formato de extracto no soportado.');
   });
 
+  it('explains the daily invitation caps and the rate limit in Spanish', () => {
+    const cap = new HttpErrorResponse({ status: 429, error: { status: 429, detail: 'This space already sent 20 invitations', reason: 'SPACE_DAILY_LIMIT' } });
+    expect(describeHttpError(cap)).toContain('límite de invitaciones');
+    expect(describeHttpError(new HttpErrorResponse({ status: 429, error: { status: 429, detail: 'Rate limit exceeded' } }))).toContain('Demasiadas solicitudes');
+  });
+
   it('falls back to a generic server message', () => {
     expect(describeHttpError(new HttpErrorResponse({ status: 503, error: 'down' }))).toContain('503');
   });

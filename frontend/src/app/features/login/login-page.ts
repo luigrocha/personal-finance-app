@@ -113,7 +113,7 @@ export class LoginPage {
   }
 
   protected google(): void {
-    this.auth.loginWithGoogle(this.target());
+    void this.auth.loginWithGoogle(this.target());
   }
 
   protected devLogin(event: Event): void {

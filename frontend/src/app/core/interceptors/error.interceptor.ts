@@ -13,6 +13,12 @@ export function describeHttpError(error: HttpErrorResponse): string {
   if (error.status === 422 && problem?.title === 'Unsupported statement layout') {
     return $localize`:@@error.unsupportedLayout:Formato de extracto no soportado.` + (problem.detail ? ` ${problem.detail}` : '');
   }
+  if (error.status === 429) {
+    // Daily invitation caps (security review 2, N4) or the rate limit.
+    return problem?.reason === 'SPACE_DAILY_LIMIT' || problem?.reason === 'USER_DAILY_LIMIT'
+      ? $localize`:@@error.invitationLimit:Se alcanzó el límite de invitaciones de hoy. Inténtalo de nuevo mañana.`
+      : $localize`:@@error.tooManyRequests:Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.`;
+  }
   if (problem?.detail || problem?.title) {
     return problem.detail ?? problem.title ?? '';
   }

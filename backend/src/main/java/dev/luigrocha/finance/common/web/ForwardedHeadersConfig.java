@@ -2,6 +2,8 @@ package dev.luigrocha.finance.common.web;
 
 import jakarta.servlet.DispatcherType;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -17,6 +19,8 @@ import org.springframework.core.env.Environment;
 @Configuration
 public class ForwardedHeadersConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(ForwardedHeadersConfig.class);
+
     static final int ORDER = Ordered.HIGHEST_PRECEDENCE;
 
     @Bean
@@ -27,8 +31,11 @@ public class ForwardedHeadersConfig {
             throw new IllegalStateException("server.forward-headers-strategy=framework trusts X-Forwarded-* from any "
                     + "client; leave it unset and list your proxies in app.trusted-proxies (APP_TRUSTED_PROXIES)");
         }
-        FilterRegistrationBean<TrustedForwardedHeaderFilter> registration =
-                new FilterRegistrationBean<>(new TrustedForwardedHeaderFilter(trustedProxies));
+        TrustedForwardedHeaderFilter filter = new TrustedForwardedHeaderFilter(trustedProxies);
+        // Security review 2, N5: make the effective trust visible, a too broad list is a rate-limit bypass.
+        log.info("Forwarded / X-Forwarded-* headers are honoured only from app.trusted-proxies {}",
+                filter.trustedProxies());
+        FilterRegistrationBean<TrustedForwardedHeaderFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setOrder(ORDER);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR);
         registration.addUrlPatterns("/*");

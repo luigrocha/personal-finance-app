@@ -56,6 +56,8 @@ public class SecurityConfig {
 
     public static final String LOGOUT_URL = "/api/v1/auth/logout";
     public static final String DEV_LOGIN_URL = "/api/v1/auth/dev-login";
+    /** The invitation page remembers the link being followed before the login (security review 2, N1). */
+    public static final String PENDING_INVITATION_URL = "/api/v1/auth/pending-invitation";
     /** OAuth2 error code of a Google login refused by the sign-up policy (security review #9). */
     public static final String SIGN_UP_NOT_ALLOWED = "sign_up_not_allowed";
 
@@ -106,7 +108,8 @@ public class SecurityConfig {
                     .accessDeniedHandler(ProblemResponses.forbidden()))
             .authorizeHttpRequests(auth -> {
                 auth.requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/v1/auth/providers").permitAll();
+                    .requestMatchers(HttpMethod.GET, "/api/v1/auth/providers").permitAll()
+                    .requestMatchers(HttpMethod.POST, PENDING_INVITATION_URL).permitAll();
                 if (mode == SecurityMode.DEV_LOGIN) {
                     auth.requestMatchers(HttpMethod.POST, DEV_LOGIN_URL).permitAll();
                 }

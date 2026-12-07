@@ -27,7 +27,8 @@ overrides could still grant the full `ADMIN` role, because role grants compared 
 - Valid **7 days**, **single use**. Status `PENDING → ACCEPTED | REVOKED | EXPIRED` (expired is computed from
   `expires_at`). Inviting the same email again revokes the pending invitation (the link is only shown once, so
   re-inviting is how to get a new one).
-- **Preview** `GET /api/v1/invitations/{token}` and **accept** `POST …/accept` are outside
+- **Preview** `POST /api/v1/invitations/preview {token}` and **accept** `POST /api/v1/invitations/accept {token}`
+  (token in the body since the second review, N6; first `GET /invitations/{token}` and `POST …/{token}/accept`) are outside
   `/api/v1/spaces/{spaceId}` (the invitee is not a member): any logged-in user holding the link. Unknown or revoked:
   `404`; expired / used: `410` with a `reason`; neither reveals the space. Both are in the strict rate-limit bucket
   (20/min per IP) with the login endpoints.
@@ -87,6 +88,45 @@ its parent) `invitation_account`. The invitee endpoints run with `app.space_id` 
 
 ## Invitations and the sign-up allow-list
 
-When `app.security.allowed-emails` restricts sign-ups (security review #9), `InvitedEmailSignUpPolicy` still lets in a
-person whose **verified** email has a pending, unexpired invitation: being invited by a member is the permission.
-The lookup only answers yes/no for that email and is an explicit ArchUnit exception to the space-scoping rule.
+When `app.security.allowed-emails` restricts sign-ups (security review #9), an invitation lets a person who is not
+on the list create an account **only while they follow that invitation's link** (second review, N1, below). The first
+version let in any verified email with *some* pending invitation, which any user could create (see N1).
+
+## Second security review (2026-12-07)
+
+An independent second review of the invitation feature found two Medium and four Low issues; none broke isolation
+between spaces. Fixed as follows (ADR 0012 has the summary table):
+
+- **N1 — the allow-list could be bypassed through invitations** (proven: any user creates a shared space, invites
+  anyone, the invitee signs up, revoking leaves a permanent account that can do the same). `InvitedEmailSignUpPolicy`
+  is gone. `InvitationLinkSignUpPolicy` allows a new account only when the login carries the invitation being followed:
+  the SPA turns `/invitacion/{token}` into `/invitacion` (token in the tab's `sessionStorage`) and, right before the
+  Google redirect or the dev login, sends `POST /api/v1/auth/pending-invitation {token}` (public, CSRF, strict rate
+  limit). The server keeps only `SHA-256(token)` in the HTTP session (`PendingInvitationSession`); Spring changes the
+  session id at login and keeps attributes, so the login callback reads it. The invitation must be pending and
+  unexpired, sent to exactly the verified login email, and its inviter must still be able to grant it (N2).
+  *Considered:* a `GET /oauth2/authorization/google?invitation=…` filter (the token would be in a URL again, N6) and
+  creating the user only on acceptance (bigger change to the login flow; the account cannot exist without having been
+  invited by an allowed member through that link, which is the property the allow-list needs). After the login the
+  user lands on `/invitacion` and accepts explicitly. The hash is removed from the session on acceptance.
+- **N2 — pending invitations outlived the inviter's rights** (proven: an admin invites an alias as `ADMIN`, is
+  restricted and removed, the alias joins as a full `ADMIN`). `MemberService.couldGrant(space, user, role, scope,
+  accounts)` (space module; invitation → space only, no cycle) re-checks an inviter: still a member, `MEMBERS EDIT`,
+  `canGrantRole`, and every selected account that still exists visible to them (or an unrestricted scope for "all
+  accounts"); an owner always passes. (a) Preview and accept answer `410 INVITER_NO_LONGER_ALLOWED`; accept revokes
+  the invitation in its own committed transaction (`TransactionTemplate`), then joins in a second one that re-checks.
+  (b) `InviterRightsListener` listens to `MemberUpdated` / `MemberRemoved` (published by the space module) and revokes,
+  in the same transaction, the member's pending invitations they could no longer create. Automatic revocations are
+  audit entries `INVITATION_REVOKED` with `reason` and no actor (a system action).
+- **N3 — the audit log showed activity on hidden accounts.** `AuditService.list` drops entries whose details name an
+  account (`accountId`, today `STATEMENT_IMPORTED`) the reader cannot see (`CurrentSpace.visibleAccountIds`), and
+  fills the page from older entries.
+- **N4 — invitation email.** The subject is generic ("Te invitaron a un espacio en Finanzas personales"); the space
+  and inviter names lose control (C0, C1, DEL) and invisible format characters and are cut to 80 characters. Daily
+  caps: 20 invitations per space and 50 per inviting user in 24 hours → `429` problem+json with `reason` and
+  `Retry-After` (V14 adds an index on `created_by, created_at`; the per-user count is an explicit ArchUnit exception
+  to space scoping: it only counts the caller's own rows).
+- **N5 — trusted proxies** (ADR 0012): loopback only by default; compose trusts nginx's fixed address.
+- **N6 — tokens in access logs and history.** API calls carry the token in a POST body; nginx serves `/invitacion/`
+  without access log and with `Referrer-Policy: no-referrer`; the SPA replaces the URL so the token does not stay in
+  the address bar or history. The token is still in the email and in the `201` response to the inviter (by design).

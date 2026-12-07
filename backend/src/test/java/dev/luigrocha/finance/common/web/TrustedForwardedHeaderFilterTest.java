@@ -55,6 +55,31 @@ class TrustedForwardedHeaderFilterTest {
     }
 
     @Test
+    void theDefaultTrustsOnlyLoopback() {
+        // Security review 2, N5: the default used to trust every private range (other containers, LANs).
+        var yaml = new org.springframework.beans.factory.config.YamlPropertiesFactoryBean();
+        yaml.setResources(new org.springframework.core.io.ClassPathResource("application.yml"));
+        String value = yaml.getObject().getProperty("app.trusted-proxies");
+        assertThat(value).isEqualTo("${APP_TRUSTED_PROXIES:127.0.0.1,::1}");
+
+        TrustedForwardedHeaderFilter defaults = new TrustedForwardedHeaderFilter(List.of("127.0.0.1", "::1", " "));
+        assertThat(defaults.trustedProxies()).containsExactly("127.0.0.1", "::1");
+        assertThat(defaults.isTrusted("127.0.0.1")).isTrue();
+        assertThat(defaults.isTrusted("0:0:0:0:0:0:0:1")).isTrue();
+        assertThat(defaults.isTrusted("127.0.0.2")).isFalse();
+        assertThat(defaults.isTrusted("172.18.0.1")).isFalse(); // Docker's bridge gateway (host → published port)
+        assertThat(defaults.isTrusted("10.0.0.5")).isFalse();
+        assertThat(defaults.isTrusted("192.168.1.20")).isFalse();
+        assertThat(defaults.isTrusted("fd00::1")).isFalse();
+
+        // docker-compose.yml: only nginx's fixed address on the compose network
+        TrustedForwardedHeaderFilter compose = new TrustedForwardedHeaderFilter(List.of("172.28.0.10"));
+        assertThat(compose.isTrusted("172.28.0.10")).isTrue();
+        assertThat(compose.isTrusted("172.28.0.11")).isFalse(); // another container on the same network
+        assertThat(compose.isTrusted("172.28.0.1")).isFalse(); // the gateway: traffic from the host
+    }
+
+    @Test
     void refusesToStartWithTheFrameworkStrategy() {
         MockEnvironment env = new MockEnvironment().withProperty("server.forward-headers-strategy", "framework");
         assertThatThrownBy(() -> new ForwardedHeadersConfig().trustedForwardedHeaderFilter(List.of("127.0.0.1"), env))

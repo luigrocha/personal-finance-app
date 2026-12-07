@@ -1,5 +1,7 @@
 package dev.luigrocha.finance.invitation;
 
+import static dev.luigrocha.finance.support.InvitationRequests.acceptRequest;
+import static dev.luigrocha.finance.support.InvitationRequests.previewRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -59,17 +61,17 @@ class InvitationDevLoginFlowTest {
                     .andReturn().getResponse().getContentAsString();
             String token = InvitationIntegrationTest.token(created);
 
-            mvc.perform(get("/api/v1/invitations/" + token)).andExpect(status().isUnauthorized());
+            mvc.perform(previewRequest(token).with(csrf())).andExpect(status().isUnauthorized());
 
             Cookie reader = login("flow-reader@example.com");
-            mvc.perform(as(reader, get("/api/v1/invitations/" + token))).andExpect(status().isOk())
+            mvc.perform(as(reader, previewRequest(token)).with(csrf())).andExpect(status().isOk())
                     .andExpect(jsonPath("$.spaceName").value("Casa (flujo)"))
                     .andExpect(jsonPath("$.invitedBy").value("flow-owner@example.com"))
                     .andExpect(jsonPath("$.role").value("VIEWER"));
             mvc.perform(as(reader, get(base + "/accounts"))).andExpect(status().isNotFound()); // not yet a member
-            mvc.perform(as(reader, post("/api/v1/invitations/" + token + "/accept")))
+            mvc.perform(as(reader, acceptRequest(token)))
                     .andExpect(status().isForbidden()); // CSRF
-            mvc.perform(as(reader, post("/api/v1/invitations/" + token + "/accept")).with(csrf()))
+            mvc.perform(as(reader, acceptRequest(token)).with(csrf()))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("VIEWER"));
 
             mvc.perform(as(reader, get("/api/v1/spaces")))
@@ -85,7 +87,7 @@ class InvitationDevLoginFlowTest {
             mvc.perform(as(reader, get(base + "/audit"))).andExpect(status().isForbidden());
 
             Cookie intruder = login("flow-intruder@example.com");
-            mvc.perform(as(intruder, post("/api/v1/invitations/" + token + "/accept")).with(csrf()))
+            mvc.perform(as(intruder, acceptRequest(token)).with(csrf()))
                     .andExpect(status().isGone());
 
             String audit = mvc.perform(as(owner, get(base + "/audit"))).andExpect(status().isOk())

@@ -28,9 +28,13 @@ test('invitations: invite someone as Lector to the shared space, see the link an
 test('invitations: the demo link shows who invites to which space', async ({ page }) => {
   await page.goto('/invitacion/demo-token');
   await expect(page.getByTestId('invitation-headline')).toHaveText('Demo User te invita a «Casa (compartido)» como Lector');
+  // the token leaves the address bar (and the history entry) at once (security review 2, N6)
+  await expect(page).toHaveURL(/\/invitacion$/);
+  expect(await page.evaluate(() => location.href)).not.toContain('demo-token');
   await expect(page.getByTestId('invitation-accept')).toBeVisible();
   await expect(page.getByTestId('invitation-decline')).toBeVisible();
 
   await page.goto('/invitacion/demo-expired');
   await expect(page.getByTestId('invitation-expired')).toContainText('Esta invitación expiró');
+  await expect(page).toHaveURL(/\/invitacion$/);
 });

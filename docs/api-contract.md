@@ -310,3 +310,64 @@ otherwise); a personal space cannot be deleted (`409`).
 | `/api/v1/trips[/{id}[/expenses[/{expenseId}]]]` | `/api/v1/spaces/{spaceId}/trips/...` |
 | `/api/v1/me` | unchanged |
 
+# v1.8 — Permissions
+
+Roles, per-section overrides and visible accounts ([ADR 0011](adr/0011-roles-and-permissions.md)).
+Sections: `DASHBOARD | TRANSACTIONS | IMPORT | BUDGETS | PAYMENTS | ASSETS | PLANNING | ACCOUNTS | MEMBERS`;
+levels `NONE < VIEW < EDIT`. A member whose level is too low gets **403** (`application/problem+json`, type
+`.../problems/forbidden`); a non-member still gets 404. Ids of accounts the member cannot see (and of
+transactions, statements and scheduled payments of those accounts) behave like ids of another space: lists skip
+them and writes that name them are **404**.
+
+## Required level per route (under `/api/v1/spaces/{spaceId}`)
+| Route | Read (GET) | Write |
+|---|---|---|
+| `/accounts` | any data section ≥ VIEW | `ACCOUNTS EDIT` |
+| `/assets[/{id}]` | `ASSETS`, `PAYMENTS` or `DASHBOARD` VIEW | `ASSETS EDIT` |
+| `/goals[/{id}[/contributions]]` | `ASSETS VIEW` | `ASSETS EDIT` |
+| `/budgets[/{category}]`, `/category-rules` | `BUDGETS VIEW` | `BUDGETS EDIT` |
+| `/dashboard/trend` | `DASHBOARD VIEW` | — |
+| `/dashboard/month` | `DASHBOARD`, `BUDGETS`, `PAYMENTS` or `ASSETS` VIEW | — |
+| `/dashboard/overview` | `DASHBOARD` or `ASSETS` VIEW | — |
+| `/dashboard/projection` | `DASHBOARD` or `PAYMENTS` VIEW | — |
+| `/scheduled-payments[/{id}]` | `PAYMENTS` or `DASHBOARD` VIEW | `PAYMENTS EDIT` |
+| `/scheduled-payments/{id}/pay`, `/payment-records[/{id}, /export.csv]` | `PAYMENTS VIEW` | `PAYMENTS EDIT` |
+| `/recurring[/decisions]`, `/trips/...` | `PLANNING VIEW` | `PLANNING EDIT` |
+| `/statements` | `IMPORT` or `TRANSACTIONS` VIEW | — |
+| `/statements/import` | — | `IMPORT EDIT` |
+| `/transactions`, `/transactions/review/count` | `TRANSACTIONS VIEW` (count also `DASHBOARD`) | — |
+| `/transactions/review`, `PATCH /transactions/{id}` | — | `TRANSACTIONS EDIT` |
+| `/` (the space) | member | rename `MEMBERS EDIT`; delete owner only |
+| `/me` | member | — |
+| `/members` | `MEMBERS VIEW` | `PATCH` `MEMBERS EDIT`; `DELETE` yourself: member, others: `MEMBERS EDIT` |
+
+## My permissions
+`GET /spaces/{spaceId}/me`
+```json
+{ "memberId": 12, "role": "EDITOR",
+  "effective": { "DASHBOARD": "VIEW", "TRANSACTIONS": "EDIT", "IMPORT": "EDIT", "BUDGETS": "EDIT",
+                 "PAYMENTS": "EDIT", "ASSETS": "VIEW", "PLANNING": "EDIT", "ACCOUNTS": "NONE", "MEMBERS": "NONE" },
+  "accountScope": "SELECTED", "accountIds": [3] }
+```
+`accountIds` is empty when `accountScope` is `ALL`.
+
+## Members
+`GET /spaces/{spaceId}/members` → every member, oldest first
+```json
+[{ "memberId": 12, "userId": 5, "displayName": "Ana Ejemplo", "email": "ana@example.com", "avatarUrl": null,
+   "role": "EDITOR", "overrides": { "PLANNING": "NONE" }, "accountScope": "SELECTED", "accountIds": [3],
+   "effective": { "DASHBOARD": "VIEW", "...": "..." } }]
+```
+`overrides` only lists levels that differ from the role's defaults.
+
+`PATCH /spaces/{spaceId}/members/{memberId}` `{ "role"?, "overrides"?, "accountScope"?, "accountIds"? }` → the
+updated member. Absent fields stay as they are; `overrides` replaces all the overrides (`{}` clears them);
+`accountScope: "SELECTED"` needs `accountIds` (accounts of this space the caller can see).
+Errors: `400` override of `MEMBERS`, or overrides/selection on an `OWNER`; `403` granting a role or level above your
+own, "all accounts" while you are restricted, or an admin changing an owner; `404` unknown member or account;
+`409` the last owner stepping down.
+
+`DELETE /spaces/{spaceId}/members/{memberId}` → `204`. Your own member id = leave the space (any role). Removing
+someone else needs `MEMBERS EDIT`, and only an owner removes an owner. The last owner cannot leave (`409`).
+Removal and role changes apply to the member's next request.
+

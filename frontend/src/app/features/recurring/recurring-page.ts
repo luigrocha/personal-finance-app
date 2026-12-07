@@ -164,7 +164,9 @@ export function planSentence(r: RecurringReport): string | null {
         .spark { display: none; }
       }
     }
-    li.missing { opacity: 0.6; }
+    /* "No apareció este mes": marked without opacity (it pushed text below WCAG AA contrast). */
+    li.missing { background: color-mix(in srgb, var(--mat-sys-on-surface) 4%, transparent); }
+    li.missing .name { color: var(--mat-sys-on-surface-variant); font-style: italic; }
     .what { display: flex; flex-direction: column; min-width: 0; }
     .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
     .small { font: var(--mat-sys-body-small); }

@@ -75,6 +75,10 @@ public class MemberService {
         if (target.getRole() == SpaceRole.OWNER && actor.role() != SpaceRole.OWNER) {
             throw new ForbiddenException("Only an owner can change an owner");
         }
+        if (target.getUserId().equals(currentSpace.member().userId()) && actor.role() != SpaceRole.OWNER) {
+            // Otherwise an admin restricted by an owner could lift their own restrictions ({"overrides": {}}).
+            throw new ForbiddenException("Only an owner can change their own permissions; you can leave the space");
+        }
         SpaceRole previousRole = target.getRole();
         EffectivePermissions before = access.permissionsOf(target);
 
@@ -107,6 +111,7 @@ public class MemberService {
         }
         members.saveAndFlush(target);
         EffectivePermissions after = access.permissionsOf(target);
+        requireWithinActor(actor, after);
         boolean permissionsChanged = !before.overrides().equals(after.overrides());
         boolean accountsChanged = !before.accountIds().equals(after.accountIds());
         if (previousRole != role || permissionsChanged || accountsChanged) {
@@ -265,6 +270,23 @@ public class MemberService {
         }
     }
 
+    /**
+     * Nobody but an owner leaves a member with more than they have themselves, in any section, whatever the request
+     * changed: an override sent, an override removed (back to a higher role default) or a role change. Checked on
+     * the result, so removing restrictions is covered too (security review #2, ADR 0013).
+     */
+    private static void requireWithinActor(EffectivePermissions actor, EffectivePermissions result) {
+        if (actor.role() == SpaceRole.OWNER) {
+            return;
+        }
+        for (Section s : Section.values()) {
+            if (!actor.level(s).atLeast(result.level(s))) {
+                throw new ForbiddenException("You cannot leave a member with " + result.level(s) + " on " + s
+                        + " (you have " + actor.level(s) + ")");
+            }
+        }
+    }
+
     private static void requireGrantable(EffectivePermissions actor, SpaceRole role) {
         if (!actor.canGrantRole(role)) {
             throw new ForbiddenException(role == SpaceRole.OWNER ? "Only an owner can grant the OWNER role"
@@ -273,7 +295,9 @@ public class MemberService {
     }
 
     private void requireAnotherOwner(SpaceMember owner) {
-        if (members.countBySpaceIdAndRole(owner.getSpaceId(), SpaceRole.OWNER) <= 1) {
+        // Locks the owner rows (SELECT ... FOR UPDATE) so two owners demoting or removing each other at the same
+        // time are serialised: the second one sees a single owner and gets 409 (security review #11).
+        if (members.lockBySpaceIdAndRole(owner.getSpaceId(), SpaceRole.OWNER).size() <= 1) {
             throw new ConflictException("A space needs at least one owner: make someone else owner first");
         }
     }

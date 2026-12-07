@@ -47,6 +47,18 @@ overrides could still grant the full `ADMIN` role, because role grants compared 
 anyone else never `OWNER`, and only a role whose **default level in every section is ≤ their own effective level**.
 Used for role changes, invitations and revoking an invitation. The frontend offers only those roles.
 
+**Member edits checked on the result** (security review, finding #2 — proven exploit): `replaceOverrides` only
+checked the overrides sent and then replaced all of them, so an admin restricted by an owner could send
+`{"overrides": {}}` for itself and get its full rights back, or raise others above itself by removing overrides or
+changing a role. Now (a) only an `OWNER` may change its own member (role, overrides, accounts); anyone else can only
+leave; (b) after any change by a non-owner, **every** section of the target's resulting effective level must be
+within the actor's own level (`MemberService.requireWithinActor`, `403` otherwise), whatever the request touched;
+(c) role changes and invitations use `canGrantRole` above.
+
+**Last owner under concurrency** (finding #11): the "at least one owner" check locks the space's owner rows
+(`SpaceMemberRepository.lockBySpaceIdAndRole`, `PESSIMISTIC_WRITE` = `SELECT … FOR UPDATE`) before counting, so two
+owners demoting or removing each other at the same moment are serialised and the second gets `409`.
+
 **Audit log** (module `audit`, table `audit_event`): synchronous listeners in the publishing transaction (an action
 that rolls back leaves no entry) record `MEMBER_ROLE_CHANGED / PERMISSIONS_CHANGED / ACCOUNTS_CHANGED / REMOVED /
 LEFT`, `INVITATION_CREATED / REVOKED / ACCEPTED`, `SPACE_RENAMED`, `STATEMENT_IMPORTED` (count only),

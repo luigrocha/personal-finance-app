@@ -380,6 +380,10 @@ a role whose default level in **every** section is within their own effective le
 anything. Example: an `ADMIN` whose `ASSETS` was lowered to `VIEW` can no longer grant `ADMIN` (`403`), only
 `EDITOR`/`VIEWER`.
 
+Member edits (`PATCH /members/{id}`) are also checked on the **result**: a member other than an owner cannot edit
+itself (`403`, it can only leave), and after the change every section of the target must be within the editor's own
+level (`403`), including levels raised indirectly by removing overrides or changing the role.
+
 ## Required level per route (additions)
 | Route | Read (GET) | Write |
 |---|---|---|

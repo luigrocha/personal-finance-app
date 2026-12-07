@@ -108,6 +108,7 @@ export class MockMembers {
     const target = this.find(memberId);
     if (!actor || !target) return problem(404, 'Not Found', `Member ${memberId} not found`);
     if (target.role === 'OWNER' && actor.role !== 'OWNER') return problem(403, 'Forbidden', 'Only an owner can change an owner');
+    if (actorId === memberId && actor.role !== 'OWNER') return problem(403, 'Forbidden', 'Only an owner can change their own permissions');
     const role: SpaceRole = body.role ?? target.role;
     if (role !== target.role) {
       if (!grantableRoles(actor.role, actor.effective).includes(role)) return problem(403, 'Forbidden', `You cannot grant the ${role} role`);
@@ -141,6 +142,9 @@ export class MockMembers {
         if (hidden !== undefined) return problem(404, 'Not Found', `Account ${hidden} not found`);
       }
     }
+    const resulting = effectiveLevels(role, normalizeOverrides(role, overrides));
+    const above = actor.role === 'OWNER' ? undefined : (Object.keys(resulting) as Section[]).find((s) => !atLeast(actor.effective[s], resulting[s]));
+    if (above) return problem(403, 'Forbidden', `You cannot leave a member with ${resulting[above]} on ${above}`);
     Object.assign(target, { role, overrides: normalizeOverrides(role, overrides), accountScope: scope, accountIds });
     return { status: 200, body: this.dto(target) };
   }

@@ -81,9 +81,10 @@ export class MembersPage {
     return me?.accountScope === 'SELECTED' ? me.accountIds : undefined;
   });
 
-  /** Owners and admins manage members; an admin never changes or removes an owner. */
+  /** Owners and admins manage members; an admin never changes or removes an owner, nor edits itself. */
   canManage(member: Member): boolean {
     if (!this.permissions.canEdit('MEMBERS')) return false;
+    if (this.isMe(member) && this.actorRole() !== 'OWNER') return false;
     return member.role !== 'OWNER' || this.actorRole() === 'OWNER';
   }
 

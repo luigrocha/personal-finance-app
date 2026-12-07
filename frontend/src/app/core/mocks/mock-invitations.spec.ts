@@ -75,3 +75,15 @@ describe('Mock invitations and audit log', () => {
     expect(grantableRoles('ADMIN', { ...ROLE_DEFAULTS.ADMIN, IMPORT: 'NONE' })).toEqual(['VIEWER']);
   });
 });
+
+describe('Mock members: security review #2', () => {
+  it('an admin cannot edit itself nor leave someone above its own levels', () => {
+    const backend = new MockBackend();
+    const call = (method: string, path: string, body: unknown = null) => backend.handle({ method, path, params: {}, body });
+    expect(call('PATCH', '/spaces/2/members/23', { role: 'ADMIN', overrides: {} }).status).toBe(200); // owner makes Bruno admin
+    expect(call('PATCH', '/spaces/2/members/23', { overrides: { ASSETS: 'NONE' } }).status).toBe(200);
+    backend.actAs(2, 23);
+    expect(call('PATCH', '/spaces/2/members/23', { overrides: {} }).status).toBe(403);
+    expect(call('PATCH', '/spaces/2/members/22', { overrides: { ASSETS: 'VIEW' } }).status).toBe(403); // EDITOR default ASSETS VIEW > NONE
+  });
+});

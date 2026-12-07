@@ -129,6 +129,44 @@ class MemberPermissionsIntegrationTest {
             updateMember(VIEWER, "{\"role\":\"OWNER\"}").andExpect(status().isForbidden());
             updateMember(VIEWER, "{\"overrides\":{\"PAYMENTS\":\"EDIT\"}}").andExpect(status().isOk());
         }
+
+        /** Security review #2: an admin restricted by an owner cannot lift the restriction by clearing overrides. */
+        @Test
+        void aRestrictedAdminCannotClearItsOwnOverrides() throws Exception {
+            updateMember(ADMIN, "{\"overrides\":{\"ASSETS\":\"NONE\",\"TRANSACTIONS\":\"VIEW\"}}")
+                    .andExpect(status().isOk());
+            actAs(ADMIN);
+            updateMember(ADMIN, "{\"overrides\":{}}").andExpect(status().isForbidden());
+            updateMember(ADMIN, "{\"accountScope\":\"ALL\"}").andExpect(status().isForbidden());
+            perform(get(base + "/goals")).andExpect(status().isForbidden());
+            perform(get(base + "/me")).andExpect(jsonPath("$.effective.ASSETS").value("NONE"))
+                    .andExpect(jsonPath("$.effective.TRANSACTIONS").value("VIEW"));
+        }
+
+        @Test
+        void anAdminNeverLeavesSomeoneAboveItselfEvenIndirectly() throws Exception {
+            updateMember(EDITOR, "{\"overrides\":{\"ASSETS\":\"NONE\"}}").andExpect(status().isOk());
+            updateMember(ADMIN, "{\"overrides\":{\"ASSETS\":\"NONE\"}}").andExpect(status().isOk());
+            actAs(ADMIN);
+            // removing the owner's restriction would give the editor ASSETS VIEW, more than the admin's NONE
+            updateMember(EDITOR, "{\"overrides\":{}}").andExpect(status().isForbidden());
+            // a role change: VIEWER -> EDITOR gives ASSETS VIEW
+            updateMember(VIEWER, "{\"role\":\"EDITOR\"}").andExpect(status().isForbidden());
+            // a direct override above the admin's own level
+            updateMember(EDITOR, "{\"overrides\":{\"ASSETS\":\"VIEW\"}}").andExpect(status().isForbidden());
+            // within its levels it still manages the editor
+            updateMember(EDITOR, "{\"overrides\":{\"ASSETS\":\"NONE\",\"PLANNING\":\"VIEW\"}}")
+                    .andExpect(status().isOk());
+            actAs(OWNER);
+            perform(get(base + "/members")).andExpect(jsonPath("$[?(@.role=='EDITOR')].effective.ASSETS")
+                    .value(org.hamcrest.Matchers.contains("NONE")));
+        }
+
+        @Test
+        void anOwnerStillEditsItself() throws Exception {
+            updateMember(ADMIN, "{\"role\":\"OWNER\"}").andExpect(status().isOk());
+            updateMember(OWNER, "{\"role\":\"ADMIN\"}").andExpect(status().isOk()); // steps down: another owner exists
+        }
     }
 
     @Nested

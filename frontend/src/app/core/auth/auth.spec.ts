@@ -1,7 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
+import { ActivatedRouteSnapshot, RedirectCommand, Router, RouterStateSnapshot, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../config/api-base-url';
 import { CurrentUser } from '../models';
@@ -9,6 +9,7 @@ import { authGuard } from './auth.guard';
 import { authInterceptor, credentialsInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 import { initials } from './initials';
+import { forgetInvitationToken, pendingInvitationToken, rememberInvitationToken, stashInvitationToken } from './pending-invitation';
 import { clearServiceWorkerDataCaches } from './sw-data-cache';
 
 const USER: CurrentUser = { id: 7, name: 'Ana Example', email: 'ana@example.com', displayName: 'Ana Example', avatarUrl: null, baseCurrency: 'BRL' };
@@ -81,6 +82,29 @@ describe('AuthService', () => {
     req.flush(USER);
     await login;
     expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('before logging in, tells the backend which invitation link this tab follows (security review 2, N1)', async () => {
+    const { http, auth } = setup();
+    rememberInvitationToken('tok-123');
+    const login = firstValueFrom(auth.devLogin('ana@example.com'));
+    const pending = http.expectOne({ method: 'POST', url: '/api/v1/auth/pending-invitation' });
+    expect(pending.request.body).toEqual({ token: 'tok-123' });
+    pending.flush(null, { status: 204, statusText: 'No Content' });
+    await tick();
+    http.expectOne('/api/v1/auth/dev-login').flush(USER);
+    await login;
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('logs in even when remembering the invitation fails', async () => {
+    const { http, auth } = setup();
+    rememberInvitationToken('tok-123');
+    const login = firstValueFrom(auth.devLogin('ana@example.com'));
+    http.expectOne('/api/v1/auth/pending-invitation').flush(null, { status: 429, statusText: 'Too Many Requests' });
+    await tick();
+    http.expectOne('/api/v1/auth/dev-login').flush(USER);
+    await expect(login).resolves.toEqual(USER);
   });
 
   it('remembers only in-app return URLs, once', () => {
@@ -212,5 +236,29 @@ describe('service worker data caches (security review #1)', () => {
     http.expectOne('/api/v1/goals').flush(null, { status: 401, statusText: 'Unauthorized' });
     await tick();
     expect(deleted.length).toBe(2);
+  });
+});
+
+describe('invitation links', () => {
+  afterEach(() => sessionStorage.clear());
+
+  it('/invitacion/:token keeps the token in this tab and continues on /invitacion, replacing the URL (N6)', () => {
+    setup();
+    const route = { paramMap: convertToParamMap({ token: 'abc_DEF-123' }) } as ActivatedRouteSnapshot;
+    const result = TestBed.runInInjectionContext(() => stashInvitationToken(route, {} as RouterStateSnapshot));
+    expect(result).toBeInstanceOf(RedirectCommand);
+    const command = result as RedirectCommand;
+    expect(TestBed.inject(Router).serializeUrl(command.redirectTo as UrlTree)).toBe('/invitacion');
+    expect(command.navigationBehaviorOptions?.replaceUrl).toBe(true);
+    expect(pendingInvitationToken()).toBe('abc_DEF-123');
+    forgetInvitationToken();
+    expect(pendingInvitationToken()).toBeNull();
+  });
+
+  it('ignores malformed tokens', () => {
+    rememberInvitationToken('not a token/../x');
+    expect(pendingInvitationToken()).toBeNull();
+    sessionStorage.setItem('pf.invitationToken', '<script>');
+    expect(pendingInvitationToken()).toBeNull();
   });
 });

@@ -196,8 +196,14 @@ export class MockBackend {
       }
       if (method === 'POST') return this.createSpace(req.body as { name: string; baseCurrency: Space['baseCurrency'] });
     }
-    const invitationLink = /^\/invitations\/([^/]+)(\/accept)?$/.exec(path);
-    if (invitationLink) return this.invitationLink(method, decodeURIComponent(invitationLink[1]), !!invitationLink[2]);
+    if (method === 'POST' && path === '/auth/pending-invitation') {
+      return { status: 204, body: null }; // the demo has no sign-up: nothing to remember
+    }
+    const invitationLink = /^\/invitations\/(preview|accept)$/.exec(path);
+    if (invitationLink) {
+      const token = String((req.body as { token?: unknown } | null)?.token ?? '');
+      return this.invitationLink(method, token, invitationLink[1] === 'accept');
+    }
     const match = /^\/spaces\/(\d+)(\/.*)?$/.exec(path);
     const space = match ? this.spaces.find((s) => s.id === Number(match[1])) : undefined;
     const backend = space ? this.backends.get(space.id) : undefined;
@@ -257,14 +263,16 @@ export class MockBackend {
     return backend.handle({ ...req, path: rest }, mine.accountScope === 'SELECTED' ? mine.accountIds : undefined, mine.effective.ASSETS);
   }
 
-  /** `GET /invitations/{token}` and `POST .../accept`: any logged-in user holding a link (not under a space). */
+  /**
+   * `POST /invitations/preview {token}` and `POST /invitations/accept {token}`: any logged-in user holding a link (not
+   * under a space). The token travels in the body, never in the URL (security review 2, N6).
+   */
   private invitationLink(method: string, token: string, accept: boolean): MockResponse {
+    if (method !== 'POST') return notFound(accept ? '/invitations/accept' : '/invitations/preview');
     const entry = [...this.invitations.entries()].find(([, inv]) => inv.has(token));
     const space = entry ? this.spaces.find((s) => s.id === entry[0]) : undefined;
     if (!entry || !space) return problem(404, 'Not Found', 'Invitation link not found');
-    if (accept && method === 'POST') return entry[1].accept(token, space);
-    if (!accept && method === 'GET') return entry[1].preview(token);
-    return notFound(`/invitations/${token}`);
+    return accept ? entry[1].accept(token, space) : entry[1].preview(token);
   }
 
   private addInvitations(spaceId: number): void {

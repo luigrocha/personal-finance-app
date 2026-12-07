@@ -1,9 +1,11 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, firstValueFrom, shareReplay, tap } from 'rxjs';
+import { Observable, firstValueFrom, from, of, shareReplay, switchMap, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { API_BASE_URL } from '../config/api-base-url';
+import { QUIET_ERRORS } from '../interceptors/error.interceptor';
 import { AuthProviders, CurrentUser } from '../models';
+import { pendingInvitationToken } from './pending-invitation';
 import { clearServiceWorkerDataCaches } from './sw-data-cache';
 
 /** Where the app goes back to after the Google round trip (the backend always lands on `/`). */
@@ -69,16 +71,39 @@ export class AuthService {
   }
 
   /** Full-page redirect to the backend, which runs the Google authorization code flow. */
-  loginWithGoogle(returnUrl: string | null): void {
+  async loginWithGoogle(returnUrl: string | null): Promise<void> {
     this.rememberReturnUrl(returnUrl);
+    const token = this.invitationToAnnounce();
+    if (token) await this.announcePendingInvitation(token);
     window.location.assign(`${environment.authBaseUrl}/oauth2/authorization/google`);
   }
 
   /** Development only (`app.security.mode=dev-login`): logs in as / creates the user with that email. */
   devLogin(email: string): Observable<CurrentUser> {
-    return this.http
-      .post<CurrentUser>(`${this.baseUrl}/auth/dev-login`, { email })
-      .pipe(tap((user) => this.state.set({ status: 'authenticated', user })));
+    const token = this.invitationToAnnounce();
+    return (token ? from(this.announcePendingInvitation(token)) : of(undefined)).pipe(
+      switchMap(() => this.http.post<CurrentUser>(`${this.baseUrl}/auth/dev-login`, { email })),
+      tap((user) => this.state.set({ status: 'authenticated', user })),
+    );
+  }
+
+  private invitationToAnnounce(): string | null {
+    return this.isDemo() ? null : pendingInvitationToken();
+  }
+
+  /**
+   * Before a login: tells the backend which invitation link this tab is following (security review 2, N1). Only
+   * then may the login create a new account for the invited email when sign-ups are restricted. A failure is
+   * ignored: the login itself still works.
+   */
+  private async announcePendingInvitation(token: string): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.post<void>(`${this.baseUrl}/auth/pending-invitation`, { token }, { context: new HttpContext().set(QUIET_ERRORS, true) }),
+      );
+    } catch {
+      // ignored on purpose (see above)
+    }
   }
 
   /**

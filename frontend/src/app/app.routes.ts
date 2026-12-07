@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
+import { stashInvitationToken } from './core/auth/pending-invitation';
 import { permissionGuard } from './core/permissions/permission.guard';
 import { DashboardPage } from './features/dashboard/dashboard-page';
 
@@ -80,8 +81,9 @@ const appRoutes: Routes = [
     loadComponent: () => import('./features/members/members-page').then((m) => m.MembersPage),
   },
   {
-    // The invitee is not a member yet: no permission guard, only the session (ADR 0013).
-    path: 'invitacion/:token',
+    // The invitee is not a member yet: no permission guard, only the session (ADR 0013). The token itself was
+    // moved out of the URL by the top-level `invitacion/:token` route below (security review 2, N6).
+    path: 'invitacion',
     title: $localize`:@@title.invitation:Invitación`,
     loadComponent: () => import('./features/invitation/invitation-page').then((m) => m.InvitationPage),
   },
@@ -93,6 +95,9 @@ export const routes: Routes = [
     title: $localize`:@@title.login:Iniciar sesión`,
     loadComponent: () => import('./features/login/login-page').then((m) => m.LoginPage),
   },
+  // The link of an invitation email: keeps the token (sessionStorage) and continues on `/invitacion`, so the token
+  // leaves the address bar and the history before anything else, even before the login.
+  { path: 'invitacion/:token', canActivate: [stashInvitationToken], children: [] },
   { path: '', canActivateChild: [authGuard], children: appRoutes },
   { path: '**', redirectTo: '' },
 ];

@@ -17,7 +17,8 @@
 #                plain-http local setups (http://localhost:8081) keep working.
 add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://lh3.googleusercontent.com; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://lh3.googleusercontent.com; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com; object-src 'none'$pf_csp_upgrade" always;
 add_header X-Content-Type-Options "nosniff" always;
-add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+# strict-origin-when-cross-origin, except no-referrer on invitation links ($pf_referrer_policy in nginx.conf).
+add_header Referrer-Policy $pf_referrer_policy always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 add_header X-Frame-Options "DENY" always;

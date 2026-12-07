@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -8,6 +8,7 @@ import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { InvitationsApi } from '../../core/api/invitations.api';
 import { AuthService } from '../../core/auth/auth.service';
+import { forgetInvitationToken, pendingInvitationToken } from '../../core/auth/pending-invitation';
 import { InvitationPreview, SpaceRole } from '../../core/models';
 import { SpaceService } from '../../core/services/space.service';
 
@@ -20,7 +21,7 @@ const ROLE_LABELS: Record<SpaceRole, string> = {
 };
 
 /** What the page shows besides the preview. */
-export type InvitationProblem = 'not-found' | 'expired' | 'used' | 'wrong-email' | 'member' | 'error';
+export type InvitationProblem = 'not-found' | 'expired' | 'used' | 'withdrawn' | 'wrong-email' | 'member' | 'error';
 
 /** Maps an API error of preview/accept to a page state (ADR 0013: 404 unknown/revoked, 410 expired/used...). */
 export function problemOf(error: unknown): { kind: InvitationProblem; invitedEmail?: string } {
@@ -30,7 +31,8 @@ export function problemOf(error: unknown): { kind: InvitationProblem; invitedEma
     case 404:
       return { kind: 'not-found' };
     case 410:
-      return { kind: body.reason === 'EXPIRED' ? 'expired' : 'used' };
+      if (body.reason === 'EXPIRED') return { kind: 'expired' };
+      return { kind: body.reason === 'INVITER_NO_LONGER_ALLOWED' ? 'withdrawn' : 'used' };
     case 403:
       return { kind: 'wrong-email', invitedEmail: body.invitedEmail };
     case 409:
@@ -41,9 +43,11 @@ export function problemOf(error: unknown): { kind: InvitationProblem; invitedEma
 }
 
 /**
- * `/invitacion/:token`: the invitee's side. Needs a session (the auth guard sends anonymous users to
- * `/login?returnUrl=/invitacion/…`) but no space. Shows who invites to which space and role; "Aceptar" joins it,
- * makes it the active space and goes home; "Rechazar" just leaves (nothing is stored).
+ * `/invitacion`: the invitee's side. The link `/invitacion/:token` only stores the token (this tab's sessionStorage)
+ * and comes here, so the token is never left in the address bar or the history (security review 2, N6). Needs a
+ * session (the auth guard sends anonymous users to `/login?returnUrl=/invitacion`; the login tells the backend which
+ * invitation is being followed, N1) but no space. Shows who invites to which space and role; "Aceptar" joins it,
+ * makes it the active space and goes home; "Rechazar" just leaves (the token is forgotten).
  */
 @Component({
   selector: 'app-invitation-page',
@@ -68,6 +72,10 @@ export function problemOf(error: unknown): { kind: InvitationProblem; invitedEma
             @case ('used') {
               <h1 i18n="@@invitation.usedTitle">Esta invitación ya se usó</h1>
               <p i18n="@@invitation.used">Cada enlace sirve una sola vez. Si no fuiste tú, pide una nueva invitación.</p>
+            }
+            @case ('withdrawn') {
+              <h1 i18n="@@invitation.withdrawnTitle">Esta invitación ya no es válida</h1>
+              <p i18n="@@invitation.withdrawn">Quien te invitó ya no puede darte este acceso. Pide una nueva invitación a quien administra el espacio.</p>
             }
             @case ('wrong-email') {
               <h1 i18n="@@invitation.wrongEmailTitle">Esta invitación es para otra cuenta</h1>
@@ -125,8 +133,8 @@ export class InvitationPage {
   private readonly spaces = inject(SpaceService);
   private readonly router = inject(Router);
 
-  /** Route parameter (component input binding). */
-  readonly token = input.required<string>();
+  /** The link being followed (see `pending-invitation.ts`); null when this tab has none. */
+  private readonly token = pendingInvitationToken();
 
   protected readonly roleLabels = ROLE_LABELS;
   readonly loading = signal(true);
@@ -138,19 +146,23 @@ export class InvitationPage {
   readonly inviter = computed(() => this.preview()?.invitedBy ?? $localize`:@@invitation.someone:Alguien`);
 
   constructor() {
-    effect(() => {
-      const token = this.token();
-      untracked(() => this.load(token));
-    });
+    if (this.token) {
+      this.load(this.token);
+    } else {
+      this.loading.set(false);
+      this.problem.set('not-found');
+    }
   }
 
   accept(): void {
+    if (!this.token) return;
     this.accepting.set(true);
     this.api
-      .accept(this.token())
+      .accept(this.token)
       .pipe(finalize(() => this.accepting.set(false)))
       .subscribe({
         next: (space) => {
+          forgetInvitationToken();
           this.spaces.load().subscribe(() => {
             this.spaces.select(space.id);
             void this.router.navigateByUrl('/');
@@ -161,12 +173,13 @@ export class InvitationPage {
   }
 
   goHome(): void {
+    forgetInvitationToken();
     void this.router.navigateByUrl('/');
   }
 
   /** Logs out and comes back here after logging in with the invited account. */
   async switchAccount(): Promise<void> {
-    const back = `/invitacion/${this.token()}`;
+    const back = '/invitacion'; // the token stays in this tab's sessionStorage
     try {
       await this.auth.logout();
     } finally {

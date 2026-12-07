@@ -34,13 +34,16 @@ export class InvitationsApi {
     return this.http.get<AuditEvent[]>(this.space.url('/audit'), { params });
   }
 
-  /** The invitee's side: not under a space. Errors are shown by the page itself (no snackbar). */
+  /**
+   * The invitee's side: not under a space. The token goes in the body, never in a URL (access logs, security
+   * review 2, N6). Errors are shown by the page itself (no snackbar).
+   */
   preview(token: string): Observable<InvitationPreview> {
-    return this.http.get<InvitationPreview>(`${this.baseUrl}/invitations/${encodeURIComponent(token)}`, { context: quiet() });
+    return this.http.post<InvitationPreview>(`${this.baseUrl}/invitations/preview`, { token }, { context: quiet() });
   }
 
   accept(token: string): Observable<Space> {
-    return this.http.post<Space>(`${this.baseUrl}/invitations/${encodeURIComponent(token)}/accept`, null, { context: quiet() });
+    return this.http.post<Space>(`${this.baseUrl}/invitations/accept`, { token }, { context: quiet() });
   }
 }
 

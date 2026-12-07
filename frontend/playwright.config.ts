@@ -4,6 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
  * End-to-end tests against the mock (in-browser, synthetic data) build: no backend needed.
  * Locally you can point to an installed Chrome with PW_CHROME=/path/to/chrome.
  */
+/** PW_PORT lets several checkouts run their E2E suites at the same time. */
+const PORT = process.env['PW_PORT'] ?? '4300';
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -11,7 +14,7 @@ export default defineConfig({
   retries: process.env['CI'] ? 1 : 0,
   reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://localhost:4300',
+    baseURL: `http://localhost:${PORT}`,
     locale: 'es-ES',
     timezoneId: 'America/Sao_Paulo',
     trace: 'retain-on-failure',
@@ -33,8 +36,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npx ng serve --configuration mock --port 4300',
-    url: 'http://localhost:4300',
+    command: `npx ng serve --configuration mock --port ${PORT}`,
+    url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env['CI'],
     timeout: 180_000,
   },

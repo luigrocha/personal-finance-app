@@ -37,6 +37,44 @@ module.exports = defineConfig([
     },
   },
   {
+    // Module boundaries (ADR 0005): a feature never imports another feature; core and shared never import
+    // features. What two features share moves to shared/ (UI, pure helpers) or core/ (API, models, services).
+    files: ['src/app/features/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.\\./(?!\\.\\./)',
+              message: 'A feature must not import another feature. Move the shared code to shared/ or core/.',
+            },
+            {
+              regex: '(^|/)features/',
+              message: 'A feature must not import another feature. Move the shared code to shared/ or core/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/core/**/*.ts', 'src/app/shared/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)features/',
+              message: 'core/ and shared/ are lower layers: they must not depend on a feature.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {

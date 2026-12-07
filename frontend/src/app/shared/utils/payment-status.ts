@@ -1,5 +1,5 @@
 import { PaymentRecord, ScheduledPayment } from '../../core/models';
-import { convertAmount } from '../../shared/utils/format';
+import { convertAmount } from './format';
 
 export type PaymentStatusTone = 'paid' | 'pending';
 

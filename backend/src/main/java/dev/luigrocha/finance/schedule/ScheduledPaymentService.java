@@ -2,15 +2,13 @@ package dev.luigrocha.finance.schedule;
 
 import dev.luigrocha.finance.account.AccountService;
 import dev.luigrocha.finance.common.error.NotFoundException;
-import dev.luigrocha.finance.payment.PaymentRecord;
-import dev.luigrocha.finance.payment.PaymentRecordRepository;
 import dev.luigrocha.finance.schedule.ScheduledPaymentDto.PaidThisMonth;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,15 +17,18 @@ public class ScheduledPaymentService {
 
     private final ScheduledPaymentRepository repository;
     private final AccountService accounts;
-    private final PaymentRecordRepository records;
+    private final PaymentStatusLookup paymentStatus;
+    private final ApplicationEventPublisher events;
     private final CurrentUser currentUser;
     private final Clock clock;
 
     public ScheduledPaymentService(ScheduledPaymentRepository repository, AccountService accounts,
-                                   PaymentRecordRepository records, CurrentUser currentUser, Clock clock) {
+                                   PaymentStatusLookup paymentStatus, ApplicationEventPublisher events,
+                                   CurrentUser currentUser, Clock clock) {
         this.repository = repository;
         this.accounts = accounts;
-        this.records = records;
+        this.paymentStatus = paymentStatus;
+        this.events = events;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -59,14 +60,14 @@ public class ScheduledPaymentService {
 
     @Transactional
     public void delete(Long id) {
-        repository.delete(require(id));
+        ScheduledPayment payment = require(id);
+        // Listeners run in this transaction: if undoing the records fails, the payment is not deleted either.
+        events.publishEvent(new ScheduledPaymentDeleted(payment.getUserId(), payment.getId()));
+        repository.delete(payment);
     }
 
     private Map<Long, PaidThisMonth> paidThisMonth() {
-        String period = YearMonth.now(clock).toString();
-        return records.findByUserIdAndPeriodOrderByPaidOnAscIdAsc(currentUser.id(), period).stream()
-                .collect(Collectors.toMap(PaymentRecord::getScheduledPaymentId,
-                        r -> new PaidThisMonth(r.getId(), r.getPaidOn()), (a, b) -> a));
+        return paymentStatus.paidIn(currentUser.id(), YearMonth.now(clock));
     }
 
     private ScheduledPayment require(Long id) {

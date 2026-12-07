@@ -4,6 +4,78 @@ Monorepo with an Angular PWA (`frontend/`) talking to a Spring Boot REST API (`b
 PostgreSQL. See the [README](../README.md#architecture) for the container view and
 [`api-contract.md`](api-contract.md) for the endpoints.
 
+## Modules
+
+The backend is a **modular monolith**: one top-level package per module under `dev.luigrocha.finance`.
+Each module owns its tables, entities and repository; other modules use its `*Service` or `*Queries`
+class, never its repository. The rules are enforced on every build by
+[`ArchitectureTest`](../backend/src/test/java/dev/luigrocha/finance/architecture/ArchitectureTest.java)
+(ArchUnit) — see [ADR 0005](adr/0005-modular-monolith-enforced-rules.md).
+
+```mermaid
+flowchart TB
+  subgraph read["Read models"]
+    dashboard
+    recurring
+  end
+  subgraph core["Core"]
+    statement --> transaction
+    transaction --> account
+    transaction --> category
+    budget --> category
+    payment --> schedule
+    payment --> asset
+    schedule --> account
+    goal --> asset
+  end
+  trip
+  dashboard --> statement & transaction & budget & schedule & payment & asset & account
+  recurring --> transaction & budget & account
+  goal --> dashboard
+  common[(common: errors, money, config)]
+  user[(user: CurrentUser)]
+```
+
+| Rule (ArchUnit) | Why |
+|---|---|
+| No cycles between modules | A module that must react to another one listens to an event or defines a port |
+| Repositories used only inside their module (demo seeder excepted) | Each module controls its own data and invariants |
+| `common` depends on no feature module | It is the bottom layer |
+| Nothing depends on `demo` | Demo data is an add-on, removable without breaking anything |
+| Controllers never touch repositories, never return entities | Thin HTTP layer; the API contract is DTO records |
+| No field injection | Explicit dependencies, classes testable without Spring |
+
+The frontend applies the same idea with ESLint `no-restricted-imports`: a `features/*` folder never
+imports another feature, and `core/` and `shared/` never import features.
+
+## Events between modules
+
+`schedule` must not know about `payment`, yet deleting a scheduled payment has to undo its
+records. Both directions are decoupled ([ADR 0006](adr/0006-domain-events-and-ports.md)):
+
+```mermaid
+sequenceDiagram
+  participant UI
+  participant S as schedule.ScheduledPaymentService
+  participant P as payment.PaymentRecordService
+  participant A as asset.AssetService
+  participant X as payment.PaymentRegisterExportListener
+  UI->>S: DELETE /scheduled-payments/{id}
+  S-)P: ScheduledPaymentDeleted (same transaction)
+  P->>A: revert each record's asset delta
+  P-)X: PaymentRegisterChanged
+  S->>S: delete scheduled payment
+  Note over S,X: commit
+  X->>X: AFTER_COMMIT → write registro_pagos.csv
+```
+
+- **Port**: `schedule.PaymentStatusLookup` ("which payments are paid this month") is defined by
+  `schedule` and implemented by `payment.PaymentRecordQueries`.
+- **Synchronous event**: `ScheduledPaymentDeleted` runs in the caller's transaction, so if undoing
+  fails, nothing is deleted.
+- **After-commit event**: the CSV export only sees committed data; a rolled-back payment never
+  reaches the file.
+
 ## Domain model
 
 ```mermaid

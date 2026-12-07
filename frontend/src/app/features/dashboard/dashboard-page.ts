@@ -23,7 +23,7 @@ import { DualMoneyPipe } from '../../shared/pipes/dual-money.pipe';
 import { ConvertPipe } from '../../shared/pipes/convert.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { currentYearMonth } from '../../shared/utils/format';
-import { paidThisMonthCount } from '../payments/payment-status';
+import { paidThisMonthCount } from '../../shared/utils/payment-status';
 import { buildCategoryOptions, buildTrendOptions, monthAxisLabel } from './dashboard-charts';
 import { buildProjectionOptions, projectionSentence, shortDate, upcomingEvents } from './projection-view';
 import {

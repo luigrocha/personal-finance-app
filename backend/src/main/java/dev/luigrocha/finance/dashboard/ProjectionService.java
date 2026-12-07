@@ -8,10 +8,10 @@ import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.dashboard.Projection.Event;
 import dev.luigrocha.finance.dashboard.Projection.Point;
 import dev.luigrocha.finance.payment.PaymentRecord;
-import dev.luigrocha.finance.payment.PaymentRecordRepository;
+import dev.luigrocha.finance.payment.PaymentRecordQueries;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
-import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
+import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -32,14 +32,14 @@ public class ProjectionService {
     static final int MIN_DAYS = 7;
     static final int MAX_DAYS = 365;
 
-    private final ScheduledPaymentRepository schedule;
-    private final PaymentRecordRepository records;
+    private final ScheduledPaymentQueries schedule;
+    private final PaymentRecordQueries records;
     private final AssetService assets;
     private final FxConverter fx;
     private final CurrentUser currentUser;
     private final Clock clock;
 
-    public ProjectionService(ScheduledPaymentRepository schedule, PaymentRecordRepository records,
+    public ProjectionService(ScheduledPaymentQueries schedule, PaymentRecordQueries records,
                              AssetService assets, FxConverter fx, CurrentUser currentUser, Clock clock) {
         this.schedule = schedule;
         this.records = records;
@@ -58,11 +58,11 @@ public class ProjectionService {
         LocalDate today = LocalDate.now(clock);
         LocalDate end = today.plusDays(days - 1L);
         YearMonth current = YearMonth.from(today);
-        Set<Long> paidThisMonth = records.findByUserIdAndPeriodOrderByPaidOnAscIdAsc(userId, current.toString())
+        Set<Long> paidThisMonth = records.recordsIn(userId, current)
                 .stream().map(PaymentRecord::getScheduledPaymentId).collect(Collectors.toSet());
 
         List<Event> events = new ArrayList<>();
-        for (ScheduledPayment p : schedule.findByUserIdOrderByDayOfMonthAscIdAsc(userId)) {
+        for (ScheduledPayment p : schedule.forUser(userId)) {
             for (YearMonth ym = current; !ym.isAfter(YearMonth.from(end)); ym = ym.plusMonths(1)) {
                 LocalDate due = ym.atDay(Math.min(p.getDayOfMonth(), ym.lengthOfMonth()));
                 if (ym.equals(current) && paidThisMonth.contains(p.getId())) {

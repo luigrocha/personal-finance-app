@@ -3,17 +3,17 @@ package dev.luigrocha.finance.dashboard;
 import dev.luigrocha.finance.account.Account;
 import dev.luigrocha.finance.account.AccountService;
 import dev.luigrocha.finance.budget.Budget;
-import dev.luigrocha.finance.budget.BudgetRepository;
+import dev.luigrocha.finance.budget.BudgetQueries;
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
-import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
+import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
 import dev.luigrocha.finance.statement.Statement;
-import dev.luigrocha.finance.statement.StatementRepository;
+import dev.luigrocha.finance.statement.StatementQueries;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
-import dev.luigrocha.finance.transaction.TransactionRepository;
+import dev.luigrocha.finance.transaction.TransactionQueries;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -33,17 +33,17 @@ class DashboardData {
     private static final java.util.List<String> FOOD_HINTS = java.util.List.of("comida", "food", "alimenta", "refei", "meal");
 
     private final AccountService accounts;
-    private final TransactionRepository transactions;
-    private final StatementRepository statements;
-    private final BudgetRepository budgets;
-    private final ScheduledPaymentRepository scheduledPayments;
+    private final TransactionQueries transactions;
+    private final StatementQueries statements;
+    private final BudgetQueries budgets;
+    private final ScheduledPaymentQueries scheduledPayments;
     private final FxConverter fx;
     private final CurrentUser currentUser;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    DashboardData(AccountService accounts, TransactionRepository transactions, StatementRepository statements,
-                  BudgetRepository budgets, ScheduledPaymentRepository scheduledPayments, FxConverter fx,
+    DashboardData(AccountService accounts, TransactionQueries transactions, StatementQueries statements,
+                  BudgetQueries budgets, ScheduledPaymentQueries scheduledPayments, FxConverter fx,
                   CurrentUser currentUser, Clock clock) {
         this.accounts = accounts;
         this.transactions = transactions;
@@ -72,7 +72,7 @@ class DashboardData {
     }
 
     List<Budget> budgets() {
-        return budgets.findByUserIdOrderByIdAsc(currentUser.id());
+        return budgets.forUser(currentUser.id());
     }
 
     /** Due month of the most recent imported statement, or the current month when there is none. */
@@ -80,7 +80,7 @@ class DashboardData {
         if (accountIds.isEmpty()) {
             return YearMonth.now(clock);
         }
-        return statements.findByAccountIdInOrderByDueDateDesc(accountIds).stream().findFirst()
+        return statements.newestFirst(accountIds).stream().findFirst()
                 .map(st -> YearMonth.from(st.getDueDate()))
                 .orElse(YearMonth.now(clock));
     }
@@ -90,7 +90,7 @@ class DashboardData {
         if (accountIds.isEmpty()) {
             return List.of();
         }
-        return statements.findByAccountIdInOrderByDueDateDesc(accountIds).stream()
+        return statements.newestFirst(accountIds).stream()
                 .filter(st -> {
                     YearMonth due = YearMonth.from(st.getDueDate());
                     return !due.isBefore(first) && !due.isAfter(last);
@@ -100,7 +100,7 @@ class DashboardData {
 
     /** Non-payment transactions of one statement. */
     List<Transaction> billedTransactions(Statement statement) {
-        return withoutPayments(transactions.findByStatementId(statement.getId()));
+        return withoutPayments(transactions.ofStatement(statement.getId()));
     }
 
     /** Non-payment transactions of the statements due in {@code [first, last]}. */
@@ -115,7 +115,7 @@ class DashboardData {
         if (accountIds.isEmpty()) {
             return List.of();
         }
-        return transactions.findByAccountIdInAndDateBetweenAndKindNot(accountIds, first.atDay(1),
+        return transactions.between(accountIds, first.atDay(1),
                 last.atEndOfMonth(), TransactionKind.PAYMENT);
     }
 
@@ -125,13 +125,13 @@ class DashboardData {
 
     /** Recurring non-card outflows (rent, condo, utilities...): card bills are already counted via statements. */
     List<ScheduledPayment> fixedExpenses() {
-        return scheduledPayments.findByUserIdOrderByDayOfMonthAscIdAsc(currentUser.id()).stream()
+        return scheduledPayments.forUser(currentUser.id()).stream()
                 .filter(p -> p.getType() != PaymentType.INCOME && p.getType() != PaymentType.CARD_BILL)
                 .toList();
     }
 
     List<ScheduledPayment> incomes() {
-        return scheduledPayments.findByUserIdAndType(currentUser.id(), PaymentType.INCOME);
+        return scheduledPayments.forUser(currentUser.id(), PaymentType.INCOME);
     }
 
     static Category categoryOf(ScheduledPayment p) {
@@ -157,8 +157,8 @@ class DashboardData {
     /** Sum of installments still to be billed, based on the latest statement of each account. */
     BigDecimal futureInstallments(List<Long> accountIds) {
         return sum(accountIds.stream()
-                .flatMap(id -> statements.findFirstByAccountIdOrderByDueDateDesc(id).stream())
-                .flatMap(s -> transactions.findByStatementId(s.getId()).stream())
+                .flatMap(id -> statements.latest(id).stream())
+                .flatMap(s -> transactions.ofStatement(s.getId()).stream())
                 .filter(t -> t.remainingInstallments() > 0)
                 .map(t -> fx.toBase(t.getAmount().multiply(BigDecimal.valueOf(t.remainingInstallments())),
                         t.getCurrency()))

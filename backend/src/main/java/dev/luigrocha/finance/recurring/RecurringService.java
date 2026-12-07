@@ -2,7 +2,7 @@ package dev.luigrocha.finance.recurring;
 
 import dev.luigrocha.finance.account.Account;
 import dev.luigrocha.finance.account.AccountService;
-import dev.luigrocha.finance.budget.BudgetRepository;
+import dev.luigrocha.finance.budget.BudgetQueries;
 import dev.luigrocha.finance.category.Category;
 import dev.luigrocha.finance.common.error.BadRequestException;
 import dev.luigrocha.finance.common.money.CurrencyCode;
@@ -10,7 +10,7 @@ import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.recurring.RecurringCharge.MonthAmount;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
-import dev.luigrocha.finance.transaction.TransactionRepository;
+import dev.luigrocha.finance.transaction.TransactionQueries;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -47,17 +47,17 @@ public class RecurringService {
     private static final Set<String> NOISE = Set.of("COM", "BR", "WWW", "LTDA", "SA", "PAG", "PGT", "DEB", "AUT",
             "PENDING", "MEMBERSHIP", "SUBSCRIPTION", "SUB");
 
-    private final TransactionRepository transactions;
+    private final TransactionQueries transactions;
     private final AccountService accounts;
     private final RecurringDecisionRepository decisions;
-    private final BudgetRepository budgets;
+    private final BudgetQueries budgets;
     private final CurrentUser currentUser;
     private final FxConverter fx;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public RecurringService(TransactionRepository transactions, AccountService accounts,
-                            RecurringDecisionRepository decisions, BudgetRepository budgets, CurrentUser currentUser,
+    public RecurringService(TransactionQueries transactions, AccountService accounts,
+                            RecurringDecisionRepository decisions, BudgetQueries budgets, CurrentUser currentUser,
                             FxConverter fx, Clock clock) {
         this.transactions = transactions;
         this.accounts = accounts;
@@ -96,7 +96,7 @@ public class RecurringService {
         YearMonth from = to.minusMonths(months - 1L);
         List<Long> own = accounts.currentUserAccounts().stream().map(Account::getId).toList();
         List<Transaction> rows = own.isEmpty() ? List.of()
-                : transactions.findByAccountIdInAndDateBetweenAndKindNot(own, from.atDay(1), to.atEndOfMonth(),
+                : transactions.between(own, from.atDay(1), to.atEndOfMonth(),
                         TransactionKind.PAYMENT);
 
         Map<String, List<Transaction>> byKey = rows.stream()
@@ -119,7 +119,7 @@ public class RecurringService {
                 .filter(c -> c.priceChange() != null && c.priceChange().signum() > 0).count();
         BigDecimal planned = active.stream().map(RecurringCharge::plannedBase).reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal limit = budgets.findByUserIdAndCategory(currentUser.id(), Category.SUBSCRIPTIONS)
+        BigDecimal limit = budgets.forCategory(currentUser.id(), Category.SUBSCRIPTIONS)
                 .map(b -> fx.toBase(b.getMonthlyLimit(), b.getCurrency())).orElse(null);
         return new RecurringReport(from, to, CurrencyCode.BRL, fx.usdRate(), monthly,
                 monthly.multiply(BigDecimal.valueOf(12)), increases, planned, monthly.subtract(planned), limit,

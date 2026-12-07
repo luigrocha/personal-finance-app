@@ -19,6 +19,8 @@ import dev.luigrocha.finance.common.money.CurrencyCode;
 import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
+import dev.luigrocha.finance.schedule.ScheduledPaymentDeleted;
+import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
 import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.io.IOException;
@@ -33,10 +35,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class PaymentRecordServiceTest {
@@ -49,6 +53,7 @@ class PaymentRecordServiceTest {
     private final AssetRepository assetRepository = mock(AssetRepository.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final List<PaymentRecord> stored = new ArrayList<>();
+    private final List<Object> published = new ArrayList<>();
 
     private ScheduledPayment rent;
     private ScheduledPayment salary;
@@ -73,10 +78,21 @@ class PaymentRecordServiceTest {
         when(repository.findByUserIdOrderByPeriodDescPaidOnDescIdDesc(1L)).thenAnswer(inv -> List.copyOf(stored));
     }
 
+    /** Wires the service with a publisher that delivers events synchronously, like Spring outside a transaction. */
     private PaymentRecordService service(String exportDirectory) {
-        return new PaymentRecordService(repository, scheduled, new AssetService(assetRepository, currentUser,
-                DEC_6_2026), new FxConverter(new BigDecimal("5.00")), new PaymentRegisterExporter(exportDirectory),
-                currentUser, DEC_6_2026);
+        PaymentRegisterExporter exporter = new PaymentRegisterExporter(exportDirectory);
+        AtomicReference<PaymentRegisterExportListener> listener = new AtomicReference<>();
+        ApplicationEventPublisher events = event -> {
+            published.add(event);
+            if (event instanceof PaymentRegisterChanged changed && listener.get() != null) {
+                listener.get().onRegisterChanged(changed);
+            }
+        };
+        PaymentRecordService service = new PaymentRecordService(repository, new ScheduledPaymentQueries(scheduled),
+                new AssetService(assetRepository, currentUser, DEC_6_2026), new FxConverter(new BigDecimal("5.00")),
+                events, currentUser, DEC_6_2026);
+        listener.set(new PaymentRegisterExportListener(service, exporter));
+        return service;
     }
 
     private PaymentRecordService service() {
@@ -136,6 +152,31 @@ class PaymentRecordServiceTest {
 
         assertThat(cash.getValue()).isEqualByComparingTo("5000.00");
         verify(repository).delete(record);
+    }
+
+    @Test
+    void deletingTheScheduledPaymentUndoesItsRecordsAndTheirAssetAdjustments() {
+        Asset cash = asset(1L, AssetType.CASH, CurrencyCode.BRL, "5000.00");
+        PaymentRecordService service = service();
+        service.pay(3L, new PayRequest(null, null, YearMonth.of(2026, 11), 1L, null));
+        service.pay(3L, new PayRequest(null, null, null, 1L, null));
+        assertThat(cash.getValue()).isEqualByComparingTo("400.00");
+        when(repository.findByUserIdAndScheduledPaymentId(1L, 3L)).thenReturn(List.copyOf(stored));
+        published.clear();
+
+        service.onScheduledPaymentDeleted(new ScheduledPaymentDeleted(1L, 3L));
+
+        assertThat(cash.getValue()).isEqualByComparingTo("5000.00");
+        stored.forEach(r -> verify(repository).delete(r));
+        assertThat(published).containsExactly(new PaymentRegisterChanged(1L));
+    }
+
+    @Test
+    void deletingAScheduledPaymentWithoutRecordsPublishesNothing() {
+        service().onScheduledPaymentDeleted(new ScheduledPaymentDeleted(1L, 4L));
+
+        assertThat(published).isEmpty();
+        verify(repository, never()).delete(any());
     }
 
     @Test

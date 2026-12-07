@@ -8,7 +8,8 @@ import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.common.money.FxConverter;
 import dev.luigrocha.finance.schedule.PaymentType;
 import dev.luigrocha.finance.schedule.ScheduledPayment;
-import dev.luigrocha.finance.schedule.ScheduledPaymentRepository;
+import dev.luigrocha.finance.schedule.ScheduledPaymentDeleted;
+import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
 import dev.luigrocha.finance.user.CurrentUser;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -19,10 +20,10 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * "Mark as paid" for scheduled payments of the current user.
@@ -38,22 +39,22 @@ public class PaymentRecordService {
     static final String CSV_HEADER = "period,paid_on,name,type,amount,currency";
 
     private final PaymentRecordRepository repository;
-    private final ScheduledPaymentRepository scheduled;
+    private final ScheduledPaymentQueries scheduled;
     private final AssetService assets;
     private final FxConverter fx;
-    private final PaymentRegisterExporter exporter;
+    private final ApplicationEventPublisher events;
     private final CurrentUser currentUser;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
-    public PaymentRecordService(PaymentRecordRepository repository, ScheduledPaymentRepository scheduled,
-                                AssetService assets, FxConverter fx, PaymentRegisterExporter exporter,
+    public PaymentRecordService(PaymentRecordRepository repository, ScheduledPaymentQueries scheduled,
+                                AssetService assets, FxConverter fx, ApplicationEventPublisher events,
                                 CurrentUser currentUser, Clock clock) {
         this.repository = repository;
         this.scheduled = scheduled;
         this.assets = assets;
         this.fx = fx;
-        this.exporter = exporter;
+        this.events = events;
         this.currentUser = currentUser;
         this.clock = clock;
     }
@@ -72,7 +73,7 @@ public class PaymentRecordService {
     public PaymentRecordDto pay(Long scheduledPaymentId, PayRequest request) {
         PayRequest r = request != null ? request : PayRequest.EMPTY;
         Long userId = currentUser.id();
-        ScheduledPayment payment = scheduled.findByIdAndUserId(scheduledPaymentId, userId)
+        ScheduledPayment payment = scheduled.find(scheduledPaymentId, userId)
                 .orElseThrow(() -> new NotFoundException("Scheduled payment", scheduledPaymentId));
 
         LocalDate paidOn = r.paidOn() != null ? r.paidOn() : LocalDate.now(clock);
@@ -101,7 +102,7 @@ public class PaymentRecordService {
             // Concurrent POST for the same (scheduled payment, period): the unique constraint wins.
             throw alreadyPaid(payment, period);
         }
-        exportAfterCommit(userId);
+        events.publishEvent(new PaymentRegisterChanged(userId));
         return PaymentRecordDto.from(saved, payment.getName());
     }
 
@@ -110,21 +111,43 @@ public class PaymentRecordService {
         Long userId = currentUser.id();
         PaymentRecord record = repository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new NotFoundException("Payment record", id));
+        undo(record);
+        repository.flush();
+        events.publishEvent(new PaymentRegisterChanged(userId));
+    }
+
+    /**
+     * A scheduled payment is about to be deleted: undo its records first, reverting the asset adjustments they made
+     * (the foreign key would otherwise delete them and leave the asset values changed).
+     */
+    @EventListener
+    public void onScheduledPaymentDeleted(ScheduledPaymentDeleted event) {
+        List<PaymentRecord> records = repository.findByUserIdAndScheduledPaymentId(event.userId(),
+                event.scheduledPaymentId());
+        if (records.isEmpty()) {
+            return;
+        }
+        records.forEach(this::undo);
+        repository.flush();
+        events.publishEvent(new PaymentRegisterChanged(event.userId()));
+    }
+
+    private void undo(PaymentRecord record) {
         if (record.getFromAssetId() != null && record.getAssetDelta() != null) {
             assets.adjustValueIfPresent(record.getFromAssetId(), record.getAssetDelta().negate());
         }
         repository.delete(record);
-        repository.flush();
-        exportAfterCommit(userId);
     }
 
     /** All records of the current user, newest first, as CSV ({@value #CSV_HEADER}). */
     @Transactional(readOnly = true)
     public String exportCsv() {
-        return buildCsv(currentUser.id());
+        return csvFor(currentUser.id());
     }
 
-    private String buildCsv(Long userId) {
+    /** The register of one user as CSV; used by the export endpoint and the file export listener. */
+    @Transactional(readOnly = true)
+    public String csvFor(Long userId) {
         Map<Long, ScheduledPayment> byId = scheduledById(userId);
         StringBuilder csv = new StringBuilder(CSV_HEADER).append('\n');
         for (PaymentRecord r : repository.findByUserIdOrderByPeriodDescPaidOnDescIdDesc(userId)) {
@@ -139,26 +162,8 @@ public class PaymentRecordService {
         return csv.toString();
     }
 
-    /** Builds the CSV inside the transaction and writes it once the transaction has committed. */
-    private void exportAfterCommit(Long userId) {
-        if (!exporter.enabled()) {
-            return;
-        }
-        String csv = buildCsv(userId);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    exporter.write(csv);
-                }
-            });
-        } else {
-            exporter.write(csv);
-        }
-    }
-
     private Map<Long, ScheduledPayment> scheduledById(Long userId) {
-        return scheduled.findByUserIdOrderByDayOfMonthAscIdAsc(userId).stream()
+        return scheduled.forUser(userId).stream()
                 .collect(Collectors.toMap(ScheduledPayment::getId, Function.identity()));
     }
 

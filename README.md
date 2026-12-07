@@ -59,6 +59,10 @@ Every push runs, in GitHub Actions: backend tests (JUnit + JaCoCo), frontend uni
 **Lighthouse CI** on the demo build, which fails the build if accessibility, best practices or SEO drop
 below 95 or the layout shift goes over 0.1.
 
+**Architecture is tested too**: ArchUnit rules in `mvn verify` reject package cycles, cross-module
+repository access and controllers that leak entities; ESLint rejects imports between frontend features
+([ADR 0005](docs/adr/0005-modular-monolith-enforced-rules.md)).
+
 ## Screenshots
 
 All data shown is synthetic (mock mode: `npm run start:mock`).
@@ -106,7 +110,7 @@ flowchart LR
     API --> SVC --> DB
 ```
 
-More detail: [docs/architecture.md](docs/architecture.md) (domain model, import sequence) and the
+More detail: [docs/architecture.md](docs/architecture.md) (modules, events, domain model, import sequence) and the
 [Architecture Decision Records](docs/adr/).
 
 ## Tech stack

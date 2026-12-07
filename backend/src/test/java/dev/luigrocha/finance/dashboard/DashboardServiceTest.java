@@ -1,5 +1,9 @@
 package dev.luigrocha.finance.dashboard;
 
+import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
+import dev.luigrocha.finance.budget.BudgetQueries;
+import dev.luigrocha.finance.statement.StatementQueries;
+import dev.luigrocha.finance.transaction.TransactionQueries;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -53,7 +57,8 @@ class DashboardServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new DashboardService(new DashboardData(accounts, transactions, statements, budgets, scheduled,
+        service = new DashboardService(new DashboardData(accounts, new TransactionQueries(transactions), new StatementQueries(statements),
+                new BudgetQueries(budgets), new ScheduledPaymentQueries(scheduled),
                 new FxConverter(new BigDecimal("5.05")), currentUser, DEC_4_2026));
         when(currentUser.id()).thenReturn(1L);
         Account brl = account(1L, CurrencyCode.BRL);

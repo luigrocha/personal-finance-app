@@ -1,5 +1,7 @@
 package dev.luigrocha.finance.dashboard;
 
+import dev.luigrocha.finance.payment.PaymentRecordQueries;
+import dev.luigrocha.finance.schedule.ScheduledPaymentQueries;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -64,7 +66,7 @@ class ProjectionServiceTest {
     }
 
     private ProjectionService service() {
-        return new ProjectionService(schedule, records, new AssetService(assetRepository, currentUser, DEC_6_2026),
+        return new ProjectionService(new ScheduledPaymentQueries(schedule), new PaymentRecordQueries(records), new AssetService(assetRepository, currentUser, DEC_6_2026),
                 new FxConverter(new BigDecimal("5.00")), currentUser, DEC_6_2026);
     }
 

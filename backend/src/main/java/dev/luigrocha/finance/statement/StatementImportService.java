@@ -13,7 +13,7 @@ import dev.luigrocha.finance.statement.parser.ParsedTransaction;
 import dev.luigrocha.finance.statement.parser.StatementParser;
 import dev.luigrocha.finance.transaction.Transaction;
 import dev.luigrocha.finance.transaction.TransactionKind;
-import dev.luigrocha.finance.transaction.TransactionRepository;
+import dev.luigrocha.finance.transaction.TransactionQueries;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,12 +36,12 @@ public class StatementImportService {
     private final AccountService accounts;
     private final CategorizationService categorization;
     private final StatementRepository statements;
-    private final TransactionRepository transactions;
+    private final TransactionQueries transactions;
     private final Clock clock;
 
     public StatementImportService(PdfTextExtractor extractor, List<StatementParser> parsers, AccountService accounts,
                                   CategorizationService categorization, StatementRepository statements,
-                                  TransactionRepository transactions, Clock clock) {
+                                  TransactionQueries transactions, Clock clock) {
         this.extractor = extractor;
         this.parsers = parsers;
         this.accounts = accounts;
@@ -84,7 +84,7 @@ public class StatementImportService {
                 parsed.closingDate(), parsed.total(), parsed.previousBalance(), parsed.currency(), reconciled,
                 parsed.transactions().size(), warnings, clock.instant()));
 
-        transactions.saveAll(parsed.transactions().stream()
+        transactions.importAll(parsed.transactions().stream()
                 .map(t -> toEntity(t, statement, parsed))
                 .toList());
 

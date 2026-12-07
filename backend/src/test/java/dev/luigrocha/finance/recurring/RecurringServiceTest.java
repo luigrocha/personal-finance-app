@@ -1,5 +1,7 @@
 package dev.luigrocha.finance.recurring;
 
+import dev.luigrocha.finance.budget.BudgetQueries;
+import dev.luigrocha.finance.transaction.TransactionQueries;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -57,7 +59,8 @@ class RecurringServiceTest {
         when(decisions.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(budgets.findByUserIdAndCategory(1L, Category.SUBSCRIPTIONS)).thenReturn(Optional.of(
                 new Budget(1L, Category.SUBSCRIPTIONS, new BigDecimal("50.00"), CurrencyCode.BRL)));
-        service = new RecurringService(repository, accounts, decisions, budgets, currentUser,
+        service = new RecurringService(new TransactionQueries(repository), accounts, decisions, new BudgetQueries(budgets),
+                currentUser,
                 new FxConverter(new BigDecimal("5.00")), DEC_10_2026);
     }
 

@@ -13,4 +13,6 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, Lo
     boolean existsByScheduledPaymentIdAndPeriod(Long scheduledPaymentId, String period);
 
     Optional<PaymentRecord> findByIdAndUserId(Long id, Long userId);
+
+    List<PaymentRecord> findByUserIdAndScheduledPaymentId(Long userId, Long scheduledPaymentId);
 }

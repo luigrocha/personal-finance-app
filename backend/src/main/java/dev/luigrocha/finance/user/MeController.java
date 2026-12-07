@@ -1,6 +1,5 @@
 package dev.luigrocha.finance.user;
 
-import dev.luigrocha.finance.common.error.NotFoundException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,18 +10,14 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "User")
 public class MeController {
 
-    private final AppUserRepository users;
-    private final CurrentUser currentUser;
+    private final UserService users;
 
-    public MeController(AppUserRepository users, CurrentUser currentUser) {
+    public MeController(UserService users) {
         this.users = users;
-        this.currentUser = currentUser;
     }
 
     @GetMapping
     public MeResponse me() {
-        return users.findById(currentUser.id())
-                .map(MeResponse::from)
-                .orElseThrow(() -> new NotFoundException("User", currentUser.id()));
+        return users.me();
     }
 }

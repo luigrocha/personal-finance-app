@@ -28,7 +28,7 @@ import { currentYearMonth } from '../../shared/utils/format';
 import { groupPayments } from './payment-groups';
 import { PaymentDialog, PaymentDialogData } from './payment-dialog';
 import { PayDialog, PayDialogData } from './pay-dialog';
-import { PaymentStatus, isIncome, monthTotals, paymentStatus } from './payment-status';
+import { PaymentStatus, isIncome, monthTotals, paymentStatus } from '../../shared/utils/payment-status';
 
 const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
   CARD_BILL: 'credit_card',

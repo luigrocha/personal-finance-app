@@ -13,7 +13,7 @@ interface MemberPermissionRepository extends JpaRepository<MemberPermission, Lon
 
     List<MemberPermission> findByMemberIdIn(Collection<Long> memberIds);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("delete from MemberPermission p where p.memberId = :memberId")
     void deleteByMemberId(@Param("memberId") Long memberId);
 }

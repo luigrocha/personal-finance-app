@@ -15,7 +15,7 @@ interface MemberAccountRepository extends JpaRepository<MemberAccount, Long> {
 
     boolean existsByMemberIdAndAccountId(Long memberId, Long accountId);
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("delete from MemberAccount a where a.memberId = :memberId")
     void deleteByMemberId(@Param("memberId") Long memberId);
 }

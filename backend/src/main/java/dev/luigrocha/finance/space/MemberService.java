@@ -99,7 +99,7 @@ public class MemberService {
                 replaceAccounts(target, request, actor);
             }
         }
-        members.flush();
+        members.saveAndFlush(target);
         return toDto(target, users.profiles(List.of(target.getUserId())).get(target.getUserId()));
     }
 
@@ -138,7 +138,7 @@ public class MemberService {
         }
     }
 
-    /** Adds a user to a space (invitations are phase 4; used by tests and the demo seeder). */
+    /** Adds a user to a space with a role. Invitations are phase 4: today only tests call this. */
     @Transactional
     public Long addMember(Long spaceId, Long userId, SpaceRole role) {
         return members.save(new SpaceMember(spaceId, userId, role, clock.instant())).getId();

@@ -10,7 +10,6 @@ import {
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling, withViewTransitions } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
-import { provideEchartsCore } from 'ngx-echarts';
 import { HYDRATION_PROVIDERS } from '../environments/hydration';
 import { MOCK_HTTP_PROVIDERS } from '../environments/mock-http';
 import { routes } from './app.routes';
@@ -47,7 +46,6 @@ export const appConfig: ApplicationConfig = {
     ...MOCK_HTTP_PROVIDERS,
     // Demo build: hydration of the prerendered pages (with the HTTP transfer cache).
     ...HYDRATION_PROVIDERS,
-    provideEchartsCore({ echarts: () => import('./core/config/echarts').then((m) => m.default) }),
     { provide: LOCALE_ID, useValue: 'es' },
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-outlined' } },
     // Form fields set appearance="outline" in the templates: a MAT_FORM_FIELD_DEFAULT_OPTIONS provider here would

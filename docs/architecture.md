@@ -33,7 +33,7 @@ flowchart TB
   recurring --> transaction & budget & account
   goal --> dashboard
   common[(common: errors, money, config)]
-  user[(user: CurrentUser)]
+  user[(user: CurrentUser, login)]
 ```
 
 | Rule (ArchUnit) | Why |
@@ -76,6 +76,75 @@ sequenceDiagram
 - **After-commit event**: the CSV export only sees committed data; a rolled-back payment never
   reaches the file.
 
+## Security
+
+Login with Google is done by the backend (BFF, [ADR 0009](adr/0009-login-bff-session.md)); the browser
+only holds an `HttpOnly` session cookie (Spring Session JDBC, PostgreSQL) and the `XSRF-TOKEN` cookie.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (SPA)
+  participant N as nginx (same origin)
+  participant A as Spring Boot
+  participant G as Google
+  B->>N: GET /api/v1/me
+  N->>A: proxy
+  A-->>B: 401 problem+json
+  B->>B: /login → "Continuar con Google"
+  B->>N: GET /oauth2/authorization/google
+  A-->>B: 302 accounts.google.com (state, nonce)
+  B->>G: consent
+  G-->>B: 302 /login/oauth2/code/google?code=…
+  B->>N: GET /login/oauth2/code/google
+  A->>G: code → ID token (validated)
+  A->>A: OidcUserProvisioner → UserProvisioning (link sub / owner email / sign up)
+  A-->>B: 302 app.frontend-url + Set-Cookie SESSION (HttpOnly, Secure, Lax)
+  B->>N: GET /api/v1/me (cookie)
+  A-->>B: 200 { id, email, displayName, avatarUrl }
+```
+
+| `app.security.mode` | Used for | Behaviour |
+|---|---|---|
+| `oauth` (default) | production | Google login, session + CSRF, `/api/**` → 401 without session. Needs `GOOGLE_CLIENT_ID/SECRET` |
+| `dev-login` | local dev, E2E against the real backend | as `oauth` + `POST /api/v1/auth/dev-login {email}`; startup fails with profile `prod` or `app.environment=prod` |
+| `permit-all` | tests, the private local setup, `dev` profile default | no login, every request is the demo user |
+
+- `common.config.SecurityConfig` builds the filter chain; it does not know the `user` module: the
+  provisioner is plugged in as an `OAuth2UserService<OidcUserRequest, OidcUser>` bean.
+- `user.CurrentUser.id()` reads the `AppPrincipal` (Google or dev login) from the `SecurityContext`; in
+  `permit-all` it returns `app.demo-user-id`.
+- A new user publishes `user.UserSignedUp(userId)` so other modules can prepare what a new user needs.
+- Public: health, OpenAPI/Swagger, `/oauth2/**`, `/login/**`, `GET /api/v1/auth/providers`.
+- Frontend: `authGuard` on every route but `/login`; `authInterceptor` sends a 401 to
+  `/login?returnUrl=…`; `credentialsInterceptor` adds cookies and the XSRF header when the API is on another
+  origin (`ng serve`). The demo build answers `/me` and `/auth/providers` from the mock backend (no login).
+
+### Running the login locally
+
+1. Google Cloud console → *APIs & Services* → *Credentials* → *Create credentials* → *OAuth client ID*,
+   type **Web application** (configure the consent screen first, *External*, with yourself as test user).
+2. Authorized redirect URIs: `http://localhost:8080/login/oauth2/code/google` (backend run with
+   `./mvnw spring-boot:run`, SPA on `ng serve`) and `http://localhost:8081/login/oauth2/code/google`
+   (Docker Compose: nginx on `FRONTEND_PORT`). Add your public origin the same way in production.
+3. Export the credentials (never commit them):
+   ```bash
+   export GOOGLE_CLIENT_ID=… GOOGLE_CLIENT_SECRET=…
+   export APP_SECURITY_MODE=oauth APP_OWNER_EMAIL=you@example.com
+   ```
+4. Without Google: `APP_SECURITY_MODE=dev-login ./mvnw spring-boot:run` and log in with any email on `/login`
+   (`demo@example.com` is the seeded demo user).
+
+| Env var | Property | Default |
+|---|---|---|
+| `APP_SECURITY_MODE` | `app.security.mode` | `oauth`; `permit-all` in the `dev` profile |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | `app.security.google.*` | empty |
+| `APP_OWNER_EMAIL` | `app.bootstrap.owner-email` | empty (no linking) |
+| `APP_FRONTEND_URL` | `app.frontend-url` | `http://localhost:4200` |
+| `APP_ENVIRONMENT` | `app.environment` | `local`; `prod` in the `prod` profile |
+| `SESSION_TIMEOUT` | `spring.session.timeout` | `30d` |
+| `SESSION_COOKIE_SECURE` | `server.servlet.session.cookie.secure` | `true`; `false` in the `dev` profile |
+| `FORWARD_HEADERS_STRATEGY` | `server.forward-headers-strategy` | `framework` (trust `X-Forwarded-*` from nginx) |
+
 ## Domain model
 
 ```mermaid
@@ -94,6 +163,10 @@ erDiagram
         string name
         string email
         char3 base_currency "BRL"
+        string google_sub UK "nullable, Google account"
+        string display_name
+        string avatar_url
+        timestamp last_login_at
     }
     ACCOUNT {
         bigint id PK

@@ -29,6 +29,7 @@ npm run build     # production build with bundle budgets
 src/app
 ├── core/            # singletons
 │   ├── api/         # typed HttpClient services, one per REST resource
+│   ├── auth/        # AuthService (session via /me), authGuard, 401 + credentials interceptors, lazy user menu
 │   ├── models/      # TS mirror of docs/api-contract.md + Spanish enum labels ($localize)
 │   ├── interceptors/# loading, error (RFC 7807 → snackbar), mock backend
 │   ├── mocks/       # synthetic fixtures + in-memory MockBackend
@@ -40,6 +41,11 @@ src/app
 - **State**: `rxResource` + `signal`/`computed`/`linkedSignal`; no NgRx needed at this size.
 - **Mock mode**: the `mock` build configuration swaps `src/environments/*` via `fileReplacements`, so the fake
   backend is never shipped in real builds.
+- **Login** (ADR 0009): the backend does the Google login and keeps an `HttpOnly` session cookie; the SPA only
+  checks `GET /me`. Every route except `/login` has `authGuard`; a 401 goes to `/login?returnUrl=…`. With
+  `npm start` the API is on another origin (`:8080`), so `credentialsInterceptor` sends cookies and the
+  `X-XSRF-TOKEN` header; `environment.authBaseUrl` is where "Continuar con Google" navigates. The demo/mock
+  build has no real login (`/auth/providers` → `{ demo: true }`).
 - **Charts**: ECharts through `ngx-echarts`, tree-shaken (`core/config/echarts.ts`) and lazy-loaded.
 - **i18n**: UI strings are marked with `i18n` / `$localize` (source locale `es`); run `npm run extract-i18n`
   to produce a translation file.

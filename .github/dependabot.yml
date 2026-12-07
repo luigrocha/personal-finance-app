@@ -1,5 +1,3 @@
-# Weekly dependency update PRs (ADR 0012). Security updates for known vulnerabilities are raised as soon as GitHub
-# publishes an advisory, independently of this schedule (enable "Dependabot security updates" in the repo settings).
 version: 2
 updates:
   - package-ecosystem: maven
@@ -10,6 +8,9 @@ updates:
     groups:
       spring:
         patterns: ["org.springframework*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -19,15 +20,19 @@ updates:
     groups:
       angular:
         patterns: ["@angular/*", "@angular-devkit/*", "angular-eslint"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
 
   - package-ecosystem: docker
-    directories:
-      - /backend
-      - /frontend
+    directories: ["/backend", "/frontend"]
     schedule:
-      interval: weekly
+      interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

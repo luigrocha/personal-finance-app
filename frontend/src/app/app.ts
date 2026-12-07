@@ -1,5 +1,4 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -20,6 +19,7 @@ import { PermissionsService } from './core/permissions/permissions.service';
 import { SpaceService } from './core/services/space.service';
 import { ShortcutReader } from './core/services/shortcuts';
 import { ThemeService } from './core/services/theme.service';
+import { PrerenderState } from './core/services/prerender-state';
 import { NAV_GROUPS, NAV_ITEMS, NavGroup } from './nav-items';
 
 @Component({
@@ -93,7 +93,8 @@ export class App {
       filter((e) => e instanceof NavigationEnd),
       map((e) => e.urlAfterRedirects),
     ),
-    { initialValue: this.router.url },
+    // Before the first navigation the router still says `/`: the address bar knows (a hydrated /login must start bare).
+    { initialValue: this.router.navigated ? this.router.url : inject(Location).path() || '/' },
   );
   /** /login is a full page, without navigation or toolbar. */
   protected readonly bare = computed(() => this.url().startsWith('/login'));
@@ -125,6 +126,8 @@ export class App {
   protected readonly reviewCount = toSignal(
     combineLatest([
       toObservable(this.spaces.activeId),
+      // Prerendered demo from another day: ask again once hydrated (see PrerenderState).
+      toObservable(inject(PrerenderState).refresh),
       this.router.events.pipe(
         filter((e) => e instanceof NavigationEnd),
         startWith(null),
@@ -149,12 +152,6 @@ export class App {
   );
   protected readonly mockMode = environment.useMocks;
 
-  protected readonly isHandset = toSignal(
-    inject(BreakpointObserver)
-      .observe('(max-width: 959.98px)')
-      .pipe(map((state) => state.matches)),
-    { initialValue: true },
-  );
   /** Icon names used here: light_mode, dark_mode (listed for the icon-font subset check). */
   protected readonly themeIcon = computed(() => {
     this.theme.mode();

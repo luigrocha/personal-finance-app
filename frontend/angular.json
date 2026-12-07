@@ -78,8 +78,8 @@
                   "with": "src/environments/environment.mock.ts"
                 },
                 {
-                  "replace": "src/environments/extra-interceptors.ts",
-                  "with": "src/environments/extra-interceptors.mock.ts"
+                  "replace": "src/environments/mock-http.ts",
+                  "with": "src/environments/mock-http.mock.ts"
                 },
                 {
                   "replace": "src/environments/demo-hooks.ts",
@@ -108,14 +108,20 @@
                   "with": "src/environments/environment.mock.ts"
                 },
                 {
-                  "replace": "src/environments/extra-interceptors.ts",
-                  "with": "src/environments/extra-interceptors.mock.ts"
+                  "replace": "src/environments/mock-http.ts",
+                  "with": "src/environments/mock-http.mock.ts"
                 },
                 {
                   "replace": "src/environments/demo-hooks.ts",
                   "with": "src/environments/demo-hooks.mock.ts"
+                },
+                {
+                  "replace": "src/environments/hydration.ts",
+                  "with": "src/environments/hydration.demo.ts"
                 }
-              ]
+              ],
+              "server": "src/main.server.ts",
+              "outputMode": "static"
             }
           },
           "defaultConfiguration": "production"

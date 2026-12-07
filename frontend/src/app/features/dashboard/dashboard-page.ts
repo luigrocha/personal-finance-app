@@ -1,5 +1,5 @@
 import { PercentPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Segmented, SegmentOption } from '../../shared/components/segmented/segmented';
 import { MatButtonModule } from '@angular/material/button';
@@ -35,6 +35,7 @@ import {
   leadSentence,
 } from './overview-view';
 import { PermissionsService } from '../../core/permissions/permissions.service';
+import { PrerenderState } from '../../core/services/prerender-state';
 import { SpaceService, inSpace } from '../../core/services/space.service';
 
 export type DashboardMode = 'normal' | 'month';
@@ -216,4 +217,18 @@ export class DashboardPage {
   readonly categoryOptions = computed(() => buildCategoryOptions(this.data()?.byCategory ?? [], this.dark()));
 
   readonly categoryChartHeight = computed(() => Math.max(160, (this.data()?.byCategory.length ?? 0) * 32 + 16));
+
+  constructor() {
+    // Prerendered demo built on another day: reload in place (values kept while loading, so nothing moves).
+    const prerender = inject(PrerenderState);
+    effect(() => {
+      if (prerender.refresh()) untracked(() => this.reloadAll());
+    });
+  }
+
+  private reloadAll(): void {
+    for (const r of [this.summary, this.overview, this.assets, this.scheduled, this.projection, this.reviewCount, this.trend]) {
+      r.reload();
+    }
+  }
 }

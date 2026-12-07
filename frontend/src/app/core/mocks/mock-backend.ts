@@ -107,7 +107,7 @@ function daysInMonth(year: number, month0: number): number {
 }
 
 /**
- * In-memory fake of the Spring Boot API used by `mockBackendInterceptor`: the list of spaces plus one
+ * In-memory fake of the Spring Boot API used by `MockHttpBackend`: the list of spaces plus one
  * {@link MockSpaceBackend} per space, so every space has its own data like in the real API
  * (`/spaces/{spaceId}/...`; unknown spaces are 404).
  */

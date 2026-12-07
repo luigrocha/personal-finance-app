@@ -1,11 +1,11 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpBackend, provideHttpClient } from '@angular/common/http';
 import { ApplicationRef, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { DEMO_HOOKS } from '../../../environments/demo-hooks.mock';
 import { AuthService } from '../auth/auth.service';
 import { API_BASE_URL } from '../config/api-base-url';
-import { mockBackendInterceptor } from '../interceptors/mock-backend.interceptor';
+import { MockHttpBackend } from './mock-http-backend';
 import { MockBackend } from '../mocks/mock-backend';
 import { PermissionsService } from '../permissions/permissions.service';
 import { SpaceService } from '../services/space.service';
@@ -33,7 +33,8 @@ function setUp(hooks = DEMO_HOOKS) {
         { path: 'import', component: Blank },
         { path: 'payments', component: Blank },
       ]),
-      provideHttpClient(withInterceptors([mockBackendInterceptor])),
+      provideHttpClient(),
+      { provide: HttpBackend, useClass: MockHttpBackend },
       { provide: API_BASE_URL, useValue: '/api/v1' },
       { provide: DEMO_HOOKS_TOKEN, useValue: hooks },
     ],

@@ -40,6 +40,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+// Prerendered demo pages: the stored theme, applied by an inline script before the app starts (ThemeService then
+// sets it on <body> itself).
+html[data-theme='light'] body { color-scheme: light; }
+html[data-theme='dark'] body { color-scheme: dark; }
+
 h1, h2, h3 { margin: 0; }
 
 // ---- Reusable layout primitives -------------------------------------------

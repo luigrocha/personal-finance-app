@@ -1,0 +1,42 @@
+import { EnvironmentProviders, Provider } from '@angular/core';
+import { provideClientHydration, withHttpTransferCacheOptions, withI18nSupport } from '@angular/platform-browser';
+import { readPersona } from '../app/core/demo/personas';
+
+/**
+ * Demo build, prerendered at build time (ADR 0008, "Prerendered demo"): the client hydrates the prerendered DOM and
+ * replays the mock API answers made during the prerender (HTTP transfer cache) until the app is stable.
+ */
+export const HYDRATION_PROVIDERS: (Provider | EnvironmentProviders)[] = [
+  // i18n: the templates use i18n blocks; without it Angular skips hydrating those components.
+  provideClientHydration(withI18nSupport(), withHttpTransferCacheOptions({})),
+];
+
+/** Attribute the prerender writes on `<app-root>`: the route it rendered (`/`, `/login`). */
+export const PRERENDERED_ROUTE_ATTR = 'data-prerendered';
+
+/**
+ * Before the bootstrap: the prerendered markup is hydrated only when it is the page this tab must show. It is
+ * dropped (and the app renders from scratch, like the SPA) when
+ * - the page was served by a fallback (a deep link answered with another route's HTML: SPA fallback of a static
+ *   server, the service worker's navigation index), or
+ * - the tab views the demo as another persona (sessionStorage): the prerender is always the owner's data.
+ */
+export function prepareHydration(): void {
+  const root = document.querySelector('app-root');
+  const rendered = root?.getAttribute(PRERENDERED_ROUTE_ATTR);
+  if (!root || rendered == null) return;
+  if (rendered === currentRoute() && readPersona().key === 'owner') return;
+  root.replaceChildren();
+  root.removeAttribute('ngh');
+  root.removeAttribute(PRERENDERED_ROUTE_ATTR);
+  document.getElementById('ng-state')?.remove();
+}
+
+/** The app route of this URL: the path after the base href, without a trailing slash (`/`, `/login`, …). */
+function currentRoute(): string {
+  const base = new URL(document.baseURI).pathname.replace(/\/$/, '');
+  let path = location.pathname;
+  if (base && path.startsWith(base)) path = path.slice(base.length);
+  path = path.replace(/\/+$/, '');
+  return path === '' ? '/' : path;
+}

@@ -1,4 +1,4 @@
-import { loadMockBackend } from '../app/core/interceptors/mock-backend.interceptor';
+import { loadMockBackend } from '../app/core/demo/mock-http-backend';
 import type { DemoHooks } from './demo-hooks.model';
 
 /** Mock and demo builds: the persona switcher talks to the in-memory backend (same lazy chunk as the interceptor). */

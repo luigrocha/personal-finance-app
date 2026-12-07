@@ -65,13 +65,13 @@ describe('App shell', () => {
   it('renders the navigation grouped by section, with the review badge', async () => {
     const fixture = await start([TEST_SPACE], 7);
     const el = fixture.nativeElement as HTMLElement;
-    const groups = Array.from(el.querySelectorAll('.nav-group')).map((g) => g.textContent?.trim());
+    const groups = Array.from(el.querySelectorAll('aside .nav-group')).map((g) => g.textContent?.trim());
     expect(groups).toEqual(['Día a día', 'Planificar', 'Datos']);
     const text = el.textContent ?? '';
     for (const label of ['Resumen', 'Movimientos', 'Por revisar', 'Pagos', 'Presupuestos', 'Recurrentes', 'Metas', 'Viajes', 'Importar', 'Patrimonio', 'Reglas', 'Miembros']) {
       expect(text).toContain(label);
     }
-    expect(el.querySelector('[data-testid="nav-review-badge"]')!.textContent).toBe('7');
+    expect(el.querySelector('aside [data-testid="nav-review-badge"]')!.textContent).toBe('7');
   });
 
   it('hides the sections the member cannot see', async () => {
@@ -84,7 +84,7 @@ describe('App shell', () => {
     };
     const fixture = await start([{ ...TEST_SPACE, role: 'VIEWER' }], 2, viewer);
     const el = fixture.nativeElement as HTMLElement;
-    const links = Array.from(el.querySelectorAll('.side-nav a')).map((a) => a.textContent?.trim());
+    const links = Array.from(el.querySelectorAll('aside .side-nav a')).map((a) => a.textContent?.trim());
     expect(links).toHaveLength(8);
     for (const label of ['Resumen', 'Movimientos', 'Por revisar', 'Pagos', 'Presupuestos', 'Metas', 'Patrimonio', 'Reglas']) {
       expect(links.join()).toContain(label);
@@ -98,7 +98,7 @@ describe('App shell', () => {
   it('does not ask for the review count when movements are hidden', async () => {
     const noTransactions: MyPermissions = { ...owner(), role: 'VIEWER', effective: { ...ROLE_DEFAULTS.VIEWER, TRANSACTIONS: 'NONE', DASHBOARD: 'NONE' } };
     const fixture = await start([{ ...TEST_SPACE, role: 'VIEWER' }], 0, noTransactions);
-    const text = (fixture.nativeElement as HTMLElement).querySelector('.side-nav')?.textContent ?? '';
+    const text = (fixture.nativeElement as HTMLElement).querySelector('aside .side-nav')?.textContent ?? '';
     expect(text).not.toContain('Movimientos');
     expect(text).not.toContain('Resumen');
     expect(text).toContain('Pagos');

@@ -1,6 +1,7 @@
 package dev.luigrocha.finance.common.error;
 
 import java.net.URI;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.ErrorResponseException;
@@ -13,6 +14,16 @@ public class ForbiddenException extends ErrorResponseException {
 
     public ForbiddenException(String detail) {
         super(HttpStatus.FORBIDDEN, problem(detail), null);
+    }
+
+    /** With extra problem properties (e.g. a machine readable {@code reason}) for the SPA. */
+    public ForbiddenException(String detail, Map<String, Object> properties) {
+        super(HttpStatus.FORBIDDEN, withProperties(problem(detail), properties), null);
+    }
+
+    private static ProblemDetail withProperties(ProblemDetail pd, Map<String, Object> properties) {
+        properties.forEach(pd::setProperty);
+        return pd;
     }
 
     private static ProblemDetail problem(String detail) {

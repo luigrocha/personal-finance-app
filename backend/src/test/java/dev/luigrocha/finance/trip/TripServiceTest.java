@@ -57,7 +57,7 @@ class TripServiceTest {
     private TripService on(String isoDay) {
         Clock clock = Clock.fixed(Instant.parse(isoDay + "T12:00:00Z"), ZoneOffset.UTC);
         return new TripService(trips, expenses, new FxConverter(new BigDecimal("5.00")), currentSpace,
-                currentUser, clock);
+                currentUser, event -> { }, clock);
     }
 
     @Test

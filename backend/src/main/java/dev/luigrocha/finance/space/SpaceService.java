@@ -91,8 +91,18 @@ public class SpaceService {
             throw new ForbiddenException("Only owners and admins can rename a space");
         }
         Space space = require(m.spaceId());
-        space.rename(r.name().trim());
+        String name = r.name().trim();
+        if (!name.equals(space.getName())) {
+            space.rename(name);
+            events.publishEvent(new SpaceRenamed(space.getId(), name));
+        }
         return SpaceDto.from(space, m.role());
+    }
+
+    /** Any space by id, described for a user who has (or is about to have) {@code role} in it; 404 if missing. */
+    @Transactional(readOnly = true)
+    public SpaceDto describe(Long spaceId, SpaceRole role) {
+        return SpaceDto.from(require(spaceId), role);
     }
 
     /**

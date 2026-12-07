@@ -91,8 +91,18 @@ class ArchitectureTest {
     private static final String[] DATA_MODULES = {
         ROOT + ".account..", ROOT + ".asset..", ROOT + ".budget..", ROOT + ".category..", ROOT + ".goal..",
         ROOT + ".payment..", ROOT + ".recurring..", ROOT + ".schedule..", ROOT + ".statement..",
-        ROOT + ".transaction..", ROOT + ".trip.."
+        ROOT + ".transaction..", ROOT + ".trip..", ROOT + ".invitation..", ROOT + ".audit.."
     };
+
+    /**
+     * Deliberate exceptions to the space-scoping rules, each justified (ADR 0013). The invitee of an invitation is
+     * not a member yet, so its link cannot live under {@code /api/v1/spaces/{spaceId}}: the token is the
+     * capability (a 256-bit secret naming one invitation of one space) and the service only works on that
+     * invitation's space afterwards.
+     */
+    private static final Set<String> UNSCOPED_BY_DESIGN = Set.of(
+            ROOT + ".invitation.InvitationRepository.findByTokenHash",
+            ROOT + ".invitation.InvitationController");
 
     /**
      * A query either names the space or the id of a space-scoped parent that the service has already loaded through
@@ -109,6 +119,8 @@ class ArchitectureTest {
             .areDeclaredInClassesThat().areAssignableTo(Repository.class)
             .and().areDeclaredInClassesThat().resideInAnyPackage(DATA_MODULES)
             .and().haveNameMatching("(find|exists|count|delete|remove|get|read|query|search|stream)[A-Z].*")
+            .and(com.tngtech.archunit.base.DescribedPredicate.describe("are not unscoped by design",
+                    (JavaMethod m) -> !UNSCOPED_BY_DESIGN.contains(m.getOwner().getName() + "." + m.getName())))
             .should(nameTheSpaceOrAScopedParent())
             .because("every row of a data module belongs to a space: a query without the space (or a parent that is "
                     + "itself space-scoped) could leak another space's data (ADR 0010)");
@@ -124,6 +136,8 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule dataControllersLiveUnderASpace = classes().that().areAnnotatedWith(RestController.class)
             .and().resideInAnyPackage(concat(DATA_MODULES, ROOT + ".dashboard.."))
+            .and(com.tngtech.archunit.base.DescribedPredicate.describe("are not unscoped by design",
+                    (JavaClass c) -> !UNSCOPED_BY_DESIGN.contains(c.getName())))
             .should(beMappedUnder(SpaceWebConfig.SPACE_ROUTES))
             .because("the space interceptor checks membership only on /api/v1/spaces/{spaceId}/** (ADR 0010)");
 

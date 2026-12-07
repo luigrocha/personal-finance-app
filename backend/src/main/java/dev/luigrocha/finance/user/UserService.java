@@ -2,6 +2,7 @@ package dev.luigrocha.finance.user;
 
 import dev.luigrocha.finance.common.error.NotFoundException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -35,5 +36,11 @@ public class UserService {
     @Transactional(readOnly = true)
     public MeResponse profile(Long id) {
         return users.findById(id).map(MeResponse::from).orElseThrow(() -> new NotFoundException("User", id));
+    }
+
+    /** Ids of the users whose stored email is this one (case-insensitive); usually zero or one. */
+    @Transactional(readOnly = true)
+    public List<Long> idsWithEmail(String email) {
+        return users.findByEmailIgnoreCase(email.trim()).stream().map(AppUser::getId).toList();
     }
 }

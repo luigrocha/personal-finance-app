@@ -49,6 +49,16 @@ public enum SpaceRole {
         return ordinal() < other.ordinal();
     }
 
+    /** The name shown to users (emails, audit summaries), in Spanish like the UI. */
+    public String label() {
+        return switch (this) {
+            case OWNER -> "Propietario";
+            case ADMIN -> "Administrador";
+            case EDITOR -> "Editor";
+            case VIEWER -> "Lector";
+        };
+    }
+
     /** Owners and admins manage members (an admin never touches an owner). */
     public boolean managesMembers() {
         return this == OWNER || this == ADMIN;

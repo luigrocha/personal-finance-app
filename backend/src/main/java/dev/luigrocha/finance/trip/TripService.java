@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
@@ -34,15 +35,17 @@ public class TripService {
     private final FxConverter fx;
     private final CurrentSpace currentSpace;
     private final CurrentUser currentUser;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public TripService(TripRepository trips, TripExpenseRepository expenses, FxConverter fx, CurrentSpace currentSpace,
-                       CurrentUser currentUser, Clock clock) {
+                       CurrentUser currentUser, ApplicationEventPublisher events, Clock clock) {
         this.trips = trips;
         this.expenses = expenses;
         this.fx = fx;
         this.currentSpace = currentSpace;
         this.currentUser = currentUser;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -89,6 +92,7 @@ public class TripService {
         Trip trip = require(id);
         expenses.deleteByTripId(trip.getId());
         trips.delete(trip);
+        events.publishEvent(new TripDeleted(trip.getSpaceId(), trip.getId()));
     }
 
     @Transactional(readOnly = true)

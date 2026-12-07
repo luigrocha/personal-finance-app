@@ -7,19 +7,22 @@ import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.user.MeResponse;
 import dev.luigrocha.finance.user.UserService;
 import java.time.Clock;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Members of the current space and their permissions (ADR 0011). Invariants: a space always keeps at least one OWNER;
- * nobody grants more than they have (role, section level or accounts); an ADMIN never modifies or removes an OWNER;
- * an OWNER always has the full role defaults (no overrides, every account).
+ * nobody grants more than they have (a role whose defaults exceed their own levels, a section level or accounts —
+ * ADR 0013); an ADMIN never modifies or removes an OWNER; an OWNER always has the full role defaults (no overrides,
+ * every account). Changes publish {@link MemberUpdated} / {@link MemberRemoved} for the audit log.
  */
 @Service
 public class MemberService {
@@ -31,12 +34,14 @@ public class MemberService {
     private final SpaceAccounts spaceAccounts;
     private final CurrentSpace currentSpace;
     private final UserService users;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     @SuppressWarnings("java:S107")
     public MemberService(SpaceMemberRepository members, MemberPermissionRepository overrides,
                          MemberAccountRepository selectedAccounts, SpaceAccessService access,
-                         SpaceAccounts spaceAccounts, CurrentSpace currentSpace, UserService users, Clock clock) {
+                         SpaceAccounts spaceAccounts, CurrentSpace currentSpace, UserService users,
+                         ApplicationEventPublisher events, Clock clock) {
         this.members = members;
         this.overrides = overrides;
         this.selectedAccounts = selectedAccounts;
@@ -44,6 +49,7 @@ public class MemberService {
         this.spaceAccounts = spaceAccounts;
         this.currentSpace = currentSpace;
         this.users = users;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -69,12 +75,12 @@ public class MemberService {
         if (target.getRole() == SpaceRole.OWNER && actor.role() != SpaceRole.OWNER) {
             throw new ForbiddenException("Only an owner can change an owner");
         }
+        SpaceRole previousRole = target.getRole();
+        EffectivePermissions before = access.permissionsOf(target);
 
         SpaceRole role = request.role() != null ? request.role() : target.getRole();
         if (role != target.getRole()) {
-            if (role.outranks(actor.role())) {
-                throw new ForbiddenException("You cannot grant a role above your own");
-            }
+            requireGrantable(actor, role);
             if (target.getRole() == SpaceRole.OWNER) {
                 requireAnotherOwner(target);
             }
@@ -100,7 +106,64 @@ public class MemberService {
             }
         }
         members.saveAndFlush(target);
+        EffectivePermissions after = access.permissionsOf(target);
+        boolean permissionsChanged = !before.overrides().equals(after.overrides());
+        boolean accountsChanged = !before.accountIds().equals(after.accountIds());
+        if (previousRole != role || permissionsChanged || accountsChanged) {
+            events.publishEvent(new MemberUpdated(target.getSpaceId(), target.getId(), target.getUserId(),
+                    previousRole, role, permissionsChanged, accountsChanged));
+        }
         return toDto(target, users.profiles(List.of(target.getUserId())).get(target.getUserId()));
+    }
+
+    /**
+     * Checks that the current member may give someone this role and these accounts (an invitation, ADR 0013):
+     * the role rule of {@link EffectivePermissions#canGrantRole}, never more accounts than they see, and an owner
+     * always with every account. Throws 403 / 400 / 404 (an account of another space or hidden) like an update.
+     */
+    @Transactional(readOnly = true)
+    public void checkGrantable(SpaceRole role, AccountScope scope, Collection<Long> accountIds) {
+        EffectivePermissions actor = currentSpace.permissions();
+        requireGrantable(actor, role);
+        if (scope == AccountScope.SELECTED) {
+            if (role == SpaceRole.OWNER) {
+                throw new BadRequestException("An owner always has full access: no account selection");
+            }
+            if (accountIds == null || accountIds.isEmpty()) {
+                throw new BadRequestException("Select at least one account");
+            }
+            requireVisibleAccounts(new LinkedHashSet<>(accountIds), actor);
+        } else if (actor.accountScope() != AccountScope.ALL) {
+            throw new ForbiddenException("You cannot grant access to every account");
+        }
+    }
+
+    /** True when one of these users already belongs to the space. */
+    @Transactional(readOnly = true)
+    public boolean anyIsMember(Long spaceId, Collection<Long> userIds) {
+        return userIds.stream().anyMatch(id -> members.findBySpaceIdAndUserId(spaceId, id).isPresent());
+    }
+
+    /**
+     * Adds a user who accepted an invitation, with the invited role and accounts (already checked when the
+     * invitation was created; an account deleted since then is simply not selected). 409 when already a member.
+     */
+    @Transactional
+    public Long join(Long spaceId, Long userId, SpaceRole role, AccountScope scope, Collection<Long> accountIds) {
+        if (members.findBySpaceIdAndUserId(spaceId, userId).isPresent()) {
+            throw new ConflictException("You are already a member of this space");
+        }
+        SpaceMember member = new SpaceMember(spaceId, userId, role, clock.instant());
+        if (scope == AccountScope.SELECTED && role != SpaceRole.OWNER) {
+            member.changeAccountScope(AccountScope.SELECTED);
+        }
+        Long id = members.saveAndFlush(member).getId();
+        if (member.getAccountScope() == AccountScope.SELECTED) {
+            Set<Long> existing = spaceAccounts.accountIdsIn(spaceId);
+            new LinkedHashSet<>(accountIds).stream().filter(existing::contains)
+                    .forEach(accountId -> selectedAccounts.save(new MemberAccount(id, accountId)));
+        }
+        return id;
     }
 
     /** Removes a member; anyone may remove themselves (leave the space) unless they are its last owner. */
@@ -121,6 +184,7 @@ public class MemberService {
         }
         members.delete(target);
         members.flush();
+        events.publishEvent(new MemberRemoved(target.getSpaceId(), target.getId(), target.getUserId(), self));
     }
 
     /**
@@ -138,7 +202,7 @@ public class MemberService {
         }
     }
 
-    /** Adds a user to a space with a role. Invitations are phase 4: today only tests call this. */
+    /** Adds a user to a space with a role, unchecked: tests and fixtures only (users join through invitations). */
     @Transactional
     public Long addMember(Long spaceId, Long userId, SpaceRole role) {
         return members.save(new SpaceMember(spaceId, userId, role, clock.instant())).getId();
@@ -186,15 +250,26 @@ public class MemberService {
             return;
         }
         Set<Long> ids = new LinkedHashSet<>(request.accountIds() != null ? request.accountIds() : List.of());
+        requireVisibleAccounts(ids, actor);
+        selectedAccounts.deleteByMemberId(target.getId());
+        ids.forEach(id -> selectedAccounts.save(new MemberAccount(target.getId(), id)));
+        target.changeAccountScope(AccountScope.SELECTED);
+    }
+
+    private void requireVisibleAccounts(Set<Long> ids, EffectivePermissions actor) {
         Set<Long> ofSpace = spaceAccounts.accountIdsIn(currentSpace.id());
         for (Long id : ids) {
             if (id == null || !ofSpace.contains(id) || !actor.canSeeAccount(id)) {
                 throw new NotFoundException("Account", id); // hidden or of another space: as if it did not exist
             }
         }
-        selectedAccounts.deleteByMemberId(target.getId());
-        ids.forEach(id -> selectedAccounts.save(new MemberAccount(target.getId(), id)));
-        target.changeAccountScope(AccountScope.SELECTED);
+    }
+
+    private static void requireGrantable(EffectivePermissions actor, SpaceRole role) {
+        if (!actor.canGrantRole(role)) {
+            throw new ForbiddenException(role == SpaceRole.OWNER ? "Only an owner can grant the OWNER role"
+                    : "You cannot grant the " + role + " role: its default levels exceed your own");
+        }
     }
 
     private void requireAnotherOwner(SpaceMember owner) {

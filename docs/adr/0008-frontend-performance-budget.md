@@ -100,10 +100,10 @@ after another: ≈ 3.2 s on Lighthouse mobile, performance median 84 (5 runs), T
 | Before | 84 | 3.2 s | 412 ms | 0.001 | 84 | 3.3 s | 383 ms |
 | Parallel bootstrap | 81 | 3.2 s | 483 ms | 0.001 | – | – | – |
 | Prerendered + hydration | 93 | 0.84 s | 320 ms | 0 | 93 | 0.67 s | 308 ms |
-| Shorter startup tasks (final) | 99 | 0.92 s | 149 ms | 0 | 99 | 0.77 s | 98 ms |
+| Shorter startup tasks, no flash (final) | 99 | 0.91 s | 136 ms | 0 | 99 | 0.77 s | 100 ms |
 
 Measured on a 2-core VM (`serve`, Lighthouse default simulated throttling); TBT varies by ±50–100 ms between runs
-of the same build there (another 5-run session of the final code: `/` 97, TBT 193 ms; `/login` 100, TBT 86 ms). The parallel bootstrap does not show in the demo (its session calls answer without
+of the same build there (other 5-run sessions of nearly the same code: `/` 97–99 with TBT 149–193 ms; `/login` 99–100 with TBT 86–98 ms). The parallel bootstrap does not show in the demo (its session calls answer without
 latency) but saves two round trips in the real app.
 
 ## Consequences

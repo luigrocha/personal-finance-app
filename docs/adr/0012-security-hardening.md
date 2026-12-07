@@ -73,7 +73,8 @@ upgrade-insecure-requests   (only when served over HTTPS)
 `429` problem+json with `Retry-After`. It runs right after `common.web.TrustedForwardedHeaderFilter` (so the IP
 is the client's, from `X-Forwarded-For`) and before Spring Security (a refused request costs no session
 lookup). The bucket is chosen on the decoded, normalized path (`/%61pi/v1/auth/…` is `/api/v1/auth/…`), and URIs
-with an encoded `/`, `\`, `.` or `%` are refused with 400 before any routing (security review #6). At most `app.rate-limit.max-keys` (10 000) clients are tracked, least recently seen dropped first.
+with an encoded `/`, `\`, `.` or `%` are refused with 400 before any routing (security review #6). At most
+`app.rate-limit.max-keys` (10 000) clients are tracked, least recently seen dropped first.
 Properties `app.rate-limit.*`; off in the test profile.
 
 - **Keyed by IP, not by session**: a session cookie is attacker-chosen before login, so a new random
@@ -121,14 +122,13 @@ independent check in the database that catches a query that forgot the filter.
   `PostgresIntegrationTest` (now connected as such a role) proves a forgotten filter inside space 1 cannot
   read, update, delete or insert space 2's rows.
 - **Superusers and `BYPASSRLS` roles skip RLS, even when forced.** The `postgres` Docker image makes
-  `POSTGRES_USER` a superuser, so with the default `docker-compose.yml` the policies are inert; the backend
-  logs a warning at startup in that case. To activate them, run the backend with a regular role that owns
-  the schema, e.g. on a fresh database:
-  ```sql
-  CREATE ROLE finance_app LOGIN PASSWORD '…' NOSUPERUSER NOBYPASSRLS;
-  ALTER DATABASE finance OWNER TO finance_app;  ALTER SCHEMA public OWNER TO finance_app;
-  ```
-  (an existing database also needs `REASSIGN OWNED BY <old owner> TO finance_app`, as a superuser).
+  `POSTGRES_USER` a superuser, so since the 2026-12-07 review (#8) Docker Compose connects the backend as
+  `APP_DB_USER` (`finance_app`): `scripts/db/10-app-role.sh`, mounted in `/docker-entrypoint-initdb.d`, creates it
+  on a new volume (`LOGIN NOSUPERUSER NOBYPASSRLS`) and makes it the owner of the database, the `public` schema
+  and everything in it. For a volume created before, the same idempotent script is run once by hand (README,
+  "Database role"); it alters each table, sequence and function instead of `REASSIGN OWNED`, which fails for the
+  bootstrap superuser. An `.env` without `APP_DB_USER` keeps the superuser: it works, the policies are inert and
+  the backend logs a warning at startup.
 
 **What RLS does not do here**: it is not an isolation boundary. The application chooses the value of
 `app.space_id`, so a bug in the interceptor, or code that runs outside a request, is not constrained, and
@@ -176,3 +176,25 @@ the code. OWASP dependency-check was rejected as too slow for this project; Depe
   and prints the new value.
 - One extra round trip (`set_config`) per connection checkout on PostgreSQL.
 - `V11` exists only on PostgreSQL: H2's schema history jumps from the previous migration to the next one.
+
+## Security review 2026-12-07
+
+An independent review of the multi-user features (ADR 0009–0012) found no cross-space access. Its findings and
+what changed:
+
+| # | Severity | Finding | Fix | Proof |
+|---|---|---|---|---|
+| 1 | High | The service worker cached every API response (dataGroup `api-read`) and kept it after logout | `ngsw-config.json` has no data group any more (asset groups still make the app shell work offline). Defence in depth: on logout and on any 401, `clearServiceWorkerDataCaches()` deletes `ngsw:*:data:*` caches | `auth.spec.ts` (mocked `caches`), `npm run check:csp` |
+| 2 | High (latent) | An ADMIN could remove the overrides that restrict them, or grant above their own levels | Handled with the invitations work (member-management rules) | — |
+| 3 | Medium (latent) | `ASSETS = NONE` still showed the asset list and net worth (supporting reads) | `GET /assets` needs `ASSETS VIEW`; the overview's `netWorth`/`liquidAssets`/`reserveMonths` are `null` and the projection starts at 0 (`includesAssets: false`) without it; the dashboard hides them, the payments page only loads assets with `ASSETS EDIT`; ADR 0011 and the mock backend follow | `AssetVisibilityIntegrationTest`, `PermissionMatrixIntegrationTest`, dashboard/payments/mock specs |
+| 4 | Medium (latent) | `PAYMENTS EDIT` could set any asset's value through "pay from asset" | Paying with `fromAssetId`, or deleting a record (or a scheduled payment whose records) that moved an asset, needs `ASSETS EDIT` too (403, checked in `PaymentRecordService`) | `AssetVisibilityIntegrationTest.payingFromAnAssetNeedsAssetsEdit` |
+| 5 | Medium | A client-sent `Forwarded` header chose the rate-limit key, even through nginx | `TrustedForwardedHeaderFilter`: forwarded headers only from `app.trusted-proxies` (`APP_TRUSTED_PROXIES`), stripped otherwise; `server.forward-headers-strategy` unset (startup fails with `framework`). nginx clears `Forwarded`, `X-Forwarded-Prefix`, `X-Forwarded-Port`, `X-Real-IP` and sets `X-Forwarded-For/Proto/Host` itself. `X-Forwarded-Host` stays `$http_host` (host **and** published port) and no `X-Forwarded-Port` is sent, because inside the container `$server_port` is 80 and Spring would let it override the port of the Google `redirect_uri` | `RateLimitIntegrationTest`, `TrustedForwardedHeaderFilterTest` |
+| 6 | Medium | `/%61pi/v1/auth/...` skipped the strict login limit | `RateLimitFilter` classifies the decoded, normalized path and refuses encoded `/`, `\`, `.` and `%` with 400 | `RateLimitFilterTest`, `RateLimitIntegrationTest.percentEncodedPathsHitTheStrictBucket` |
+| 7 | Medium | Catastrophic backtracking in user category rules (`(?:.*?){20}!`) | Rules compile and match with RE2/J (linear time); new patterns must be RE2-compatible and ≤ 200 characters (400); rules learned from a description are quoted literals; legacy stored patterns RE2/J rejects run on `java.util.regex` with a 50 ms budget per description | `CategoryRulesEngineTest`, `CategoryRuleReDoSIntegrationTest` |
+| 8 | Medium (deployment) | Compose published PostgreSQL and the backend on all interfaces; the app connected as superuser (RLS inert); `change-me` password | Only nginx is published (local compose: 127.0.0.1); `finance_app` owner role by default (above); `.env.example` has empty placeholders that make compose fail, with `openssl rand -base64 32` | `docker compose config`; role script verified on PostgreSQL 16 (legacy volume handed over, fresh database) |
+| 9 | Low | Any Google account could sign up | Optional `app.security.allowed-emails` (emails and `@domains`, verified email only; empty = anyone). `user.SignUpPolicy` beans are OR-ed, so invitations can add "has a pending invitation". Refused: `/login?error=not-allowed` (Spanish message), dev login 403 | `UserProvisioningTest`, `OidcUserProvisionerTest`, `login-page.spec.ts` |
+| 10 | Low | CSV formula injection in the payment register | Text cells starting with `= + - @`, tab or CR get a leading `'` (amounts stay numeric); the mock backend does the same | `PaymentRecordServiceTest`, `mock-backend.spec.ts` |
+| 11 | Low | Two owners demoting each other at once could leave a space without owner | Handled with the invitations work (member-management rules) | — |
+| 12 | Low | `permit-all` readable through DNS rebinding | `LocalHostOnlyFilter` (permit-all only): the raw `Host` must be `localhost`, `127.0.0.1`, `[::1]` or in `app.security.allowed-hosts`, else 403; health checks exempt; loud startup warning | `LocalHostOnlyIntegrationTest` |
+| 13 | Info | A jar without a profile ran as `dev` (permit-all, H2 console, Swagger) | No default profile: the base is `oauth` (fails fast without a Google client), Swagger off unless `SWAGGER_ENABLED`, no H2 console; `./mvnw spring-boot:run` still uses `dev` (`spring-boot.run.profiles` in the pom); CORS origins default to `app.frontend-url` | `DefaultProfileIsSafeTest` |
+

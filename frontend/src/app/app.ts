@@ -1,6 +1,6 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, computed, inject, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,6 +10,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { catchError, combineLatest, filter, from, map, of, startWith, switchMap } from 'rxjs';
 import { TransactionsApi } from './core/api/transactions.api';
 import { AuthService } from './core/auth/auth.service';
+import { SessionBootstrap } from './core/auth/session-bootstrap';
 import { initials } from './core/auth/initials';
 import { UserMenu } from './core/auth/user-menu';
 import { PersonaBanner } from './core/demo/persona-banner';
@@ -48,18 +49,7 @@ export class App {
 
   constructor() {
     // The active space must be known before any data request; pages wait for it (see SpaceService).
-    // Spaces follow the session: loaded when a user logs in (also dev login, without a page reload), cleared on logout.
-    void this.auth.check();
-    effect(() => {
-      const userId = this.auth.user()?.id;
-      untracked(() => {
-        if (userId !== undefined) {
-          this.spaces.loadOnce();
-        } else if (this.auth.isAnonymous()) {
-          this.spaces.setSpaces([]);
-        }
-      });
-    });
+    inject(SessionBootstrap).start();
   }
 
   protected onSpaceChange(event: Event): void {

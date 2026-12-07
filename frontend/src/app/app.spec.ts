@@ -29,6 +29,7 @@ describe('App shell', () => {
   beforeEach(() => {
     try {
       localStorage.removeItem('pf.space');
+      localStorage.removeItem('pf.session');
     } catch {
       /* no storage */
     }
@@ -147,5 +148,79 @@ describe('App shell', () => {
     http.expectNone('/api/spaces');
     http.expectNone((r) => r.url.includes('/review/count'));
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="user-menu"]')).toBeNull();
+  });
+
+  describe('with a session hint from the last visit', () => {
+    beforeEach(() => localStorage.setItem('pf.session', '2'));
+
+    it('asks for the user, the spaces and the permissions of the last space in parallel', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      // All three before any answer: one round trip instead of three.
+      const me = http.expectOne('/api/me');
+      const spaces = http.expectOne('/api/spaces');
+      const perms = http.expectOne('/api/spaces/2/me');
+      perms.flush(owner());
+      spaces.flush([TEST_SPACE, SHARED]);
+      me.flush(USER);
+      await tick();
+      fixture.detectChanges();
+      await tick();
+      // The answers are reused: no second /spaces once /me confirms the session.
+      http.expectNone('/api/spaces');
+      // Space 1 (personal) is the active one: the early answer for space 2 is not used for it.
+      http.expectOne('/api/spaces/1/me').flush(owner());
+      await tick();
+      http.match((r) => r.url.includes('/review/count')).forEach((r) => r.flush({ pending: 0 }));
+      await fixture.whenStable();
+      expect(localStorage.getItem('pf.session')).toBe('1');
+    });
+
+    it('uses the early permissions when their space becomes the active one', async () => {
+      localStorage.setItem('pf.space', '2');
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      http.expectOne('/api/spaces/2/me').flush(owner());
+      http.expectOne('/api/spaces').flush([TEST_SPACE, SHARED]);
+      http.expectOne('/api/me').flush(USER);
+      await tick();
+      fixture.detectChanges();
+      await tick();
+      http.expectNone((r) => r.url.endsWith('/me') && r.url.includes('/spaces/'));
+      http.match((r) => r.url.includes('/review/count')).forEach((r) => r.flush({ pending: 0 }));
+      await fixture.whenStable();
+    });
+
+    it('a 401 on the parallel requests neither redirects nor shows an error; the hint is forgotten', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      http.expectOne('/api/spaces').flush(null, { status: 401, statusText: 'Unauthorized' });
+      http.expectOne('/api/spaces/2/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+      http.expectOne('/api/me').flush(null, { status: 401, statusText: 'Unauthorized' });
+      await tick();
+      fixture.detectChanges();
+      http.expectNone('/api/spaces');
+      expect(localStorage.getItem('pf.session')).toBeNull();
+      expect(document.querySelector('mat-snack-bar-container')).toBeNull();
+    });
+
+    it('asks for the spaces again when the parallel request failed but the session is valid', async () => {
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      http.expectOne('/api/spaces').flush(null, { status: 503, statusText: 'Unavailable' });
+      http.expectOne('/api/spaces/2/me').flush(null, { status: 503, statusText: 'Unavailable' });
+      http.expectOne('/api/me').flush(USER);
+      await tick();
+      fixture.detectChanges();
+      await tick();
+      http.expectOne('/api/spaces').flush([SHARED]);
+      fixture.detectChanges();
+      await tick();
+      // The failed early permissions are asked again, not reused.
+      http.expectOne('/api/spaces/2/me').flush(owner());
+      await tick();
+      http.match((r) => r.url.includes('/review/count')).forEach((r) => r.flush({ pending: 0 }));
+      await fixture.whenStable();
+    });
   });
 });

@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../config/api-base-url';
 import { QUIET_ERRORS } from '../interceptors/error.interceptor';
 import { AuthProviders, CurrentUser } from '../models';
 import { pendingInvitationToken } from './pending-invitation';
+import { clearSessionHint } from './session-hint';
 import { clearServiceWorkerDataCaches } from './sw-data-cache';
 
 /** Where the app goes back to after the Google round trip (the backend always lands on `/`). */
@@ -53,6 +54,7 @@ export class AuthService {
       .catch((error: unknown) => {
         if (error instanceof HttpErrorResponse && error.status === 401) {
           this.state.set({ status: 'anonymous' });
+          clearSessionHint();
           void clearServiceWorkerDataCaches();
         }
         return null;
@@ -115,6 +117,7 @@ export class AuthService {
       await firstValueFrom(this.http.post<void>(`${this.baseUrl}/auth/logout`, null));
     } finally {
       this.state.set({ status: 'anonymous' });
+      clearSessionHint();
       await clearServiceWorkerDataCaches();
     }
   }
@@ -127,6 +130,7 @@ export class AuthService {
   /** An API call answered 401: the session expired or was closed elsewhere. */
   markUnauthenticated(): void {
     this.state.set({ status: 'anonymous' });
+    clearSessionHint();
     void clearServiceWorkerDataCaches();
   }
 

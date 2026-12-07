@@ -47,6 +47,9 @@ against the bank total, and rolled into budgets and forecasts.
 - **Shared spaces with roles and permissions**: owner, admin, editor and viewer, per-section overrides
   (e.g. a viewer who can mark payments as paid) and members limited to some accounts; managed from
   "Miembros y permisos" ([ADR 0011](docs/adr/0011-roles-and-permissions.md)).
+- **Invitations and history**: invite someone to a shared space by email with a role (and optionally only some
+  accounts); the single-use link is valid 7 days and only works for that verified email. A "Historial" shows who
+  changed members, invitations and data (metadata only).
 - **Mock mode** for the frontend so the UI can be explored without the backend.
 
 ## Live demo

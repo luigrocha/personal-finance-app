@@ -156,7 +156,7 @@ jobs:
         env:
           PW_CHROME: /usr/bin/google-chrome
       - name: Run Lighthouse and assert budgets
-        run: npx @lhci/cli@0.15 autorun
+        run: npx @lhci/cli@0.16 autorun
         env:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
 

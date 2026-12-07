@@ -17,6 +17,12 @@ export const HYDRATION_PROVIDERS: (Provider | EnvironmentProviders)[] = [
 export const PRERENDERED_ROUTE_ATTR = 'data-prerendered';
 
 /**
+ * Class the prerendered page's inline script puts on <html>, before the first paint, when the markup will not be
+ * used (same two cases as below): it is hidden instead of flashing, and dropped here.
+ */
+export const CSR_CLASS = 'pf-csr';
+
+/**
  * Before the bootstrap: the prerendered markup is hydrated only when it is the page this tab must show. It is
  * dropped (and the app renders from scratch, like the SPA) when
  * - the page was served by a fallback (a deep link answered with another route's HTML: SPA fallback of a static
@@ -26,12 +32,14 @@ export const PRERENDERED_ROUTE_ATTR = 'data-prerendered';
 export function prepareHydration(): void {
   const root = document.querySelector('app-root');
   const rendered = root?.getAttribute(PRERENDERED_ROUTE_ATTR);
+  const html = document.documentElement;
   if (!root || rendered == null) return;
-  if (rendered === currentRoute() && readPersona().key === 'owner') return;
+  if (!html.classList.contains(CSR_CLASS) && rendered === currentRoute() && readPersona().key === 'owner') return;
   root.replaceChildren();
   root.removeAttribute('ngh');
   root.removeAttribute(PRERENDERED_ROUTE_ATTR);
   document.getElementById('ng-state')?.remove();
+  html.classList.remove(CSR_CLASS);
 }
 
 /** The app route of this URL: the path after the base href, without a trailing slash (`/`, `/login`, …). */

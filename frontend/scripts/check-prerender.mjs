@@ -9,8 +9,8 @@
 //    href of the build, and in headless Chromium (phone and desktop):
 //    - `/` and `/login`: the prerendered nodes are still the ones on screen after hydration, no console error;
 //    - a deep link (`/metas`), also when a fallback serves the prerendered index.html (service worker, `serve -s`):
-//      the app renders that page;
-//    - a tab viewing the demo as another persona: the persona's data, not the prerendered owner's.
+//      the app renders that page, and the prerendered dashboard is never painted;
+//    - a tab viewing the demo as another persona: the persona's data, and the owner's prerender is never painted.
 //
 // Env: PW_CHROME (Chrome/Chromium binary, else Playwright's), PRERENDER_PORT (default 4346).
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -110,6 +110,28 @@ try {
     ['desktop', { viewport: { width: 1280, height: 800 } }],
   ]) {
     const context = await browser.newContext({ ...options, serviceWorkers: 'block' });
+    // Before any app script runs (main.js blocked): what the first paint shows.
+    for (const [route, persona, painted] of [
+      ['/', null, true],
+      ['/login', null, true],
+      ['/metas?fallback=index', null, false],
+      ['/', 'viewer', false],
+    ]) {
+      const page = await context.newPage();
+      await page.route(/\/(main|polyfills|chunk)-[^/]*\.js$/, (r) => r.abort());
+      if (persona) await page.addInitScript((p) => sessionStorage.setItem('pf.persona', p), persona);
+      await page.goto(at(route), { waitUntil: 'load' });
+      const shown = await page.evaluate(() => {
+        const root = document.querySelector('app-root');
+        return !!root && root.children.length > 0 && getComputedStyle(root).display !== 'none';
+      });
+      const label = `${device} ${route}${persona ? ` (as ${persona})` : ''}, before JS`;
+      if (shown !== painted)
+        problems.push(`${label}: prerendered markup ${painted ? 'not painted' : 'painted (would flash)'}`);
+      if (painted && route === '/' && !(await page.locator('[data-testid="lead"]').isVisible()))
+        problems.push(`${label}: the lead sentence is not visible`);
+      await page.close();
+    }
     const visit = async (route, check, { persona, selectors = [] } = {}) => {
       const page = await context.newPage();
       const errors = [];

@@ -1,6 +1,6 @@
 import { ApplicationRef, PLATFORM_ID, TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PRERENDERED_ROUTE_ATTR, prepareHydration } from '../../../environments/hydration.demo';
+import { CSR_CLASS, PRERENDERED_ROUTE_ATTR, prepareHydration } from '../../../environments/hydration.demo';
 import { storePersona } from '../demo/personas';
 import { apiPath } from '../demo/mock-http-backend';
 import { PRERENDERED_ON, PrerenderState, localDay } from './prerender-state';
@@ -86,6 +86,14 @@ describe('prerendered demo', () => {
       const root = page('/', '/demo/');
       prepareHydration();
       expect(root.childNodes).toHaveLength(0);
+    });
+
+    it('follows the inline script of the page: a hidden prerender (pf-csr) is dropped and shown again empty', () => {
+      const root = page('/', '/demo/');
+      document.documentElement.classList.add(CSR_CLASS);
+      prepareHydration();
+      expect(root.childNodes).toHaveLength(0);
+      expect(document.documentElement.classList.contains(CSR_CLASS)).toBe(false);
     });
 
     it('leaves a page that was not prerendered alone', () => {

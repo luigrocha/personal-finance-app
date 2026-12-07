@@ -58,10 +58,12 @@ after another: ≈ 3.2 s on Lighthouse mobile, performance median 84 (5 runs), T
   app is stable, so the first client render matches the HTML. The mock backend is now `HttpClient`'s
   `HttpBackend` instead of the last interceptor: Angular's transfer cache is a root interceptor, always after the
   app's interceptors, and could never see answers from a short-circuiting interceptor.
-- **When the prerendered markup is not used.** `prepareHydration()` (before the bootstrap) drops it and lets the app
-  render from scratch, exactly like the SPA, when the page was served by a fallback for another route (the service
-  worker's navigation index, `serve -s`, an old 404.html) or when the tab views the demo as another persona
-  (sessionStorage): the prerender is always the owner's data, so a persona tab never flashes the owner's numbers.
+- **When the prerendered markup is not used.** It is dropped and the app renders from scratch, exactly like the SPA,
+  when the page was served by a fallback for another route (the service worker's navigation index, `serve -s`,
+  Lighthouse CI's SPA fallback) or when the tab views the demo as another persona (sessionStorage): the prerender is
+  always the owner's data. An inline script at the end of `<head>` makes that decision before the first paint and
+  hides `<app-root>` (`html.pf-csr`), so neither the dashboard of a fallback nor the owner's numbers in a persona tab
+  are ever painted (or laid out); `prepareHydration()` then empties it before the bootstrap.
 - **Dates.** The prerendered numbers are from the build day (local time of the CI runner). `PrerenderState`
   compares that day with today's; when they differ, the dashboard reloads its data in place once the hydrated app
   is idle (the transfer cache is off by then; values are kept while reloading, so no skeleton and no layout
@@ -71,8 +73,7 @@ after another: ≈ 3.2 s on Lighthouse mobile, performance median 84 (5 runs), T
   below) instead of `BreakpointObserver`, which has no answer on the server: a prerendered shell must hydrate on
   phones and desktops alike. The drawer's links are rendered the first time it opens, and the nav marks the
   current section with a class binding on the URL signal instead of `RouterLinkActive`.
-- **Theme.** The prerendered page carries an inline script that applies the stored light/dark choice to `<html>`
-  before the first paint; `ThemeService` does not write the server's "system" choice into the page. Inline scripts
+- **Theme.** The same inline script applies the stored light/dark choice to `<html>` before the first paint; `ThemeService` does not write the server's "system" choice into the page. Inline scripts
   (theme, transfer state, event replay) exist only in the demo HTML on GitHub Pages, which sends no CSP.
 - **Service worker.** `ngsw-config.json` is unchanged: its navigation index is the prerendered `index.html`, used
   as is for `/` and dropped by `prepareHydration()` for any other route.
@@ -86,8 +87,10 @@ after another: ≈ 3.2 s on Lighthouse mobile, performance median 84 (5 runs), T
   the initial bundle.
 - **Checks.** `npm run check:prerender` (CI, after `build:demo`): the HTML holds the lead before any JavaScript;
   `/` and `/login` hydrate without re-rendering a node and without console errors, on a phone and a desktop
-  viewport; a deep link and a persona tab render their own page. Lighthouse CI asserts performance ≥ 0.9 and
-  LCP ≤ 2.5 s (warnings) on the prerendered `/` and `/login`; the client-rendered routes keep the 0.8 warning.
+  viewport; a deep link and a persona tab render their own page and never paint the prerendered one. Lighthouse
+  CI (now `@lhci/cli` 0.16, Lighthouse 13) asserts performance ≥ 0.9 and LCP ≤ 2.5 s (warnings) on the prerendered
+  `/` and `/login`; the client-rendered routes keep the 0.8 warning. Lighthouse 12 (`@lhci/cli` 0.15) simulated the
+  prerendered page's first paint as waiting for main.js (≈ 2.1 s instead of 0.9 s).
 - Tried and dropped after measuring: a lazy dashboard route (main.js −58 kB but no TBT gain: the dashboard already
   hydrates in its own task, and the real app would pay one more round trip) and deferring the toolbar's
   hydration (no measurable gain).

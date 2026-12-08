@@ -59,6 +59,8 @@ const todayIso = () => {
         <app-empty-state icon="flight_takeoff" title="Planifica tu próximo viaje" i18n-title="@@trips.emptyTitle" text="Ponle un tope por rubro (comida, transporte, regalos) y anota los gastos mientras viajas: te avisa si un rubro va más rápido que los días." i18n-text="@@trips.empty">
           @if (permissions.canEdit('PLANNING')) {
             <button mat-flat-button type="button" (click)="openTrip()" i18n="@@trips.emptyAction">Crear un viaje</button>
+          } @else {
+            <p class="muted small" data-testid="trips-read-only" i18n="@@trips.readOnly">Aún no hay viajes en este espacio. Tu rol es de solo lectura: quien edita Planificación puede crearlos.</p>
           }
         </app-empty-state>
       </div>

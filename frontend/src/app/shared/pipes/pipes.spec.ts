@@ -32,11 +32,11 @@ describe('DualMoneyPipe', () => {
   const pipe = new DualMoneyPipe();
 
   it('shows BRL and the USD equivalent', () => {
-    expect(pipe.transform(5050, 5.05)).toBe('R$ 5.050,00 · US$ 1.000,00');
+    expect(pipe.transform(5050, 5.05)).toBe('R$ 5.050,00 · ≈ US$ 1.000,00');
   });
 
   it('can return only the USD part', () => {
-    expect(pipe.transform(505, 5.05, 'usd')).toBe('US$ 100,00');
+    expect(pipe.transform(505, 5.05, 'usd')).toBe('≈ US$ 100,00');
   });
 
   it('handles a missing exchange rate', () => {

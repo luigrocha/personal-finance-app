@@ -133,7 +133,7 @@ describe('DashboardPage', () => {
       const cut = Array.from(el.querySelectorAll('[data-testid="cut-row"]')).map((r) => r.textContent);
       expect(cut).toHaveLength(2);
       expect(cut[0]).toContain('Compras online');
-      expect(cut[0]).toContain('US$ 300,00');
+      expect(cut[0]).not.toContain('US$'); // the US$ total is in the sentence below the table (critique M4)
       expect(el.querySelector('[data-testid="cut-back-text"]')?.textContent).toContain('liberas R$ 1.800 (US$ 360) al mes');
 
       const flow = el.querySelector('[data-testid="flow"]')!;

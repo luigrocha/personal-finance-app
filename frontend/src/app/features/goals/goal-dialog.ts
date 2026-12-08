@@ -58,7 +58,7 @@ export function toGoalInput(v: GoalFormValue): GoalInput {
           <mat-label i18n="@@goals.name">Nombre</mat-label>
           <input matInput formControlName="name" maxlength="120" data-testid="goal-name" />
           @if (form.controls.name.hasError('required')) {
-            <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+            <mat-error i18n="@@goal-dialog.required">Ponle un nombre a la meta</mat-error>
           }
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">

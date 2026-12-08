@@ -1,6 +1,7 @@
 package dev.luigrocha.finance.category;
 
 import dev.luigrocha.finance.common.error.BadRequestException;
+import dev.luigrocha.finance.common.error.NotFoundException;
 import dev.luigrocha.finance.space.CurrentSpace;
 import dev.luigrocha.finance.space.SpaceCreated;
 import dev.luigrocha.finance.space.SpaceDeleting;
@@ -54,6 +55,15 @@ public class CategoryRuleService {
     @Transactional
     public CategoryRuleDto learnLiteral(String description, Category category, int priority) {
         return save(Pattern.quote(description.trim()), category, priority);
+    }
+
+    /** Removes a rule of the current space (404 for another space's id); later imports stop using it. */
+    @Transactional
+    public void delete(Long id) {
+        Long spaceId = currentSpace.id();
+        CategoryRule rule = repository.findByIdAndSpaceId(id, spaceId).orElseThrow(() -> new NotFoundException("Category rule", id));
+        repository.delete(rule);
+        categorization.invalidate(spaceId);
     }
 
     private CategoryRuleDto save(String pattern, Category category, int priority) {

@@ -59,6 +59,34 @@ export class RulesPage {
   });
 
   readonly saving = signal(false);
+  /** The rule being edited: saving creates the new version and removes this one (critique M3). */
+  readonly editing = signal<CategoryRule | null>(null);
+
+  edit(rule: CategoryRule): void {
+    this.editing.set(rule);
+    this.form.setValue({ pattern: rule.pattern, category: rule.category, priority: rule.priority });
+    document.getElementById('rule-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  cancelEdit(): void {
+    this.editing.set(null);
+    this.form.reset();
+  }
+
+  async remove(rule: CategoryRule): Promise<void> {
+    this.api.delete(rule.id).subscribe({
+      next: async () => {
+        this.rules.update((list) => (list ?? []).filter((r) => r.id !== rule.id));
+        if (await this.notifications.undoable($localize`:@@rules.deleted:Regla «${rule.pattern}:pattern:» eliminada`)) {
+          this.api.create({ pattern: rule.pattern, category: rule.category, priority: rule.priority }).subscribe({
+            next: (restored) => this.rules.update((list) => [...(list ?? []), restored]),
+            error: () => undefined,
+          });
+        }
+      },
+      error: () => undefined,
+    });
+  }
 
   add(): void {
     if (this.form.invalid) {
@@ -72,10 +100,17 @@ export class RulesPage {
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (rule) => {
-          this.rules.update((list) => [...(list ?? []), rule]);
+          const replaced = this.editing();
+          this.rules.update((list) => [...(list ?? []).filter((r) => r.id !== replaced?.id), rule]);
+          this.editing.set(null);
           this.form.reset();
           this.sample.reset();
-          this.notifications.success($localize`:@@rules.created:Regla creada`);
+          if (replaced) {
+            this.api.delete(replaced.id).subscribe({ error: () => this.rules.reload() });
+            this.notifications.success($localize`:@@rules.updated:Regla actualizada`);
+          } else {
+            this.notifications.success($localize`:@@rules.created:Regla creada`);
+          }
         },
         error: () => undefined,
       });

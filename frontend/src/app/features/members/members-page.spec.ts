@@ -90,9 +90,12 @@ describe('MembersPage', () => {
     expect(ana).toContain('Solo: Cuenta conjunta (test)');
     expect(rows()[1].querySelector('.avatar')?.textContent?.trim()).toBe('AE');
     expect(rows()[0].textContent).toContain('(tú)');
-    // The sole owner cannot leave: a hint explains why instead of a button that would fail (409).
+    // Personal space: nothing to leave, and no "hand it over" hint either (critique M12).
     expect(rows()[0].querySelector('[data-testid="leave-space"]')).toBeNull();
-    expect(rows()[0].querySelector('[data-testid="sole-owner-hint"]')?.textContent).toContain('único propietario');
+    expect(rows()[0].querySelector('[data-testid="sole-owner-hint"]')).toBeNull();
+    // The sole owner of a shared space gets the hint instead of a button that would fail (409).
+    expect(fixture.componentInstance.isSoleOwner(MEMBERS[0])).toBe(true);
+    expect(fixture.componentInstance.isSoleOwner(MEMBERS[1])).toBe(false);
   });
 
   it('edits a section level and saves only what differs from the role', async () => {

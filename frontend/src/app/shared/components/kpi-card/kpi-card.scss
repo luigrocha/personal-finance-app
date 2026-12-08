@@ -25,7 +25,7 @@
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-large);
 
-  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--pf-tone, inherit); }
+  mat-icon { flex: none; font-size: 18px; width: 18px; height: 18px; color: var(--pf-tone, inherit); }
 }
 
 .kpi-value {

@@ -44,9 +44,12 @@
   display: flex;
   align-items: center;
   gap: 4px;
+
+  button { white-space: nowrap; }
 }
 
 .hint { margin: 12px 0 0; font: var(--mat-sys-body-small); }
+.row-actions .hint { margin: 0; max-width: 32ch; }
 
 .invitations {
   list-style: none;

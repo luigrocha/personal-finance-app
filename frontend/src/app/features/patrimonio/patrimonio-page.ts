@@ -145,7 +145,7 @@ export class PatrimonioPage {
       .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
         data: {
           title: $localize`:@@patrimonio.deleteTitle:Eliminar activo`,
-          message: $localize`:@@patrimonio.deleteMsg:¿Eliminar "${asset.name}:name:" del patrimonio?`,
+          message: $localize`:@@patrimonio.deleteMsg:¿Eliminar "${asset.name}:name:" del patrimonio? No se puede deshacer, y las metas que lo usan dejan de contarlo.`,
           confirmLabel: $localize`:@@common.delete:Eliminar`,
         },
       })

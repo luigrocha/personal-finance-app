@@ -118,8 +118,8 @@ public class AuditService {
             case INVITATION_ACCEPTED -> "Aceptó la invitación y se unió como " + role(d.get("role"));
             case SPACE_RENAMED -> "Renombró el espacio a «" + d.get("name") + "»";
             case STATEMENT_IMPORTED -> "Importó una factura con " + d.get("transactions") + " movimientos";
-            case SCHEDULED_PAYMENT_DELETED -> "Eliminó un pago programado (#" + e.getTargetId() + ")";
-            case TRIP_DELETED -> "Eliminó un viaje (#" + e.getTargetId() + ")";
+            case SCHEDULED_PAYMENT_DELETED -> "Eliminó un pago programado"; // ids only (ADR 0013): no internal id in the text
+            case TRIP_DELETED -> "Eliminó un viaje";
         };
     }
 

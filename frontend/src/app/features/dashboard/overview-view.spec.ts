@@ -1,5 +1,5 @@
 import { anOverview } from '../../../testing/fixtures';
-import { buildOverviewKpis, cutBackSentence, flowGroups, flowTotal, flowUsd, leadSentence } from './overview-view';
+import { buildOverviewKpis, cutBackSentence, flowGroups, flowTotal, flowUsd, leadSentence, leadTone } from './overview-view';
 
 describe('overview view helpers', () => {
   describe('buildOverviewKpis', () => {
@@ -45,8 +45,15 @@ describe('overview view helpers', () => {
   it('writes the lead sentence for negative and positive months', () => {
     expect(leadSentence(anOverview())).toBe('Un mes normal hoy cierra en −R$ 2.048: los gastos superan lo que entra.');
     const positive = anOverview();
-    positive.normalMonth = { ...positive.normalMonth, balance: 1234.6 };
-    expect(leadSentence(positive)).toBe('Un mes normal hoy deja R$ 1.235 libres: lo que entra cubre los gastos.');
+    positive.normalMonth = { ...positive.normalMonth, balance: 2234.6 };
+    expect(leadSentence(positive)).toBe('Un mes normal hoy deja R$ 2.235 libres: lo que entra cubre los gastos.');
+    expect(leadTone(positive)).toBe('positive');
+    // Below the goal the lead must not cheer while the "Saldo mensual" tile is red (critique N6).
+    const short = anOverview();
+    short.normalMonth = { ...short.normalMonth, balance: 1234.6 };
+    expect(leadSentence(short)).toBe('Un mes normal hoy deja R$ 1.235 libres: cubre los gastos, pero queda por debajo de la meta de +R$ 2.000.');
+    expect(leadTone(short)).toBe('short');
+    expect(leadTone(anOverview())).toBe('negative');
   });
 
   it('summarises the cut-back savings', () => {

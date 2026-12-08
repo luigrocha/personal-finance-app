@@ -133,6 +133,8 @@ a { text-underline-offset: 3px; }
 }
 
 .table-scroll {
+  position: relative; // keeps .visually-hidden cells inside the scroller (they widened the page)
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -277,3 +279,8 @@ a { text-underline-offset: 3px; }
     outline-offset: 2px;
   }
 }
+
+// A wide table scrolls inside its card instead of widening the page on phones: grid/flex children default to
+// min-width: auto, which lets their content push the whole layout sideways.
+.card, main.page, .two-col > *, app-assets-table { min-width: 0; }
+app-assets-table { display: block; }

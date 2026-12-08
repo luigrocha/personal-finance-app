@@ -35,6 +35,7 @@ import {
   flowGroups,
   flowTotal,
   leadSentence,
+  leadTone,
 } from './overview-view';
 import { PermissionsService } from '../../core/permissions/permissions.service';
 import { PrerenderState } from '../../core/services/prerender-state';
@@ -177,6 +178,11 @@ export class DashboardPage {
     const o = this.ov();
     return o ? leadSentence(o) : '';
   });
+  readonly leadTone = computed(() => {
+    const o = this.ov();
+    return o ? leadTone(o) : 'positive';
+  });
+  readonly leadIcon = computed(() => ({ negative: 'trending_down', short: 'trending_flat', positive: 'trending_up' })[this.leadTone()]);
   readonly cutBackText = computed(() => {
     const o = this.ov();
     return o ? cutBackSentence(o) : '';

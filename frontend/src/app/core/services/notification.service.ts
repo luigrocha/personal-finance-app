@@ -13,6 +13,11 @@ export class NotificationService {
     void this.open(message, undefined, { duration: 3000, panelClass: 'snack-success' });
   }
 
+  /** Neutral news the user should read but need not act on (e.g. why they landed on another page). */
+  info(message: string): void {
+    void this.open(message, $localize`:@@common.close:Cerrar`, { duration: 6000 });
+  }
+
   error(message: string): void {
     void this.open(message, $localize`:@@common.close:Cerrar`, { duration: 6000, panelClass: 'snack-error' });
   }

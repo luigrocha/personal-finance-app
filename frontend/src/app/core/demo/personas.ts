@@ -17,7 +17,7 @@ export interface Persona {
 }
 
 export const PERSONAS: readonly Persona[] = [
-  { key: 'owner', userId: 1, displayName: 'Demo User', email: 'demo@example.com', roleLabel: $localize`:@@persona.owner:Dueño` },
+  { key: 'owner', userId: 1, displayName: 'Demo User', email: 'demo@example.com', roleLabel: $localize`:@@persona.owner:Propietario` },
   { key: 'editor', userId: 2, displayName: 'Ana Ejemplo', email: 'ana.ejemplo@example.com', roleLabel: $localize`:@@persona.editor:Editor` },
   { key: 'viewer', userId: 3, displayName: 'Bruno Ejemplo', email: 'bruno.ejemplo@example.com', roleLabel: $localize`:@@persona.viewer:Lector` },
   // First run: a new user whose personal space is still empty (onboarding checklist and empty states).

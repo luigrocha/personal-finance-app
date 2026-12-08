@@ -65,4 +65,12 @@ describe('describeHttpError', () => {
     expect(describeHttpError(missing)).not.toContain('Mock');
     expect(describeHttpError(new HttpErrorResponse({ status: 400, error: { status: 400, detail: 'name must not be blank' } }))).toContain('Revísalos');
   });
+
+  it('gives each known conflict its own reason and next step', () => {
+    const conflict = (detail: string) => describeHttpError(new HttpErrorResponse({ status: 409, error: { status: 409, detail } }));
+    expect(conflict('A space needs at least one owner: make someone else owner first')).toContain('al menos un propietario');
+    expect(conflict('This person is already a member of the space')).toBe('Esa persona ya es miembro del espacio.');
+    expect(conflict('A statement due on 2026-01-10 was already imported for account 3')).toContain('ya se importó');
+    expect(conflict('Something new')).toContain('Recarga');
+  });
 });

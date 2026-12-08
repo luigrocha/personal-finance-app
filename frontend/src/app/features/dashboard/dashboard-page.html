@@ -65,8 +65,9 @@
     </div>
   } @else if (ov(); as o) {
     <!-- The answer first: is a normal month safe? Then the figures behind it. -->
-    <p class="card lead" data-testid="lead" [class.is-negative]="o.normalMonth.balance < 0">
-      <mat-icon aria-hidden="true">{{ o.normalMonth.balance < 0 ? 'trending_down' : 'trending_up' }}</mat-icon>
+    @let tone = leadTone();
+    <p class="card lead" data-testid="lead" [class.is-negative]="tone === 'negative'" [class.is-short]="tone === 'short'">
+      <mat-icon aria-hidden="true">{{ leadIcon() }}</mat-icon>
       <span>{{ lead() }}</span>
     </p>
 
@@ -85,8 +86,9 @@
     <section class="card projection" data-testid="projection">
       <div class="card-head">
         <h2 i18n="@@dashboard.projection">Tu saldo en los próximos 90 días</h2>
-        <a mat-button routerLink="/metas">
-          <span i18n="@@dashboard.goals">Metas</span>
+        <!-- The projection is built from the scheduled payments: link to where it comes from (critique N11). -->
+        <a mat-button routerLink="/payments" data-testid="projection-source">
+          <span i18n="@@dashboard.projectionSource">Ver pagos agendados</span>
           <mat-icon iconPositionEnd>chevron_right</mat-icon>
         </a>
       </div>

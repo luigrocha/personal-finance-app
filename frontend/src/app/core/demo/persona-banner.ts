@@ -21,7 +21,7 @@ import { PersonaService } from './persona.service';
         }
       </p>
       @if (persona.impersonating()) {
-        <button mat-button type="button" (click)="back()" [disabled]="persona.busy()" data-testid="persona-reset" i18n="@@persona.backToOwner">Volver a Dueño</button>
+        <button mat-button type="button" (click)="back()" [disabled]="persona.busy()" data-testid="persona-reset" i18n="@@persona.backToOwner">Volver a Propietario</button>
       }
     </div>
   `,

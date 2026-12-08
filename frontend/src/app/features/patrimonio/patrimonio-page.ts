@@ -27,7 +27,7 @@ import { SpaceService } from '../../core/services/space.service';
   template: `
     <header class="page-header">
       <h1 i18n="@@patrimonio.title">Patrimonio y deudas</h1>
-      @if (permissions.canEdit('ASSETS')) {
+      @if (permissions.canEdit('ASSETS') && list().length) {
         <button mat-flat-button type="button" (click)="open()" data-testid="add-asset">
           <mat-icon>add</mat-icon>
           <span i18n="@@patrimonio.add">Agregar activo</span>

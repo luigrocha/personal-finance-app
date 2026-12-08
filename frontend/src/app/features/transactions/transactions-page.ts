@@ -1,6 +1,6 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -73,6 +73,14 @@ export class TransactionsPage {
 
   private readonly filter = toSignal(this.filters.valueChanges.pipe(debounceTime(250)), {
     initialValue: this.filters.getRawValue(),
+  });
+
+  /** Phones: the filters fold behind a "Filtros" button so the list is on the first screen (design critique N15). */
+  readonly filtersOpen = signal(false);
+  /** Filters in use besides the default "this month" start, shown on the phone button. */
+  readonly activeFilterCount = computed(() => {
+    const f = this.filter();
+    return [f.to, f.accountId, f.category].filter((v) => v !== null && v !== undefined).length;
   });
 
   readonly accounts = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });

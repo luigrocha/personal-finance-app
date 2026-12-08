@@ -39,12 +39,12 @@ import { PersonaPicker } from '../../core/demo/persona-picker';
               <h2 id="tour-title" i18n="@@login.tourTitle">Qué probar</h2>
               <ul>
                 <li i18n="@@login.tourSpaces">Cambia de <strong>espacio</strong> en la barra superior (Personal ↔ Casa compartido): cada uno tiene sus propios datos.</li>
-                <li i18n="@@login.tourViewer">Entra como <strong>Lector</strong> (Bruno): todo pasa a solo lectura, salvo marcar pagos como pagados.</li>
-                <li i18n="@@login.tourMembers">Como <strong>Dueño</strong>, abre <strong>Miembros</strong>: roles, permisos por sección y cuentas visibles.</li>
+                <li i18n="@@login.tourViewer">Entra como <strong>Lector</strong> (Bruno): todo pasa a solo lectura salvo <strong>Pagos</strong>, que Bruno puede editar por un permiso especial.</li>
+                <li i18n="@@login.tourMembers">Como <strong>Propietario</strong>, abre <strong>Miembros</strong>: roles, permisos por sección y cuentas visibles.</li>
                 <li i18n="@@login.tourNewcomer">Entra como <strong>Nuevo usuario</strong>: un espacio vacío y la guía de primeros pasos.</li>
               </ul>
             </section>
-            <button mat-flat-button type="button" (click)="enterDemo()" data-testid="enter-demo" i18n="@@login.enterDemo">Entrar a la demo</button>
+            <button mat-flat-button type="button" (click)="enterDemo()" class="enter-demo" data-testid="enter-demo" i18n="@@login.enterDemo">Entrar a la demo</button>
             <!-- Persona switcher: demo builds only, in its own chunk, loaded once the page is idle (keeps it off LCP). -->
             @defer (on idle) {
               <app-persona-picker (entered)="enterDemo()" />
@@ -80,6 +80,8 @@ import { PersonaPicker } from '../../core/demo/persona-picker';
   styles: `
     /* Same height as the persona picker it stands in for, so nothing moves when it loads. */
     .persona-placeholder { height: 224px; }
+    /* Touch target (critique F14): the main demo action is 48 px tall. */
+    .enter-demo { height: 48px; }
     /* Top-aligned, not centred: the card grows when the login options arrive, and a centred card would jump up (CLS). */
     .login { min-height: 100vh; display: grid; place-items: start center; padding: max(24px, 8vh) 24px 24px; box-sizing: border-box; background: var(--mat-sys-surface-container-low); }
     .card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 32px 24px; border-radius: 24px; background: var(--mat-sys-surface); box-shadow: var(--mat-sys-level1); }

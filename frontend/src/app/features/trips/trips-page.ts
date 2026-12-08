@@ -39,7 +39,7 @@ const todayIso = () => {
   template: `
     <header class="page-header">
       <h1 i18n="@@trips.title">Viajes</h1>
-      @if (permissions.canEdit('PLANNING')) {
+      @if (permissions.canEdit('PLANNING') && list().length) {
         <button mat-flat-button type="button" (click)="openTrip()" data-testid="add-trip">
           <mat-icon>add</mat-icon><span i18n="@@trips.add">Nuevo viaje</span>
         </button>
@@ -179,7 +179,7 @@ const todayIso = () => {
     .nums { font-variant-numeric: tabular-nums; }
     .small { font: var(--mat-sys-body-small); }
     .warn { color: var(--pf-negative); }
-    .expense-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; button { grid-column: 1 / -1; justify-self: start; } }
+    .expense-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; margin-top: 8px; align-items: start; button { grid-column: 1 / -1; justify-self: start; } }
     .expenses li { display: grid; grid-template-columns: 56px 1fr auto auto; align-items: center; gap: 8px; border-bottom: 1px solid var(--mat-sys-outline-variant); }
     .amt { font-variant-numeric: tabular-nums; }
   `,

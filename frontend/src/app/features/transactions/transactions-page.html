@@ -5,7 +5,23 @@
   </span>
 </header>
 
-<form class="card filters" [formGroup]="filters" aria-label="Filtros" i18n-aria-label="@@transactions.filters">
+<button
+  mat-stroked-button
+  type="button"
+  class="filters-toggle"
+  (click)="filtersOpen.set(!filtersOpen())"
+  [attr.aria-expanded]="filtersOpen()"
+  aria-controls="tx-filters"
+  data-testid="filters-toggle"
+>
+  <mat-icon>filter_list</mat-icon>
+  <span i18n="@@transactions.filtersButton">Filtros</span>
+  @if (activeFilterCount()) {
+    <span class="count">({{ activeFilterCount() }})</span>
+  }
+</button>
+
+<form id="tx-filters" class="card filters" [class.open]="filtersOpen()" [formGroup]="filters" aria-label="Filtros" i18n-aria-label="@@transactions.filters">
   <div class="form-row">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label i18n="@@transactions.from">Desde</mat-label>

@@ -4,7 +4,7 @@ import { PersonaKey } from './personas';
 import { PersonaService } from './persona.service';
 
 /**
- * Demo only, on /login: "Entrar a la demo como…" Dueño / Editor / Lector. Emits `entered` once the persona is
+ * Demo only, on /login: "Entrar a la demo como…" Propietario / Editor / Lector. Emits `entered` once the persona is
  * active, so the page can navigate. Loaded with `@defer`, never in real builds.
  */
 @Component({

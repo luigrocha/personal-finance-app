@@ -3,6 +3,7 @@
 } @else {
 <!-- Plain layout + native <dialog> instead of mat-sidenav: smaller initial bundle, same focus trap and Esc. -->
 <div class="shell">
+  <a class="skip-link" href="#main" (click)="skipToMain($event)" i18n="@@app.skip">Saltar al contenido</a>
   <!-- Both navigations are always rendered and CSS picks one by width (no breakpoint in code): the prerendered demo
        page then matches every screen, and hydration keeps it as is. -->
   <dialog #drawer class="sidenav drawer" aria-label="Menú" i18n-aria-label="@@app.menu" tabindex="-1" (click)="onDrawerClick($event)" (keydown.escape)="closeDrawer()">
@@ -53,7 +54,7 @@
       @if (auth.user(); as user) {
         <!-- MatMenu pulls in the CDK overlay: the real menu loads on the first click (or when the browser is idle). -->
         @defer (on interaction; prefetch on idle) {
-          <app-user-menu [user]="user" [demo]="auth.isDemo()" [openOnInit]="true" />
+          <app-user-menu [user]="user" [demo]="auth.isDemo()" [openOnInit]="true" (help)="openShortcuts()" />
         } @placeholder {
           <button type="button" class="avatar-btn" data-testid="user-menu" aria-label="Cuenta de usuario" i18n-aria-label="@@auth.accountMenu">
             @if (user.avatarUrl; as src) {
@@ -75,7 +76,7 @@
       <mat-progress-bar mode="indeterminate" class="global-progress" />
     }
 
-    <main class="page">
+    <main class="page" id="main" tabindex="-1">
       <router-outlet />
     </main>
 

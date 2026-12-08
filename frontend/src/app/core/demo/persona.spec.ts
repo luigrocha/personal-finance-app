@@ -116,7 +116,7 @@ describe('PersonaBanner', () => {
     TestBed.inject(ApplicationRef).tick();
     expect(el.querySelector('[role="status"]')?.textContent).toContain('Viendo como Ana Ejemplo (Editor)');
     const back = el.querySelector<HTMLButtonElement>('[data-testid="persona-reset"]')!;
-    expect(back.textContent).toContain('Volver a Dueño');
+    expect(back.textContent).toContain('Volver a Propietario');
 
     back.click();
     expect(persona.busy()).toBe(true);

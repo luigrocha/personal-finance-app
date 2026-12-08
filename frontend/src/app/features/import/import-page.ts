@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Injector, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -87,6 +87,24 @@ export class ImportPage {
   readonly accountName = computed(() => {
     const names = new Map((this.accounts.hasValue() ? this.accounts.value() : []).map((a) => [a.id, a.name]));
     return (id: number) => names.get(id) ?? `#${id}`;
+  });
+
+  /**
+   * Fewer clicks (design critique N5): once accounts load, an untouched form gets the only importable bank and,
+   * when it leaves a single candidate, that account.
+   */
+  private readonly preselect = effect(() => {
+    if (!this.accounts.hasValue() || this.accounts.isLoading()) return;
+    const accounts = this.accounts.value();
+    untracked(() => {
+      const { institution, accountId } = this.form.controls;
+      if (institution.dirty || accountId.dirty) return;
+      if (institution.value === null) {
+        const banks = new Set(accounts.map((a) => a.institution).filter((i): i is ImportableInstitution => (IMPORTABLE_INSTITUTIONS as readonly string[]).includes(i)));
+        if (banks.size === 1) institution.setValue([...banks][0]);
+      }
+      if (accountId.value === null && this.accountOptions().length === 1) accountId.setValue(this.accountOptions()[0].id);
+    });
   });
 
   /** Loaded and empty: a statement needs an account first. */

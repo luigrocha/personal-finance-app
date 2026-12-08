@@ -112,6 +112,16 @@
     color: var(--pf-positive);
   }
 
+  // Covers the costs but misses the goal: neutral ink, like a tile that is neither good nor off-target.
+  &.is-short {
+    background: var(--mat-sys-surface-container-low);
+    border-color: var(--mat-sys-outline-variant);
+
+    mat-icon {
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+
   &.is-negative {
     background: color-mix(in srgb, var(--pf-negative) 8%, var(--mat-sys-surface-container-low));
     border-color: color-mix(in srgb, var(--pf-negative) 40%, transparent);

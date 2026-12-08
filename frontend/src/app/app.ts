@@ -137,7 +137,13 @@ export class App {
     }
   }
 
-  private async openShortcuts(): Promise<void> {
+  /** Skip link: focus the page content without a router navigation to "#main". */
+  protected skipToMain(event: Event): void {
+    event.preventDefault();
+    document.getElementById('main')?.focus();
+  }
+
+  protected async openShortcuts(): Promise<void> {
     const [{ MatDialog }, { ShortcutsDialog }] = await Promise.all([
       import('@angular/material/dialog'),
       import('./core/services/shortcuts-dialog'),

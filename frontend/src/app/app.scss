@@ -353,3 +353,25 @@ aside.sidenav {
     }
   }
 }
+
+// Keyboard users jump past the navigation (design critique N10); visible only while focused.
+.skip-link {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: 8px;
+  z-index: 1000;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font: var(--mat-sys-label-large);
+  transform: translateY(-200%);
+
+  &:focus-visible {
+    transform: none;
+  }
+}
+
+main.page:focus {
+  outline: none;
+}

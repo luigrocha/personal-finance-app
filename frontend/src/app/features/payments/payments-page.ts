@@ -3,6 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { filter, switchMap } from 'rxjs';
 import { AccountsApi } from '../../core/api/accounts.api';
@@ -44,7 +45,7 @@ const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
 
 @Component({
   selector: 'app-payments-page',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, MonthPicker, MoneyPipe, ConvertPipe, EmptyState],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, MonthPicker, MoneyPipe, ConvertPipe, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './payments-page.html',
   styleUrl: './payments-page.scss',

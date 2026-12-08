@@ -17,7 +17,7 @@ const RANGES: [number, number][] = [
 ];
 
 /** Groups payments into the 1–10 / 11–20 / 21–31 windows used to plan cash flow. */
-export function groupPayments(payments: ScheduledPayment[], fxUsd = 1): PaymentGroup[] {
+export function groupPayments(payments: ScheduledPayment[], fxUsd: number): PaymentGroup[] {
   return RANGES.map(([from, to]) => {
     const inRange = payments
       .filter((p) => p.dayOfMonth >= from && p.dayOfMonth <= to)

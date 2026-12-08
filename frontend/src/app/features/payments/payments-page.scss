@@ -38,6 +38,12 @@
   gap: 6px;
 }
 
+.weekday {
+  text-align: center;
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .day {
   position: relative;
   aspect-ratio: 1;

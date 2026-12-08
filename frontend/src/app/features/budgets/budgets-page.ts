@@ -78,6 +78,13 @@ export class BudgetsPage {
     })).sort((a, b) => Number(b.limit !== null) - Number(a.limit !== null) || b.spent - a.spent);
   });
 
+  /** Categories with no cap and no spending this month fold away until asked for. */
+  readonly showAll = signal(false);
+  isIdle(row: BudgetRow): boolean {
+    return row.limit === null && row.spent === 0 && !this.control(row.category).dirty;
+  }
+  readonly idleCount = computed(() => this.rows().filter((r) => r.limit === null && r.spent === 0).length);
+
   readonly totalLimit = computed(() => this.rows().reduce((s, r) => s + (r.limit ?? 0), 0));
   readonly totalSpentBudgeted = computed(() => this.rows().reduce((s, r) => s + (r.limit !== null ? r.spent : 0), 0));
   readonly dirtyCount = computed(() => {

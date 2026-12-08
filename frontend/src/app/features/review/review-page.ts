@@ -30,8 +30,8 @@ import { SpaceService } from '../../core/services/space.service';
       </p>
     } @else {
       <!-- A viewer cannot confirm: say so instead of asking him to (critique M13). -->
-      <p class="muted intro" data-testid="review-read-only" i18n="@@review.readOnly">
-        Lo importado que aún no se revisó, con la categoría que le puso la app. Solo lectura: quien edita Movimientos lo confirma o corrige.
+      <p class="muted intro" i18n="@@review.introReadOnly">
+        Lo importado que aún no se revisó, con la categoría que le puso la app.
       </p>
     }
 

@@ -83,6 +83,9 @@ export class TransactionsPage {
     return [f.to, f.accountId, f.category].filter((v) => v !== null && v !== undefined).length;
   });
 
+  /** No account yet (a newcomer): only the empty state, without filters or column headers (critique Q8). */
+  readonly firstUse = computed(() => this.accounts.hasValue() && !this.accounts.isLoading() && !this.accounts.value().length);
+
   readonly accounts = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });
   readonly transactionsResource = rxResource({
     params: () => inSpace(this.activeSpace.activeId(), this.filter() as TransactionFilter),

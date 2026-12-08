@@ -65,7 +65,9 @@ export class RulesPage {
   edit(rule: CategoryRule): void {
     this.editing.set(rule);
     this.form.setValue({ pattern: rule.pattern, category: rule.category, priority: rule.priority });
-    document.getElementById('rule-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Scroll below the sticky toolbar and put the caret in the field (critique Q6).
+    document.getElementById('rule-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById('rule-pattern')?.focus({ preventScroll: true });
   }
 
   cancelEdit(): void {

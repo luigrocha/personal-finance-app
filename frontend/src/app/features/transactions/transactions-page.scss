@@ -92,3 +92,7 @@
   color: var(--mat-sys-on-surface-variant);
   border-bottom: 0;
 }
+
+.table-card.first-use thead {
+  display: none;
+}

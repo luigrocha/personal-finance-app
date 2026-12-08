@@ -64,8 +64,30 @@ export class PaymentsPage {
 
   protected readonly typeLabels = PAYMENT_TYPE_LABELS;
   protected readonly typeIcons = TYPE_ICONS;
-  protected readonly days = Array.from({ length: 31 }, (_, i) => i + 1);
-  protected readonly today = new Date().getDate();
+  /** Days of the selected month, laid out Monday-first with the right offset (critique M6). */
+  protected readonly daysInMonth = computed(() => {
+    const [y, m] = this.month().split('-').map(Number);
+    return new Date(y, m, 0).getDate();
+  });
+  protected readonly days = computed(() => Array.from({ length: this.daysInMonth() }, (_, i) => i + 1));
+  protected readonly leadingBlanks = computed(() => {
+    const [y, m] = this.month().split('-').map(Number);
+    return Array.from({ length: (new Date(y, m - 1, 1).getDay() + 6) % 7 });
+  });
+  protected readonly weekdays = [
+    $localize`:@@weekday.mon:L`,
+    $localize`:@@weekday.tue:M`,
+    $localize`:@@weekday.wed:X`,
+    $localize`:@@weekday.thu:J`,
+    $localize`:@@weekday.fri:V`,
+    $localize`:@@weekday.sat:S`,
+    $localize`:@@weekday.sun:D`,
+  ];
+  protected readonly todayNumber = new Date().getDate();
+  /** A payment on the 31st falls on the month's last day in shorter months. */
+  protected dueDay(dayOfMonth: number): number {
+    return Math.min(dayOfMonth, this.daysInMonth());
+  }
   /** Plain link target (the click downloads through the API); empty until a space is active. */
   protected readonly exportUrl = computed(() => (this.activeSpace.activeId() === undefined ? '' : this.recordsApi.exportUrl()));
   protected readonly isIncome = isIncome;
@@ -110,7 +132,7 @@ export class PaymentsPage {
   /** Nothing scheduled yet (loaded): the calendar of zeros gives way to the first step. */
   readonly firstUse = computed(() => !this.payments.isLoading() && this.payments.hasValue() && this.payments.value().length === 0);
 
-  readonly groups = computed(() => groupPayments(this.payments.value()));
+  readonly groups = computed(() => groupPayments(this.payments.value(), this.fxUsd() || 1));
   readonly totalOutgoing = computed(() => this.groups().reduce((s, g) => s + g.outgoing, 0));
   readonly totalIncome = computed(() => this.groups().reduce((s, g) => s + g.income, 0));
 
@@ -119,12 +141,13 @@ export class PaymentsPage {
     const map = new Map<number, { outgoing: number; income: number; count: number; paid: number }>();
     const statuses = this.statuses();
     for (const p of this.payments.value()) {
-      const entry = map.get(p.dayOfMonth) ?? { outgoing: 0, income: 0, count: 0, paid: 0 };
+      const day = this.dueDay(p.dayOfMonth);
+      const entry = map.get(day) ?? { outgoing: 0, income: 0, count: 0, paid: 0 };
       if (p.type === 'INCOME') entry.income += p.amount;
       else entry.outgoing += p.amount;
       entry.count++;
       if (statuses.get(p.id)?.tone === 'paid') entry.paid++;
-      map.set(p.dayOfMonth, entry);
+      map.set(day, entry);
     }
     return map;
   });

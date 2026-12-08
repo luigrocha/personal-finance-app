@@ -24,7 +24,7 @@
 
 <form class="card" [formGroup]="form" (ngSubmit)="save()">
   @for (row of rows(); track row.category) {
-    <div class="budget-row" data-testid="budget-row" [attr.data-category]="row.category">
+    <div class="budget-row" data-testid="budget-row" [attr.data-category]="row.category" [class.folded]="!showAll() && isIdle(row)">
       <div class="label">
         <mat-icon aria-hidden="true">{{ row.category | categoryLabel: 'icon' }}</mat-icon>
         <div class="text">
@@ -53,6 +53,13 @@
         <app-progress-bar class="bar" [value]="row.spent / row.limit" [marker]="expectedPct()" [ariaLabel]="row.category | categoryLabel" />
       }
     </div>
+  }
+  @if (idleCount() && !showAll()) {
+    <!-- Sixteen rows, most of them empty, buried the few that matter (critique F12). -->
+    <button mat-button type="button" class="show-all" (click)="showAll.set(true)" data-testid="show-idle">
+      <mat-icon>expand_more</mat-icon>
+      <span i18n="@@budgets.showIdle">Mostrar {{ idleCount() }} categorías sin tope ni gasto este mes</span>
+    </button>
   }
 
   @if (permissions.canEdit('BUDGETS')) {

@@ -22,7 +22,7 @@ export interface OverviewKpi {
   tone: KpiTone;
 }
 
-const percentFmt = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+const percentFmt = new Intl.NumberFormat('es', { style: 'percent', maximumFractionDigits: 1 }); // same as the app's percent pipe: "21,3 %" (critique M14)
 const decimalFmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 const goodBad = (good: boolean): KpiTone => (good ? 'positive' : 'negative');

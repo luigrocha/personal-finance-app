@@ -106,6 +106,13 @@ describe('PaymentsPage', () => {
     expect(row('Salario').querySelector('[data-testid="mark-paid"]')?.textContent).toContain('Marcar como recibido');
   });
 
+  it('lays the calendar out as the real month, Monday first (critique M6)', () => {
+    const [y, m] = month.split('-').map(Number);
+    expect(el.querySelectorAll('.calendar .weekday')).toHaveLength(7);
+    expect(el.querySelectorAll('.calendar .blank')).toHaveLength((new Date(y, m - 1, 1).getDay() + 6) % 7);
+    expect(el.querySelectorAll('.calendar .day')).toHaveLength(new Date(y, m, 0).getDate());
+  });
+
   it('marks a payment as paid through the dialog and reloads records and assets', async () => {
     const body: PayInput = { paidOn: `${month}-07`, amount: 200, period: month, fromAssetId: 1, note: null };
     dialogResult(body);

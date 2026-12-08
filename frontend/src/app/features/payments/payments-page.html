@@ -78,7 +78,13 @@
   }
 
   <div class="calendar" role="grid" aria-label="Días del mes" i18n-aria-label="@@payments.calendar">
-    @for (day of days; track day) {
+    @for (w of weekdays; track $index) {
+      <span class="weekday" role="columnheader" aria-hidden="true">{{ w }}</span>
+    }
+    @for (b of leadingBlanks(); track $index) {
+      <span class="blank" aria-hidden="true"></span>
+    }
+    @for (day of days(); track day) {
       @let info = byDay().get(day);
       <button
         type="button"
@@ -87,7 +93,7 @@
         [class.has-out]="info?.outgoing"
         [class.has-in]="info?.income"
         [class.all-paid]="info && info.paid === info.count"
-        [class.today]="day === today"
+        [class.today]="isCurrentMonth() && day === todayNumber"
         [class.selected]="selectedDay() === day"
         [attr.aria-pressed]="selectedDay() === day"
         [matTooltip]="info ? (info.outgoing | money) : ''"
@@ -110,7 +116,7 @@
       <span class="num muted">{{ g.outgoing | money }}</span>
     </h2>
     @for (p of g.payments; track p.id) {
-      @if (selectedDay() === null || selectedDay() === p.dayOfMonth) {
+      @if (selectedDay() === null || selectedDay() === dueDay(p.dayOfMonth)) {
         @let st = statuses().get(p.id);
         <div class="payment" data-testid="payment-row" [class.is-paid]="st?.tone === 'paid'">
           <div class="day-badge" [class.income]="p.type === 'INCOME'">{{ p.dayOfMonth }}</div>

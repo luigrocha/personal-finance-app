@@ -39,3 +39,10 @@
   word-break: break-all;
   flex: 1 1 160px;
 }
+
+.rule.editing {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  background: var(--mat-sys-secondary-container);
+}

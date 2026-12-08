@@ -61,6 +61,15 @@ describe('BudgetsPage', () => {
     expect(input('TRAVEL').value).toBe('');
   });
 
+  it('folds categories with no cap and no spending behind one button (critique F12)', () => {
+    const folded = el.querySelectorAll('[data-testid="budget-row"].folded');
+    expect(folded.length).toBeGreaterThan(0);
+    expect(el.querySelector('[data-category="ONLINE_SHOPPING"]')!.classList).not.toContain('folded');
+    el.querySelector<HTMLButtonElement>('[data-testid="show-idle"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-testid="budget-row"].folded')).toHaveLength(0);
+  });
+
   it('disables save until something changes', () => {
     expect(saveButton().disabled).toBe(true);
   });

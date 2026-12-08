@@ -60,3 +60,11 @@
 
   mat-icon { flex: none; }
 }
+
+.budget-row.folded {
+  display: none;
+}
+
+.show-all {
+  margin-top: 8px;
+}

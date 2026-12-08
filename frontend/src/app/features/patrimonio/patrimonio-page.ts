@@ -58,7 +58,7 @@ import { SpaceService } from '../../core/services/space.service';
           i18n-label="@@patrimonio.netWorth"
           icon="account_balance_wallet"
           [value]="totals().netWorth | money"
-          [secondary]="'≈ ' + (totals().netWorth | dualMoney: fx() : 'usd')"
+          [secondary]="(totals().netWorth | dualMoney: fx() : 'usd')"
           [tone]="totals().netWorth >= 0 ? 'positive' : 'negative'"
         />
         <app-kpi-card
@@ -66,14 +66,14 @@ import { SpaceService } from '../../core/services/space.service';
           i18n-label="@@patrimonio.liquid"
           icon="water_drop"
           [value]="totals().liquid | money"
-          [secondary]="'≈ ' + (totals().liquid | dualMoney: fx() : 'usd')"
+          [secondary]="(totals().liquid | dualMoney: fx() : 'usd')"
         />
         <app-kpi-card
           label="Deudas"
           i18n-label="@@patrimonio.debts"
           icon="money_off"
           [value]="totals().debts | money"
-          [secondary]="'≈ ' + (totals().debts | dualMoney: fx() : 'usd')"
+          [secondary]="(totals().debts | dualMoney: fx() : 'usd')"
           [tone]="totals().debts < 0 ? 'negative' : 'neutral'"
         />
       </section>

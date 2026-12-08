@@ -65,7 +65,9 @@
   padding: 8px 0;
 
   & + .invitation { border-top: 1px solid var(--mat-sys-outline-variant); }
-  .name { overflow-wrap: anywhere; flex: 1 1 200px; }
+  // The flex basis belongs to the row's .who column, not to the name inside it (critique Q2).
+  > .name, > .who { overflow-wrap: anywhere; flex: 1 1 200px; }
+  .who .name { flex: none; }
 }
 
 .recent-title { font: var(--mat-sys-title-small); margin: 16px 0 4px; }

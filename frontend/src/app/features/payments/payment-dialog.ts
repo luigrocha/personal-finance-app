@@ -47,7 +47,7 @@ export interface PaymentDialogData {
               <mat-error i18n="@@payments.dayError">Entre 1 y 31</mat-error>
             }
           </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-form-field floatLabel="always" appearance="outline" subscriptSizing="dynamic">
             <mat-label i18n="@@payments.amount">Monto</mat-label>
             <span matTextPrefix>{{ form.controls.currency.value === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
             <input matInput type="number" inputmode="decimal" min="0" step="0.01" formControlName="amount" />

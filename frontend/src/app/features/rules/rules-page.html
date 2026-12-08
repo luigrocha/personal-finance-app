@@ -7,7 +7,7 @@
 </p>
 
 @if (permissions.canEdit('BUDGETS')) {
-<form id="rule-form" class="card" [formGroup]="form" (ngSubmit)="add()">
+<form id="rule-form" class="card" [formGroup]="form" (ngSubmit)="add()" (keydown.escape)="editing() && cancelEdit()">
   @if (editing()) {
     <h2 i18n="@@rules.editTitle">Editar regla</h2>
   } @else {
@@ -16,7 +16,7 @@
   <div class="form-row">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pattern">
       <mat-label i18n="@@rules.pattern">Texto a buscar</mat-label>
-      <input matInput formControlName="pattern" placeholder="AMAZON|SHOPEE" autocapitalize="characters" spellcheck="false" />
+      <input matInput id="rule-pattern" formControlName="pattern" placeholder="AMAZON|SHOPEE" autocapitalize="characters" spellcheck="false" />
       <mat-hint i18n="@@rules.patternHint">Una o varias palabras de la descripción. Para varias, sepáralas con | (ej.: uber|cabify)</mat-hint>
       @if (form.controls.pattern.hasError('regex')) {
         <mat-error><span i18n="@@rules.invalidRegex">El patrón no es válido: revisa paréntesis y corchetes</span></mat-error>
@@ -69,7 +69,7 @@
 <section class="card">
   <h2 i18n="@@rules.list">Reglas activas ({{ sortedRules().length }})</h2>
   @for (r of sortedRules(); track r.id) {
-    <div class="rule">
+    <div class="rule" [class.editing]="editing()?.id === r.id" [attr.aria-current]="editing()?.id === r.id ? 'true' : null">
       <span class="priority-badge" title="Prioridad" i18n-title="@@rules.priority">{{ r.priority }}</span>
       <code class="pattern-text">{{ r.pattern }}</code>
       <mat-icon aria-hidden="true">arrow_forward</mat-icon>

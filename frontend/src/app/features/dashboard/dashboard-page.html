@@ -34,7 +34,7 @@
       labelledBy="months-label"
       data-testid="months-toggle"
     />
-    <span class="muted" i18n="@@dashboard.monthsSuffix" title="Cada mes es una factura de tarjeta cerrada" i18n-title="@@dashboard.monthsSuffixTitle">meses de factura</span>
+    <span class="muted" i18n="@@dashboard.monthsSuffix" title="Cada mes es una factura de tarjeta cerrada" i18n-title="@@dashboard.monthsSuffixTitle">meses</span>
   } @else {
     <app-month-picker [(month)]="month" />
   }
@@ -64,6 +64,12 @@
       <button mat-stroked-button type="button" (click)="overview.reload()" i18n="@@common.retry">Reintentar</button>
     </div>
   } @else if (ov(); as o) {
+    <!-- The answer first: is a normal month safe? Then the figures behind it. -->
+    <p class="card lead" data-testid="lead" [class.is-negative]="o.normalMonth.balance < 0">
+      <mat-icon aria-hidden="true">{{ o.normalMonth.balance < 0 ? 'trending_down' : 'trending_up' }}</mat-icon>
+      <span>{{ lead() }}</span>
+    </p>
+
     <!-- Prerendered demo: the KPI tiles are hydrated when seen, outside the startup task (their numbers are already in
          the prerendered HTML). Client-rendered builds render them at once. -->
     @defer (on immediate; hydrate on viewport) {
@@ -75,11 +81,6 @@
         }
       </section>
     }
-
-    <p class="card lead" data-testid="lead" [class.is-negative]="o.normalMonth.balance < 0">
-      <mat-icon aria-hidden="true">{{ o.normalMonth.balance < 0 ? 'trending_down' : 'trending_up' }}</mat-icon>
-      <span>{{ lead() }}</span>
-    </p>
 
     <section class="card projection" data-testid="projection">
       <div class="card-head">

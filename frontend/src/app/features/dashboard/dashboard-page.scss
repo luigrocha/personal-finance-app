@@ -81,6 +81,11 @@
 .months-toggle {
   --segmented-height: 36px;
   --segmented-min-width: 44px;
+
+  // Touch: 44 px targets.
+  @media (pointer: coarse) {
+    --segmented-height: 44px;
+  }
 }
 
 .overview-kpis {

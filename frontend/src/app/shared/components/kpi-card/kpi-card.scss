@@ -7,11 +7,12 @@
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
   min-width: 0;
-  /* Tone on the whole outline (and the figure), not a bar down one side. */
-  border: 1px solid color-mix(in srgb, var(--pf-tone, var(--mat-sys-outline-variant)) 55%, transparent);
+  /* Colour ranks: only a figure off its goal (negative) is outlined and coloured; on-target tiles stay quiet, with a
+     green icon. Six coloured tiles would make the colour mean nothing. */
+  border: 1px solid var(--mat-sys-outline-variant);
 }
 
-:host(:not([data-tone])), :host([data-tone='neutral']) { border-color: var(--mat-sys-outline-variant); }
+:host([data-tone='negative']) { border-color: color-mix(in srgb, var(--pf-negative) 55%, transparent); }
 
 :host([data-tone='positive']) { --pf-tone: var(--pf-positive); }
 :host([data-tone='negative']) { --pf-tone: var(--pf-negative); }
@@ -38,7 +39,6 @@
 }
 
 :host([data-tone='negative']) .kpi-value { color: var(--pf-negative); }
-:host([data-tone='positive']) .kpi-value { color: var(--pf-positive); }
 
 .kpi-secondary {
   color: var(--mat-sys-on-surface-variant);

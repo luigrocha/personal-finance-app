@@ -32,7 +32,7 @@ test('login: the demo explains what to try and enters as a persona', async ({ pa
   await page.goto('/login');
   const tour = page.getByTestId('demo-tour');
   await expect(tour.getByRole('heading', { name: 'Qué probar' })).toBeVisible();
-  await expect(tour.getByRole('listitem')).toHaveCount(3);
+  await expect(tour.getByRole('listitem')).toHaveCount(4);
   await expect(page.getByRole('group', { name: 'Entrar a la demo como…' })).toBeVisible();
 
   await page.getByTestId('enter-as-viewer').click();

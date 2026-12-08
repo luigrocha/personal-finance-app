@@ -18,7 +18,7 @@ describe('errorInterceptor', () => {
     });
   });
 
-  it('shows the problem detail and re-throws the error', () => {
+  it('shows a Spanish message instead of the API detail and re-throws the error', () => {
     let caught: unknown;
     TestBed.inject(HttpClient)
       .get('/api/v1/x')
@@ -27,7 +27,7 @@ describe('errorInterceptor', () => {
       .expectOne('/api/v1/x')
       .flush({ title: 'Bad Request', status: 400, detail: 'Mes inválido' }, { status: 400, statusText: 'Bad Request' });
 
-    expect(notifications.error).toHaveBeenCalledWith('Mes inválido');
+    expect(notifications.error).toHaveBeenCalledWith('Algunos datos no son válidos. Revísalos e inténtalo de nuevo.');
     expect(caught).toBeInstanceOf(HttpErrorResponse);
   });
 
@@ -63,6 +63,6 @@ describe('describeHttpError', () => {
     expect(describeHttpError(forbidden)).toBe('Tu rol en este espacio no permite este cambio. Pide acceso a quien lo administra.');
     const missing = new HttpErrorResponse({ status: 404, error: { status: 404, detail: 'Mock: no handler for /x' } });
     expect(describeHttpError(missing)).not.toContain('Mock');
-    expect(describeHttpError(new HttpErrorResponse({ status: 400, error: { status: 400, detail: 'name must not be blank' } }))).toContain('Revisa');
+    expect(describeHttpError(new HttpErrorResponse({ status: 400, error: { status: 400, detail: 'name must not be blank' } }))).toContain('Revísalos');
   });
 });

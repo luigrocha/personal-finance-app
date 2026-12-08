@@ -93,7 +93,6 @@ export class DashboardPage {
     {
       value: 'normal',
       label: $localize`:@@dashboard.modeNormal:Mes normal`,
-      wideLabel: $localize`:@@dashboard.modeNormalAvg: (promedio de ${this.months()}:months: meses)`,
       testId: 'mode-normal',
     },
     { value: 'month', label: $localize`:@@dashboard.modeMonth:Mes específico`, testId: 'mode-month' },

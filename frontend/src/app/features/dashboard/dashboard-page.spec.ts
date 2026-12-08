@@ -67,7 +67,13 @@ describe('DashboardPage', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // The first-run guide (its own chunk) counts the space's setup data; tests about other parts don't assert on it.
+    http.match((r) => /\/(accounts|statements|budgets|scheduled-payments)$/.test(r.url) && r.method === 'GET').forEach((r) => {
+      if (!r.cancelled) r.flush([]);
+    });
+    http.verify();
+  });
 
   async function flushInitial() {
     http.expectOne(`/api/spaces/1/dashboard/month?month=${month}`).flush(aMonthSummary({ month }));
@@ -156,7 +162,7 @@ describe('DashboardPage', () => {
       http.expectOne('/api/spaces/1/dashboard/overview?months=12').flush(anOverview({ period: { from: '2026-01', to: '2026-12', months: 12 } }));
       await fixture.whenStable();
       expect(fixture.componentInstance.months()).toBe(12);
-      expect(el.textContent).toContain('(promedio de 12 meses)');
+      expect(options[3].getAttribute('aria-checked')).toBe('true');
     });
   });
 

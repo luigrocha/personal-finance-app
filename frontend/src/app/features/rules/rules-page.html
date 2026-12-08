@@ -11,7 +11,7 @@
   <h2 i18n="@@rules.new">Nueva regla</h2>
   <div class="form-row">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pattern">
-      <mat-label i18n="@@rules.pattern">Patrón (regex)</mat-label>
+      <mat-label i18n="@@rules.pattern">Texto a buscar</mat-label>
       <input matInput formControlName="pattern" placeholder="AMAZON|SHOPEE" autocapitalize="characters" spellcheck="false" />
       <mat-hint i18n="@@rules.patternHint">Palabras de la descripción, separadas por |</mat-hint>
       @if (form.controls.pattern.hasError('regex')) {

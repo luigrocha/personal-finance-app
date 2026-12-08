@@ -23,7 +23,7 @@ export function describeHttpError(error: HttpErrorResponse): string {
   switch (error.status) {
     case 400:
     case 422:
-      return $localize`:@@error.badRequest:Hay datos que no son válidos. Revisa los campos marcados e inténtalo de nuevo.`;
+      return $localize`:@@error.badRequest:Algunos datos no son válidos. Revísalos e inténtalo de nuevo.`;
     case 403:
       return $localize`:@@error.forbidden:Tu rol en este espacio no permite este cambio. Pide acceso a quien lo administra.`;
     case 404:

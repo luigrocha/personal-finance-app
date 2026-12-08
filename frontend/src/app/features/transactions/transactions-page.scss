@@ -69,3 +69,10 @@
   .cat-icon { display: none; }
   td.mat-mdc-cell, th.mat-mdc-header-cell { padding: 6px 8px; }
 }
+
+.empty-cell {
+  padding: 16px;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+  border-bottom: 0;
+}

@@ -99,7 +99,8 @@
   align-items: center;
   gap: 12px;
   font: var(--mat-sys-title-medium);
-  border-left: 4px solid var(--pf-positive);
+  background: color-mix(in srgb, var(--pf-positive) 8%, var(--mat-sys-surface-container-low));
+  border-color: color-mix(in srgb, var(--pf-positive) 40%, transparent);
 
   mat-icon {
     flex: none;
@@ -107,7 +108,8 @@
   }
 
   &.is-negative {
-    border-left-color: var(--pf-negative);
+    background: color-mix(in srgb, var(--pf-negative) 8%, var(--mat-sys-surface-container-low));
+    border-color: color-mix(in srgb, var(--pf-negative) 40%, transparent);
 
     mat-icon {
       color: var(--pf-negative);
@@ -210,3 +212,4 @@
   margin-left: 64px;
   width: auto;
 }
+

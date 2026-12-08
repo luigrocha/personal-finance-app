@@ -24,6 +24,8 @@ import {
 import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
+import { RouterLink } from '@angular/router';
 import { toIsoDate } from '../../shared/utils/format';
 import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService, inSpace } from '../../core/services/space.service';
@@ -45,6 +47,8 @@ const CREDIT_KINDS = new Set(['PAYMENT', 'REFUND']);
     MatTooltipModule,
     CategoryLabelPipe,
     MoneyPipe,
+    EmptyState,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './transactions-page.html',

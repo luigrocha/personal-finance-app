@@ -9,6 +9,13 @@
   Define un tope mensual por categoría. La barra muestra el gasto del mes actual y la marca vertical el ritmo esperado a la fecha.
 </p>
 
+@if (firstUse() && permissions.canEdit('BUDGETS')) {
+  <p class="card tip" data-testid="budgets-first-use">
+    <mat-icon aria-hidden="true">lightbulb</mat-icon>
+    <span i18n="@@budgets.firstUseTip">Empieza por dos o tres categorías donde más gastas y deja el resto vacío: solo las que tengan tope aparecen en Resumen.</span>
+  </p>
+}
+
 <form class="card" [formGroup]="form" (ngSubmit)="save()">
   @for (row of rows(); track row.category) {
     <div class="budget-row" data-testid="budget-row" [attr.data-category]="row.category">
@@ -24,12 +31,14 @@
           </div>
         </div>
       </div>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="limit-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="limit-field" floatLabel="always">
         <mat-label i18n="@@budgets.cap">Tope mensual</mat-label>
         <span matTextPrefix>R$&nbsp;</span>
-        <input matInput type="number" inputmode="decimal" min="0" step="10" [formControl]="control(row.category)" />
+        <input matInput type="number" inputmode="decimal" min="0" step="10" placeholder="Sin tope" i18n-placeholder="@@budgets.noCap" [formControl]="control(row.category)" />
         @if (control(row.category).hasError('min')) {
-          <mat-error i18n="@@budgets.min">Debe ser ≥ 0</mat-error>
+          <mat-error i18n="@@budgets.min">Usa 0 o más (vacío = sin tope)</mat-error>
+        } @else if (control(row.category).hasError('max')) {
+          <mat-error i18n="@@budgets.max">El tope máximo es R$ 1.000.000</mat-error>
         }
       </mat-form-field>
       @if (row.limit) {

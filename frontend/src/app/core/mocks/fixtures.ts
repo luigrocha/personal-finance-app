@@ -335,10 +335,12 @@ export const EMPTY_DATASET: DemoDataset = {
   trips: () => ({ trips: [], expenses: [] }),
 };
 
-/** The two demo spaces: personal plus a shared household, so the space switcher shows up. */
+/** The demo spaces: personal plus a shared household (so the switcher shows up), and the new user's empty one. */
 export const DEMO_SPACES: (Space & { dataset: DemoDataset })[] = [
   { id: 1, name: 'Personal', personal: true, baseCurrency: 'BRL', role: 'OWNER', dataset: PERSONAL_DATASET },
   { id: 2, name: 'Casa (compartido)', personal: false, baseCurrency: 'BRL', role: 'OWNER', dataset: HOUSEHOLD_DATASET },
+  // The "Nuevo usuario" persona's personal space: no accounts, statements or plans yet (first-run onboarding).
+  { id: 3, name: 'Personal', personal: true, baseCurrency: 'BRL', role: 'OWNER', dataset: EMPTY_DATASET },
 ];
 
 /** A member of a demo space (invented people; the demo user is OWNER everywhere). */
@@ -364,4 +366,5 @@ export const DEMO_MEMBERS: Record<number, DemoMember[]> = {
     { memberId: 22, userId: 2, displayName: 'Ana Ejemplo', email: 'ana.ejemplo@example.com', role: 'EDITOR', overrides: {}, accountScope: 'SELECTED', accountIds: [2] },
     { memberId: 23, userId: 3, displayName: 'Bruno Ejemplo', email: 'bruno.ejemplo@example.com', role: 'VIEWER', overrides: { PAYMENTS: 'EDIT' }, accountScope: 'ALL', accountIds: [] },
   ],
+  3: [{ memberId: 31, userId: 4, displayName: 'Nora Ejemplo', email: 'nora.ejemplo@example.com', role: 'OWNER', overrides: {}, accountScope: 'ALL', accountIds: [] }],
 };

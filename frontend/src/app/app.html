@@ -20,7 +20,7 @@
   </aside>
 
   <div class="content">
-    <mat-toolbar class="toolbar">
+    <mat-toolbar class="toolbar" [class.has-switcher]="spaces.count() > 1">
       <button mat-icon-button type="button" class="menu-btn" (click)="openDrawer()" aria-label="Abrir menú" i18n-aria-label="@@app.openMenu">
         <mat-icon>menu</mat-icon>
       </button>

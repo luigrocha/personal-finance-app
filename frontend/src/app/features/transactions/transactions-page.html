@@ -88,11 +88,23 @@
       <tr mat-header-row *matHeaderRowDef="columns(); sticky: true"></tr>
       <tr mat-row *matRowDef="let row; columns: columns()"></tr>
       <tr class="mat-row" *matNoDataRow>
-        <td class="empty-state" [attr.colspan]="columns().length">
+        <td class="empty-cell" [attr.colspan]="columns().length">
           @if (transactionsResource.isLoading()) {
             <span i18n="@@common.loading">Cargando…</span>
+          } @else if (transactionsResource.error()) {
+            <app-empty-state kind="error" icon="cloud_off" title="No se pudieron cargar los movimientos" i18n-title="@@transactions.loadError" text="Revisa tu conexión y vuelve a intentarlo." i18n-text="@@common.retryText">
+              <button mat-stroked-button type="button" (click)="transactionsResource.reload()" i18n="@@common.retry">Reintentar</button>
+            </app-empty-state>
+          } @else if (accounts.hasValue() && !accounts.value().length) {
+            <app-empty-state icon="receipt_long" title="Aún no hay movimientos" i18n-title="@@transactions.firstUseTitle" text="Llegan al importar el extracto de una tarjeta: cada compra con su fecha, cuenta, categoría y cuotas." i18n-text="@@transactions.firstUseText" data-testid="transactions-first-use">
+              @if (permissions.canEdit('IMPORT')) {
+                <a mat-flat-button routerLink="/import" i18n="@@transactions.firstUseAction">Importar extracto</a>
+              }
+            </app-empty-state>
           } @else {
-            <span i18n="@@transactions.empty">No hay movimientos para estos filtros.</span>
+            <app-empty-state kind="no-results" icon="filter_alt_off" title="No hay movimientos con estos filtros" i18n-title="@@transactions.empty" text="Prueba con otras fechas, cuenta o categoría." i18n-text="@@transactions.emptyText">
+              <button mat-stroked-button type="button" (click)="clearFilters()" data-testid="transactions-clear" i18n="@@transactions.clearAll">Quitar filtros</button>
+            </app-empty-state>
           }
         </td>
       </tr>

@@ -18,6 +18,8 @@ for (const file of walk('src/app').filter((f) => /\.(ts|html)$/.test(f) && !f.en
     if (inner.includes('{{')) for (const q of inner.matchAll(/'([a-z][a-z0-9_]+)'/g)) used.add(q[1]);
     else if (/^[a-z][a-z0-9_]*$/.test(inner)) used.add(inner);
   }
+  // Static icon inputs of our own components, e.g. <app-kpi-card icon="payments">.
+  for (const m of s.matchAll(/\sicon="([a-z][a-z0-9_]+)"/g)) used.add(m[1]);
   for (const m of s.matchAll(/\bicon[A-Za-z]*\s*[:=]\s*[^,;\n]*/g)) {
     for (const q of m[0].matchAll(/'([a-z][a-z0-9_]+)'/g)) used.add(q[1]);
   }

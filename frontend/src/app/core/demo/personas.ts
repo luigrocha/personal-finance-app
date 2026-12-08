@@ -5,7 +5,7 @@ import type { CurrentUser } from '../models';
  * demo user, OWNER of every demo space; Ana and Bruno are only members of the shared space 2 (fixtures.ts,
  * DEMO_MEMBERS). Shared by the mock backend (who answers) and the persona switcher (who asks), both lazy chunks.
  */
-export type PersonaKey = 'owner' | 'editor' | 'viewer';
+export type PersonaKey = 'owner' | 'editor' | 'viewer' | 'newcomer';
 
 export interface Persona {
   key: PersonaKey;
@@ -20,10 +20,21 @@ export const PERSONAS: readonly Persona[] = [
   { key: 'owner', userId: 1, displayName: 'Demo User', email: 'demo@example.com', roleLabel: $localize`:@@persona.owner:Dueño` },
   { key: 'editor', userId: 2, displayName: 'Ana Ejemplo', email: 'ana.ejemplo@example.com', roleLabel: $localize`:@@persona.editor:Editor` },
   { key: 'viewer', userId: 3, displayName: 'Bruno Ejemplo', email: 'bruno.ejemplo@example.com', roleLabel: $localize`:@@persona.viewer:Lector` },
+  // First run: a new user whose personal space is still empty (onboarding checklist and empty states).
+  { key: 'newcomer', userId: 4, displayName: 'Nora Ejemplo', email: 'nora.ejemplo@example.com', roleLabel: $localize`:@@persona.newcomer:Nuevo usuario` },
 ];
 
-/** The shared demo space, where every persona is a member (the one to land on when switching persona). */
+/** The shared demo space, where the owner, the editor and the viewer are members (where they land when switching). */
 export const SHARED_SPACE_ID = 2;
+
+/** The new user's own personal space, empty at first (DEMO_SPACES in fixtures.ts). */
+export const NEWCOMER_SPACE_ID = 3;
+
+/** The space a persona lands on after switching to it. */
+export function landingSpaceOf(key: PersonaKey): number | null {
+  if (key === 'newcomer') return NEWCOMER_SPACE_ID;
+  return key === 'owner' ? null : SHARED_SPACE_ID;
+}
 
 const STORAGE_KEY = 'pf.persona';
 

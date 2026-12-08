@@ -12,12 +12,13 @@ import { CATEGORIES, Category, CategoryRule } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { regexValidator } from './regex.validator';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
 @Component({
   selector: 'app-rules-page',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, CategoryLabelPipe],
+  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, CategoryLabelPipe, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './rules-page.html',
   styleUrl: './rules-page.scss',

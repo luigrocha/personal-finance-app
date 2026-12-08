@@ -7,8 +7,11 @@
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
   min-width: 0;
-  border-left: 4px solid var(--pf-tone, var(--mat-sys-outline-variant));
+  /* Tone on the whole outline (and the figure), not a bar down one side. */
+  border: 1px solid color-mix(in srgb, var(--pf-tone, var(--mat-sys-outline-variant)) 55%, transparent);
 }
+
+:host(:not([data-tone])), :host([data-tone='neutral']) { border-color: var(--mat-sys-outline-variant); }
 
 :host([data-tone='positive']) { --pf-tone: var(--pf-positive); }
 :host([data-tone='negative']) { --pf-tone: var(--pf-negative); }
@@ -21,7 +24,7 @@
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-large);
 
-  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--pf-tone, inherit); }
 }
 
 .kpi-value {

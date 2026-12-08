@@ -9,7 +9,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { MatSelectModule } from '@angular/material/select';
 import { filter, switchMap } from 'rxjs';
 import { DashboardApi } from '../../core/api/dashboard.api';
@@ -33,7 +33,7 @@ const todayIso = () => {
   selector: 'app-trips-page',
   imports: [
     PercentPipe, ReactiveFormsModule, MatButtonModule, MatChipsModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatMenuModule, MatProgressSpinnerModule, MatSelectModule, MoneyPipe, ProgressBar,
+    MatMenuModule, EmptyState, MatSelectModule, MoneyPipe, ProgressBar,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -47,17 +47,20 @@ const todayIso = () => {
     </header>
 
     @if (trips.error()) {
-      <div class="card empty-state" role="alert">
-        <mat-icon>cloud_off</mat-icon>
-        <p i18n="@@trips.loadError">No se pudieron cargar los viajes.</p>
-        <button mat-stroked-button type="button" (click)="trips.reload()" i18n="@@common.retry">Reintentar</button>
+<div class="card">
+        <app-empty-state kind="error" icon="cloud_off" title="No se pudieron cargar los viajes" i18n-title="@@trips.loadError" text="Revisa tu conexión y vuelve a intentarlo." i18n-text="@@common.retryText">
+          <button mat-stroked-button type="button" (click)="trips.reload()" i18n="@@common.retry">Reintentar</button>
+        </app-empty-state>
       </div>
     } @else if (trips.isLoading() && !list().length) {
-      <div class="loading"><mat-spinner diameter="40" /></div>
+<div class="card skeleton-card" aria-busy="true" aria-label="Cargando" i18n-aria-label="@@common.loadingLabel"><span class="skeleton line short"></span><span class="skeleton line big"></span><span class="skeleton line"></span><span class="skeleton line short"></span></div>
     } @else if (!list().length) {
-      <div class="card empty-state">
-        <mat-icon>flight_takeoff</mat-icon>
-        <p i18n="@@trips.empty">Crea un viaje con su tope por rubro y anota los gastos mientras viajas.</p>
+      <div class="card" data-testid="trips-first-use">
+        <app-empty-state icon="flight_takeoff" title="Planifica tu próximo viaje" i18n-title="@@trips.emptyTitle" text="Ponle un tope por rubro (comida, transporte, regalos) y anota los gastos mientras viajas: te avisa si un rubro va más rápido que los días." i18n-text="@@trips.empty">
+          @if (permissions.canEdit('PLANNING')) {
+            <button mat-flat-button type="button" (click)="openTrip()" i18n="@@trips.emptyAction">Crear un viaje</button>
+          }
+        </app-empty-state>
       </div>
     } @else {
       @if (list().length > 1) {
@@ -246,11 +249,21 @@ export class TripsPage {
       });
   }
 
+  /** Deletes at once (cheap to redo), with "Deshacer" in the snackbar that adds the same expense back. */
   removeExpense(t: Trip, e: TripExpense): void {
     this.api.deleteExpense(t.id, e.id).subscribe({
-      next: (updated) => {
+      next: async (updated) => {
         this.replaceTrip(updated);
         this.expenses.reload();
+        if (await this.notifications.undoable($localize`:@@trips.expenseDeleted:Gasto «${e.description}:name:» borrado`)) {
+          this.api.addExpense(t.id, { lineId: e.lineId, date: e.date, description: e.description, amount: e.amount }).subscribe({
+            next: (restored) => {
+              this.replaceTrip(restored);
+              this.expenses.reload();
+            },
+            error: () => undefined,
+          });
+        }
       },
       error: () => undefined,
     });

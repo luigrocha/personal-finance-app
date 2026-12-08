@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TransactionsApi } from '../../core/api/transactions.api';
@@ -18,7 +18,7 @@ import { SpaceService } from '../../core/services/space.service';
 /** Imported purchases wait here until confirmed; a corrected category can become a rule. */
 @Component({
   selector: 'app-review-page',
-  imports: [FormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatIconModule, MatProgressSpinnerModule, MatSelectModule, CategoryLabelPipe, MoneyPipe],
+  imports: [FormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatIconModule, EmptyState, MatSelectModule, CategoryLabelPipe, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header">
@@ -29,18 +29,20 @@ import { SpaceService } from '../../core/services/space.service';
     </p>
 
     @if (pending.error()) {
-      <div class="card empty-state" role="alert">
-        <mat-icon>cloud_off</mat-icon>
-        <p i18n="@@review.loadError">No se pudieron cargar los movimientos por revisar.</p>
-        <button mat-stroked-button type="button" (click)="pending.reload()" i18n="@@common.retry">Reintentar</button>
+      <div class="card">
+        <app-empty-state kind="error" icon="cloud_off" title="No se pudieron cargar los movimientos por revisar" i18n-title="@@review.loadError" text="Revisa tu conexión y vuelve a intentarlo." i18n-text="@@common.retryText">
+          <button mat-stroked-button type="button" (click)="pending.reload()" i18n="@@common.retry">Reintentar</button>
+        </app-empty-state>
       </div>
     } @else if (pending.isLoading() && !list().length) {
-      <div class="loading"><mat-spinner diameter="40" /></div>
+      <div class="card skeleton-card" aria-busy="true" aria-label="Cargando" i18n-aria-label="@@common.loadingLabel"><span class="skeleton line"></span><span class="skeleton line short"></span><span class="skeleton line"></span><span class="skeleton line short"></span></div>
     } @else if (!list().length) {
-      <div class="card empty-state" data-testid="review-empty">
-        <mat-icon>task_alt</mat-icon>
-        <p i18n="@@review.empty">Todo revisado. Cuando importes una factura, sus movimientos aparecerán aquí.</p>
-        <a mat-stroked-button routerLink="/import" i18n="@@review.goImport">Importar factura</a>
+      <div class="card" data-testid="review-empty">
+        <app-empty-state icon="task_alt" title="Todo revisado" i18n-title="@@review.emptyTitle" text="Cuando importes un extracto, sus compras llegarán aquí para que confirmes la categoría." i18n-text="@@review.empty">
+          @if (permissions.canEdit('IMPORT')) {
+            <a mat-stroked-button routerLink="/import" i18n="@@review.goImport">Importar extracto</a>
+          }
+        </app-empty-state>
       </div>
     } @else {
       @if (permissions.canEdit('TRANSACTIONS')) {

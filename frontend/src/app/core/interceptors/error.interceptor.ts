@@ -19,13 +19,24 @@ export function describeHttpError(error: HttpErrorResponse): string {
       ? $localize`:@@error.invitationLimit:Se alcanzó el límite de invitaciones de hoy. Inténtalo de nuevo mañana.`
       : $localize`:@@error.tooManyRequests:Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.`;
   }
-  if (problem?.detail || problem?.title) {
-    return problem.detail ?? problem.title ?? '';
+  // The API's problem details are for developers (English, internal): the user gets what happened and what to do.
+  switch (error.status) {
+    case 400:
+    case 422:
+      return $localize`:@@error.badRequest:Hay datos que no son válidos. Revisa los campos marcados e inténtalo de nuevo.`;
+    case 403:
+      return $localize`:@@error.forbidden:Tu rol en este espacio no permite este cambio. Pide acceso a quien lo administra.`;
+    case 404:
+      return $localize`:@@error.notFound:Ya no existe o no tienes acceso. Recarga la página para ver los datos actuales.`;
+    case 409:
+      return $localize`:@@error.conflict:No se pudo guardar porque entra en conflicto con otro cambio. Recarga e inténtalo de nuevo.`;
+    case 413:
+      return $localize`:@@error.tooLarge:El archivo es demasiado grande. Usa un PDF de hasta 10 MB.`;
   }
   if (error.status >= 500) {
-    return $localize`:@@error.server:Error del servidor (${error.status}:status:). Inténtalo más tarde.`;
+    return $localize`:@@error.server:El servidor no pudo completar la acción. Tus datos no cambiaron; inténtalo en unos minutos.`;
   }
-  return $localize`:@@error.generic:Ocurrió un error inesperado (${error.status}:status:).`;
+  return $localize`:@@error.generic:Algo salió mal y no se guardó. Inténtalo de nuevo.`;
 }
 
 /** Set on a request whose errors the caller shows itself (e.g. the invitation page): no snackbar. */

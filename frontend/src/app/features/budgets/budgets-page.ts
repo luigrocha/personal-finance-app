@@ -65,6 +65,9 @@ export class BudgetsPage {
 
   readonly expectedPct = computed(() => (this.month.hasValue() ? (this.month.value()?.budgets[0]?.expectedPct ?? null) : null));
 
+  /** No cap set yet (loaded): a short tip on where to start. */
+  readonly firstUse = computed(() => !this.budgets.isLoading() && this.budgets.hasValue() && this.budgets.value().length === 0);
+
   readonly rows = computed<BudgetRow[]>(() => {
     const limits = new Map(this.budgets.value().map((b) => [b.category, b.monthlyLimit]));
     const spent = new Map((this.month.hasValue() ? (this.month.value()?.byCategory ?? []) : []).map((c) => [c.category, c.amount]));

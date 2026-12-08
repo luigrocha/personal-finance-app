@@ -55,6 +55,14 @@ describe('describeHttpError', () => {
   });
 
   it('falls back to a generic server message', () => {
-    expect(describeHttpError(new HttpErrorResponse({ status: 503, error: 'down' }))).toContain('503');
+    expect(describeHttpError(new HttpErrorResponse({ status: 503, error: 'down' }))).toContain('servidor');
+  });
+
+  it('never shows the API\'s English problem detail, says what to do instead', () => {
+    const forbidden = new HttpErrorResponse({ status: 403, error: { status: 403, detail: 'Your role in this space does not allow this' } });
+    expect(describeHttpError(forbidden)).toBe('Tu rol en este espacio no permite este cambio. Pide acceso a quien lo administra.');
+    const missing = new HttpErrorResponse({ status: 404, error: { status: 404, detail: 'Mock: no handler for /x' } });
+    expect(describeHttpError(missing)).not.toContain('Mock');
+    expect(describeHttpError(new HttpErrorResponse({ status: 400, error: { status: 400, detail: 'name must not be blank' } }))).toContain('Revisa');
   });
 });

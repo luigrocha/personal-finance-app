@@ -3,11 +3,35 @@
   @if (permissions.canEdit('PAYMENTS')) {
     <button mat-flat-button type="button" (click)="open()" data-testid="add-payment">
       <mat-icon>add</mat-icon>
-      <span i18n="@@payments.add">Agregar</span>
+      <span i18n="@@payments.add">Agregar pago</span>
     </button>
   }
 </header>
 
+@if (payments.error()) {
+  <section class="card">
+    <app-empty-state kind="error" icon="cloud_off" title="No se pudieron cargar los pagos" i18n-title="@@payments.loadError" text="Revisa tu conexión y vuelve a intentarlo." i18n-text="@@common.retryText">
+      <button mat-stroked-button type="button" (click)="payments.reload()" i18n="@@common.retry">Reintentar</button>
+    </app-empty-state>
+  </section>
+} @else if (firstUse()) {
+  <section class="card" data-testid="payments-first-use">
+    <app-empty-state
+      icon="calendar_month"
+      title="Agenda lo que pagas y cobras cada mes"
+      i18n-title="@@payments.firstUseTitle"
+      text="Arriendo, facturas de tarjeta, servicios y tu sueldo. Con ellos ves qué vence, marcas lo pagado y Resumen calcula tu saldo de los próximos 90 días."
+      i18n-text="@@payments.firstUseText"
+    >
+      @if (permissions.canEdit('PAYMENTS')) {
+        <button mat-flat-button type="button" (click)="open()" data-testid="payments-first-add">
+          <mat-icon>add</mat-icon>
+          <span i18n="@@payments.firstUseAction">Agregar el primer pago</span>
+        </button>
+      }
+    </app-empty-state>
+  </section>
+} @else {
 <section class="card">
   <div class="month-bar">
     <app-month-picker [(month)]="month" data-testid="month-picker" />
@@ -124,4 +148,5 @@
       <p class="muted empty" i18n="@@payments.emptyRange">Sin pagos en este rango.</p>
     }
   </section>
+}
 }

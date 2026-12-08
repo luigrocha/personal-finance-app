@@ -1,5 +1,6 @@
 <header class="page-header">
   <h1 i18n="@@dashboard.title">Resumen</h1>
+  @if (!firstRun()) {
   <app-segmented
     class="mode-toggle"
     [options]="modeOptions()"
@@ -7,8 +8,21 @@
     ariaLabel="Vista del resumen"
     i18n-ariaLabel="@@dashboard.mode"
   />
+  }
 </header>
 
+@if (showGuide()) {
+  <!-- Unfinished space only: the guide loads its own small chunk; a set-up space never downloads it. -->
+  @defer (on immediate) {
+    <app-onboarding-checklist (dismissed)="guideHidden.set(true)" />
+  }
+}
+
+@if (firstRun()) {
+  @defer (on immediate) {
+    <app-first-run-card [canImport]="canImport() && !showGuide()" />
+  }
+} @else {
 <div class="mode-bar">
   @if (mode() === 'normal') {
     <span class="muted" id="months-label" i18n="@@dashboard.monthsLabel">Promedio de</span>
@@ -20,7 +34,7 @@
       labelledBy="months-label"
       data-testid="months-toggle"
     />
-    <span class="muted" i18n="@@dashboard.monthsSuffix">meses (por factura)</span>
+    <span class="muted" i18n="@@dashboard.monthsSuffix" title="Cada mes es una factura de tarjeta cerrada" i18n-title="@@dashboard.monthsSuffixTitle">meses de factura</span>
   } @else {
     <app-month-picker [(month)]="month" />
   }
@@ -368,4 +382,5 @@
   } @placeholder {
     <div class="section-placeholder" style="min-height: 280px" aria-hidden="true"></div>
   }
+}
 }

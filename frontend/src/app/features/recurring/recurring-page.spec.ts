@@ -52,7 +52,7 @@ describe('recurring helpers', () => {
   });
 
   it('writes the lead sentence', () => {
-    expect(recurringLead(186.7, 2240.4, 3, 1, 5)).toMatch(/^Pagas R\$ 186,70 al mes \(≈ US\$\s?37,34\) en 3 cobros que se repiten: R\$ 2\.240,40 al año\. 1 subieron de precio este mes\.$/);
+    expect(recurringLead(186.7, 2240.4, 3, 1, 5)).toMatch(/^Pagas R\$ 186,70 al mes \(≈ US\$\s?37,34\) en 3 cobros que se repiten: R\$ 2\.240,40 al año\. 1 subió de precio este mes\.$/);
   });
 });
 

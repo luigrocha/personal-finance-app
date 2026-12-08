@@ -5,7 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
+import { RouterLink } from '@angular/router';
 import { RecurringApi } from '../../core/api/recurring.api';
 import { DecisionKind, RecurringCharge, RecurringReport } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
@@ -22,8 +23,13 @@ export function recurringLead(monthly: number, annual: number, active: number, i
   const m = formatMoney(monthly);
   const usd = formatMoney(monthly / fxUsd, 'USD');
   const y = formatMoney(annual);
-  const base = $localize`:@@rec.lead:Pagas ${m}:monthly: al mes (≈ ${usd}:usd:) en ${active}:count: cobros que se repiten: ${y}:annual: al año.`;
-  return increases > 0 ? `${base} ${$localize`:@@rec.leadUp:${increases}:n: subieron de precio este mes.`}` : base;
+  const base =
+    active === 1
+      ? $localize`:@@rec.leadOne:Pagas ${m}:monthly: al mes (≈ ${usd}:usd:) en 1 cobro que se repite: ${y}:annual: al año.`
+      : $localize`:@@rec.lead:Pagas ${m}:monthly: al mes (≈ ${usd}:usd:) en ${active}:count: cobros que se repiten: ${y}:annual: al año.`;
+  if (increases <= 0) return base;
+  const up = increases === 1 ? $localize`:@@rec.leadUpOne:1 subió de precio este mes.` : $localize`:@@rec.leadUp:${increases}:n: subieron de precio este mes.`;
+  return `${base} ${up}`;
 }
 
 /** "Con tus decisiones pagarías R$ 695/mes: ahorras R$ 266 (R$ 3.192 al año). Quedas dentro del tope de R$ 700." */
@@ -46,7 +52,7 @@ export function planSentence(r: RecurringReport): string | null {
 
 @Component({
   selector: 'app-recurring-page',
-  imports: [DecimalPipe, PercentPipe, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, CategoryLabelPipe, MoneyPipe],
+  imports: [DecimalPipe, PercentPipe, MatButtonModule, MatIconModule, MatMenuModule, EmptyState, RouterLink, CategoryLabelPipe, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header">
@@ -54,19 +60,22 @@ export function planSentence(r: RecurringReport): string | null {
     </header>
 
     @if (report.error()) {
-      <div class="card empty-state" role="alert">
-        <mat-icon>cloud_off</mat-icon>
-        <p i18n="@@rec.loadError">No se pudieron calcular los cobros recurrentes.</p>
-        <button mat-stroked-button type="button" (click)="report.reload()" i18n="@@common.retry">Reintentar</button>
+<div class="card">
+        <app-empty-state kind="error" icon="cloud_off" title="No se pudieron calcular los cobros recurrentes" i18n-title="@@rec.loadError" text="Revisa tu conexión y vuelve a intentarlo." i18n-text="@@common.retryText">
+          <button mat-stroked-button type="button" (click)="report.reload()" i18n="@@common.retry">Reintentar</button>
+        </app-empty-state>
       </div>
     } @else if (report.isLoading() && !report.hasValue()) {
-      <div class="loading"><mat-spinner diameter="40" /></div>
+<div class="card skeleton-card" aria-busy="true" aria-label="Cargando" i18n-aria-label="@@common.loadingLabel"><span class="skeleton line short"></span><span class="skeleton line big"></span><span class="skeleton line"></span><span class="skeleton line short"></span></div>
     } @else if (report.hasValue()) {
       @let r = report.value();
       @if (!r.charges.length) {
-        <div class="card empty-state">
-          <mat-icon>autorenew</mat-icon>
-          <p i18n="@@rec.empty">Aún no hay cobros que se repitan en 3 meses o más. Importa más facturas para detectarlos.</p>
+        <div class="card" data-testid="rec-first-use">
+          <app-empty-state icon="autorenew" title="Aún no hay cobros que se repitan" i18n-title="@@rec.emptyTitle" text="Las suscripciones y membresías se detectan solas cuando un cobro parecido aparece en 3 extractos o más." i18n-text="@@rec.empty">
+            @if (canImport()) {
+              <a mat-stroked-button routerLink="/import" i18n="@@rec.emptyAction">Importar extractos</a>
+            }
+          </app-empty-state>
         </div>
       } @else {
         <p class="card lead" data-testid="rec-lead">{{ lead() }}</p>
@@ -194,6 +203,7 @@ export class RecurringPage {
   private readonly notifications = inject(NotificationService);
 
   readonly report = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.api.report(6) });
+  protected readonly canImport = computed(() => this.permissions.canEdit('IMPORT'));
   readonly lead = computed(() => {
     if (!this.report.hasValue()) return '';
     const r = this.report.value();

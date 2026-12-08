@@ -45,7 +45,9 @@
                 <span i18n="@@members.edit">Editar permisos</span>
               </button>
             }
-            @if (isMe(m)) {
+            @if (isMe(m) && isSoleOwner(m)) {
+              <span class="hint" data-testid="sole-owner-hint" i18n="@@members.soleOwner">Eres el único propietario: para salir, haz propietario a otra persona.</span>
+            } @else if (isMe(m)) {
               <button mat-button type="button" (click)="remove(m)" data-testid="leave-space">
                 <mat-icon>logout</mat-icon>
                 <span i18n="@@members.leave">Salir del espacio</span>

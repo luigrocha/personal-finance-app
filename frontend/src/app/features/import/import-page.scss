@@ -81,3 +81,24 @@
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font: var(--mat-sys-body-small); }
 }
+
+.choose {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong { font: var(--mat-sys-title-small); color: var(--mat-sys-on-surface); }
+  .muted { font: var(--mat-sys-body-small); }
+}
+
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+
+  .small { font: var(--mat-sys-body-small); }
+}

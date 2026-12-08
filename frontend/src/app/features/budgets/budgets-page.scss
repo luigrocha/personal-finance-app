@@ -47,3 +47,16 @@
     bottom: 0;
   }
 }
+
+.tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 0;
+  background: var(--mat-sys-secondary-container);
+  border-color: transparent;
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-body-medium);
+
+  mat-icon { flex: none; }
+}

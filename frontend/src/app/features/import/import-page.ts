@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import { finalize, startWith } from 'rxjs';
 import { AccountsApi } from '../../core/api/accounts.api';
 import { StatementsApi } from '../../core/api/statements.api';
@@ -19,6 +20,8 @@ import {
 } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
+import { createAccountWithDialog } from '../../shared/components/account-dialog/create-account';
 import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService } from '../../core/services/space.service';
 
@@ -41,6 +44,8 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
     MatProgressBarModule,
     MatSelectModule,
     MoneyPipe,
+    EmptyState,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './import-page.html',
@@ -83,6 +88,44 @@ export class ImportPage {
     const names = new Map((this.accounts.hasValue() ? this.accounts.value() : []).map((a) => [a.id, a.name]));
     return (id: number) => names.get(id) ?? `#${id}`;
   });
+
+  /**
+   * Fewer clicks (design critique N5): once accounts load, an untouched form gets the only importable bank and,
+   * when it leaves a single candidate, that account.
+   */
+  private readonly preselect = effect(() => {
+    if (!this.accounts.hasValue() || this.accounts.isLoading()) return;
+    const accounts = this.accounts.value();
+    untracked(() => {
+      const { institution, accountId } = this.form.controls;
+      if (institution.dirty || accountId.dirty) return;
+      if (institution.value === null) {
+        const banks = new Set(accounts.map((a) => a.institution).filter((i): i is ImportableInstitution => (IMPORTABLE_INSTITUTIONS as readonly string[]).includes(i)));
+        if (banks.size === 1) institution.setValue([...banks][0]);
+      }
+      if (accountId.value === null && this.accountOptions().length === 1) accountId.setValue(this.accountOptions()[0].id);
+    });
+  });
+
+  /** Loaded and empty: a statement needs an account first. */
+  readonly noAccounts = computed(() => this.accounts.hasValue() && !this.accounts.isLoading() && this.accounts.value().length === 0);
+  readonly creating = signal(false);
+  private readonly injector = inject(Injector);
+
+  /** "Crear cuenta" from the empty state: the new account is preselected (with its bank, when importable). */
+  async createAccount(): Promise<void> {
+    this.creating.set(true);
+    try {
+      const account = await createAccountWithDialog(this.injector);
+      if (!account) return;
+      this.accounts.reload();
+      const importable = (IMPORTABLE_INSTITUTIONS as readonly string[]).includes(account.institution);
+      if (importable) this.form.controls.institution.setValue(account.institution as ImportableInstitution);
+      this.form.controls.accountId.setValue(account.id);
+    } finally {
+      this.creating.set(false);
+    }
+  }
 
   readonly uploading = signal(false);
   readonly result = signal<StatementSummary | null>(null);

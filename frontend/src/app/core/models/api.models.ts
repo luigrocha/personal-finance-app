@@ -120,6 +120,9 @@ export interface Account {
   owner: AccountOwner;
 }
 
+/** Body of `POST /accounts` (ACCOUNTS EDIT); `owner` defaults to SELF. */
+export type AccountInput = Omit<Account, 'id' | 'owner'> & { owner?: AccountOwner };
+
 export interface StatementSummary {
   id: number;
   accountId: number;

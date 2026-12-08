@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api-base-url';
 import { SpaceService } from '../services/space.service';
-import { Account, CurrentUser } from '../models';
+import { Account, AccountInput, CurrentUser } from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class AccountsApi {
@@ -17,5 +17,10 @@ export class AccountsApi {
 
   list(): Observable<Account[]> {
     return this.http.get<Account[]>(this.space.url('/accounts'));
+  }
+
+  /** `POST /accounts` (ACCOUNTS EDIT). */
+  create(account: AccountInput): Observable<Account> {
+    return this.http.post<Account>(this.space.url('/accounts'), account);
   }
 }

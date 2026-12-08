@@ -3,6 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { filter, switchMap } from 'rxjs';
 import { AccountsApi } from '../../core/api/accounts.api';
@@ -21,6 +22,7 @@ import {
 } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/components/confirm-dialog/confirm-dialog';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { MonthPicker } from '../../shared/components/month-picker/month-picker';
 import { ConvertPipe } from '../../shared/pipes/convert.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
@@ -43,7 +45,7 @@ const TYPE_ICONS: Record<ScheduledPayment['type'], string> = {
 
 @Component({
   selector: 'app-payments-page',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, MonthPicker, MoneyPipe, ConvertPipe],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, MonthPicker, MoneyPipe, ConvertPipe, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './payments-page.html',
   styleUrl: './payments-page.scss',
@@ -104,6 +106,9 @@ export class PaymentsPage {
   readonly totals = computed(() => monthTotals(this.payments.value(), this.recordList(), this.fxUsd() || 1));
 
   readonly selectedDay = signal<number | null>(null);
+
+  /** Nothing scheduled yet (loaded): the calendar of zeros gives way to the first step. */
+  readonly firstUse = computed(() => !this.payments.isLoading() && this.payments.hasValue() && this.payments.value().length === 0);
 
   readonly groups = computed(() => groupPayments(this.payments.value()));
   readonly totalOutgoing = computed(() => this.groups().reduce((s, g) => s + g.outgoing, 0));

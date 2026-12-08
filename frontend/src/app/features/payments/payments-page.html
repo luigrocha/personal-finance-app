@@ -1,13 +1,37 @@
 <header class="page-header">
   <h1 i18n="@@payments.title">Calendario de pagos</h1>
-  @if (permissions.canEdit('PAYMENTS')) {
+  @if (permissions.canEdit('PAYMENTS') && !firstUse()) {
     <button mat-flat-button type="button" (click)="open()" data-testid="add-payment">
       <mat-icon>add</mat-icon>
-      <span i18n="@@payments.add">Agregar</span>
+      <span i18n="@@payments.add">Agregar pago</span>
     </button>
   }
 </header>
 
+@if (payments.error()) {
+  <section class="card">
+    <app-empty-state kind="error" icon="cloud_off" title="No se pudieron cargar los pagos" i18n-title="@@payments.loadError" text="Revisa tu conexión y vuelve a intentarlo." i18n-text="@@common.retryText">
+      <button mat-stroked-button type="button" (click)="payments.reload()" i18n="@@common.retry">Reintentar</button>
+    </app-empty-state>
+  </section>
+} @else if (firstUse()) {
+  <section class="card" data-testid="payments-first-use">
+    <app-empty-state
+      icon="calendar_month"
+      title="Agenda lo que pagas y cobras cada mes"
+      i18n-title="@@payments.firstUseTitle"
+      text="Arriendo, facturas de tarjeta, servicios y tu sueldo. Con ellos ves qué vence, marcas lo pagado y Resumen calcula tu saldo de los próximos 90 días."
+      i18n-text="@@payments.firstUseText"
+    >
+      @if (permissions.canEdit('PAYMENTS')) {
+        <button mat-flat-button type="button" (click)="open()" data-testid="payments-first-add">
+          <mat-icon>add</mat-icon>
+          <span i18n="@@payments.firstUseAction">Agregar el primer pago</span>
+        </button>
+      }
+    </app-empty-state>
+  </section>
+} @else {
 <section class="card">
   <div class="month-bar">
     <app-month-picker [(month)]="month" data-testid="month-picker" />
@@ -20,7 +44,7 @@
   <div class="totals">
     <div>
       <span class="muted" i18n="@@payments.monthOut">Pagos del mes</span>
-      <strong class="num negative">{{ totalOutgoing() | money }}</strong>
+      <strong class="num">{{ totalOutgoing() | money }}</strong>
     </div>
     <div>
       <span class="muted" i18n="@@payments.monthIn">Ingresos</span>
@@ -111,12 +135,22 @@
               }
             </button>
           }
-            <button mat-icon-button type="button" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name">
-              <mat-icon>edit</mat-icon>
+            <span class="inline-actions">
+              <button mat-icon-button type="button" (click)="open(p)" [attr.aria-label]="'Editar ' + p.name">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button type="button" (click)="remove(p)" [attr.aria-label]="'Eliminar ' + p.name">
+                <mat-icon>delete</mat-icon>
+              </button>
+            </span>
+            <!-- Phones: one ⋮ menu instead of two icons, so the main action keeps the room (design critique N3). -->
+            <button mat-icon-button type="button" class="more-actions" [matMenuTriggerFor]="rowMenu" [attr.aria-label]="'Más acciones: ' + p.name" data-testid="row-menu">
+              <mat-icon>more_vert</mat-icon>
             </button>
-            <button mat-icon-button type="button" (click)="remove(p)" [attr.aria-label]="'Eliminar ' + p.name">
-              <mat-icon>delete</mat-icon>
-            </button>
+            <mat-menu #rowMenu="matMenu">
+              <button mat-menu-item type="button" (click)="open(p)"><mat-icon>edit</mat-icon><span i18n="@@common.edit">Editar</span></button>
+              <button mat-menu-item type="button" (click)="remove(p)"><mat-icon>delete</mat-icon><span i18n="@@common.delete">Eliminar</span></button>
+            </mat-menu>
           }
         </div>
       }
@@ -124,4 +158,5 @@
       <p class="muted empty" i18n="@@payments.emptyRange">Sin pagos en este rango.</p>
     }
   </section>
+}
 }

@@ -3,7 +3,7 @@
 </header>
 
 <p class="muted intro" i18n="@@rules.intro">
-  Al importar, cada descripción se compara con estas expresiones regulares en orden de prioridad (menor número = primero).
+  Al importar, la descripción de cada compra se compara con estas reglas en orden de prioridad (el número menor va primero); la primera que coincide le pone la categoría.
 </p>
 
 @if (permissions.canEdit('BUDGETS')) {
@@ -11,12 +11,13 @@
   <h2 i18n="@@rules.new">Nueva regla</h2>
   <div class="form-row">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pattern">
-      <mat-label i18n="@@rules.pattern">Patrón (regex)</mat-label>
+      <mat-label i18n="@@rules.pattern">Texto a buscar</mat-label>
       <input matInput formControlName="pattern" placeholder="AMAZON|SHOPEE" autocapitalize="characters" spellcheck="false" />
+      <mat-hint i18n="@@rules.patternHint">Una o varias palabras de la descripción. Para varias, sepáralas con | (ej.: uber|cabify)</mat-hint>
       @if (form.controls.pattern.hasError('regex')) {
-        <mat-error><span i18n="@@rules.invalidRegex">Regex inválida</span></mat-error>
+        <mat-error><span i18n="@@rules.invalidRegex">El patrón no es válido: revisa paréntesis y corchetes</span></mat-error>
       } @else if (form.controls.pattern.hasError('required')) {
-        <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+        <mat-error i18n="@@rules.patternRequired">Escribe el texto a buscar</mat-error>
       }
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -27,7 +28,7 @@
         }
       </mat-select>
       @if (form.controls.category.hasError('required')) {
-        <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+        <mat-error i18n="@@rules.categoryRequired">Elige la categoría que pondrá la regla</mat-error>
       }
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="priority">
@@ -63,6 +64,6 @@
       <span class="badge">{{ r.category | categoryLabel }}</span>
     </div>
   } @empty {
-    <p class="empty-state" i18n="@@rules.empty">No hay reglas todavía.</p>
+    <app-empty-state icon="rule" title="Aún no hay reglas" i18n-title="@@rules.emptyTitle" text="Créala arriba, o en «Por revisar»: al corregir una categoría puedes guardar la regla y el próximo extracto saldrá bien." i18n-text="@@rules.empty" />
   }
 </section>

@@ -172,6 +172,11 @@ export class MembersPage {
       });
   }
 
+  /** The last owner cannot leave (the API answers 409): say why instead of offering a button that fails. */
+  isSoleOwner(member: Member): boolean {
+    return member.role === 'OWNER' && this.members.value().filter((m) => m.role === 'OWNER').length === 1;
+  }
+
   remove(member: Member): void {
     const self = this.isMe(member);
     const data: ConfirmDialogData = self

@@ -24,6 +24,8 @@ import { MoneyPipe } from '../../shared/pipes/money.pipe';
 import { currentYearMonth } from '../../shared/utils/format';
 import { paidThisMonthCount } from '../../shared/utils/payment-status';
 import { buildCategoryOptions, buildTrendOptions, monthAxisLabel } from './dashboard-charts';
+import { FirstRunCard, OnboardingChecklist } from './onboarding-checklist';
+import { readOnboardingFlag } from './onboarding-flag';
 import { ProjectionChart } from './projection-chart';
 import { projectionSentence, shortDate, upcomingEvents } from './projection-view';
 import {
@@ -33,9 +35,11 @@ import {
   flowGroups,
   flowTotal,
   leadSentence,
+  leadTone,
 } from './overview-view';
 import { PermissionsService } from '../../core/permissions/permissions.service';
 import { PrerenderState } from '../../core/services/prerender-state';
+import { AuthService } from '../../core/auth/auth.service';
 import { SpaceService, inSpace } from '../../core/services/space.service';
 
 export type DashboardMode = 'normal' | 'month';
@@ -48,6 +52,8 @@ export type DashboardMode = 'normal' | 'month';
     MatButtonModule,
     Segmented,
     ProjectionChart,
+    OnboardingChecklist,
+    FirstRunCard,
     MatIconModule,
     MatProgressSpinnerModule,
     AssetsTable,
@@ -88,7 +94,6 @@ export class DashboardPage {
     {
       value: 'normal',
       label: $localize`:@@dashboard.modeNormal:Mes normal`,
-      wideLabel: $localize`:@@dashboard.modeNormalAvg: (promedio de ${this.months()}:months: meses)`,
       testId: 'mode-normal',
     },
     { value: 'month', label: $localize`:@@dashboard.modeMonth:Mes específico`, testId: 'mode-month' },
@@ -173,6 +178,11 @@ export class DashboardPage {
     const o = this.ov();
     return o ? leadSentence(o) : '';
   });
+  readonly leadTone = computed(() => {
+    const o = this.ov();
+    return o ? leadTone(o) : 'positive';
+  });
+  readonly leadIcon = computed(() => ({ negative: 'trending_down', short: 'trending_flat', positive: 'trending_up' })[this.leadTone()]);
   readonly cutBackText = computed(() => {
     const o = this.ov();
     return o ? cutBackSentence(o) : '';
@@ -215,6 +225,48 @@ export class DashboardPage {
   );
 
   readonly categoryOptions = computed(() => buildCategoryOptions(this.data()?.byCategory ?? [], this.dark()));
+
+  /** Can start an import (the first-run card links to it). */
+  readonly canImport = computed(() => this.permissions.canEdit('IMPORT'));
+
+  /** No card history in 12 months (trend loaded and all zero). */
+  private readonly noHistory = computed(() => this.trend.hasValue() && !this.trend.isLoading() && this.trend.value().every((p) => p.total === 0));
+
+  /**
+   * Fresh space: no card history, nothing scheduled and nothing spent this month. Resumen then shows the guide and
+   * what will appear here instead of a page of zeros. False until the data is known (and always for a set-up space,
+   * so the prerendered demo is unchanged).
+   */
+  readonly firstRun = computed(() => {
+    const month = this.data();
+    return (
+      this.noHistory() &&
+      this.scheduled.hasValue() &&
+      this.scheduled.value().length === 0 &&
+      !!month &&
+      month.byCategory.length === 0 &&
+      month.expenses === 0
+    );
+  });
+
+  /** Some setup step is visibly missing (history, budgets or scheduled payments). */
+  private readonly setupPending = computed(() => {
+    const month = this.data();
+    if (!this.scheduled.hasValue() || !month || !this.trend.hasValue()) return false;
+    return this.noHistory() || this.scheduled.value().length === 0 || month.budgets.length === 0;
+  });
+
+  /** Hidden by the member in this page (it also remembers it per user and space). */
+  readonly guideHidden = signal(false);
+  private readonly auth = inject(AuthService);
+  /** The first-run guide: for members who can set something up, while the space is unfinished (or to say it is done). */
+  readonly showGuide = computed(() => {
+    if (this.guideHidden()) return false;
+    const flag = readOnboardingFlag(this.auth.user()?.id, this.activeSpace.activeId());
+    if (flag === 'dismissed') return false;
+    const canSetUp = (['ACCOUNTS', 'IMPORT', 'BUDGETS', 'PAYMENTS'] as const).some((s) => this.permissions.canEdit(s));
+    return canSetUp && (this.setupPending() || flag === 'started');
+  });
 
   readonly categoryChartHeight = computed(() => Math.max(160, (this.data()?.byCategory.length ?? 0) * 32 + 16));
 

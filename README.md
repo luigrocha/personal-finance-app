@@ -48,6 +48,12 @@ guarded in CI, from ArchUnit rules to Playwright, Lighthouse and a CSP check in 
 > A banner shows who you are viewing as, with "Volver a Dueño". The mock backend applies the same permission
 > table and account filter as the real API.
 
+### Design
+
+The product and its design system are written down for people and agents alike: [PRODUCT.md](PRODUCT.md) (who it is
+for, what it does, principles) and [DESIGN.md](DESIGN.md) (Material 3 tokens, the `--pf-*` money colours, type,
+layout and components). Design reviews live in [docs/design/](docs/design/).
+
 ## Why
 
 I live in Brazil and also have income in Ecuador. My month was spread across three credit cards

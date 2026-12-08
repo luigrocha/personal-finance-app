@@ -7,7 +7,7 @@ import { NAV_ITEMS } from '../../nav-items';
 import { AuthService } from '../auth/auth.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import { SpaceService } from '../services/space.service';
-import { PERSONAS, PersonaKey, SHARED_SPACE_ID, personaOf, readPersona, storePersona } from './personas';
+import { PERSONAS, PersonaKey, landingSpaceOf, personaOf, readPersona, storePersona } from './personas';
 
 /** The mock backend hooks (null in real builds; tests provide their own). */
 export const DEMO_HOOKS_TOKEN = new InjectionToken<DemoHooks | null>('DEMO_HOOKS', { providedIn: 'root', factory: () => DEMO_HOOKS });
@@ -51,8 +51,10 @@ export class PersonaService {
       this.spaces.setSpaces([]);
       this.auth.reset();
       await this.auth.check();
-      // Ana and Bruno only belong to the shared space: land there (the owner stays on it too, to compare).
-      if (key !== 'owner') this.spaces.select(SHARED_SPACE_ID);
+      // Ana and Bruno only belong to the shared space: land there (the owner stays on it too, to compare). The new
+      // user lands on their own, still empty, personal space.
+      const landing = landingSpaceOf(key);
+      if (landing !== null) this.spaces.select(landing);
       await firstValueFrom(this.spaces.load());
       await this.permissions.whenReady();
       await this.leaveHiddenPage();

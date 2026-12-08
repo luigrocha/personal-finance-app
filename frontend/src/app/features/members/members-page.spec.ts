@@ -90,7 +90,9 @@ describe('MembersPage', () => {
     expect(ana).toContain('Solo: Cuenta conjunta (test)');
     expect(rows()[1].querySelector('.avatar')?.textContent?.trim()).toBe('AE');
     expect(rows()[0].textContent).toContain('(tú)');
-    expect(el.querySelector('[data-testid="leave-space"]')).not.toBeNull();
+    // The sole owner cannot leave: a hint explains why instead of a button that would fail (409).
+    expect(rows()[0].querySelector('[data-testid="leave-space"]')).toBeNull();
+    expect(rows()[0].querySelector('[data-testid="sole-owner-hint"]')?.textContent).toContain('único propietario');
   });
 
   it('edits a section level and saves only what differs from the role', async () => {

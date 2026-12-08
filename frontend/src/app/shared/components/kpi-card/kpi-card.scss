@@ -7,8 +7,12 @@
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
   min-width: 0;
-  border-left: 4px solid var(--pf-tone, var(--mat-sys-outline-variant));
+  /* Colour ranks: only a figure off its goal (negative) is outlined and coloured; on-target tiles stay quiet, with a
+     green icon. Six coloured tiles would make the colour mean nothing. */
+  border: 1px solid var(--mat-sys-outline-variant);
 }
+
+:host([data-tone='negative']) { border-color: color-mix(in srgb, var(--pf-negative) 55%, transparent); }
 
 :host([data-tone='positive']) { --pf-tone: var(--pf-positive); }
 :host([data-tone='negative']) { --pf-tone: var(--pf-negative); }
@@ -21,7 +25,7 @@
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-large);
 
-  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--pf-tone, inherit); }
 }
 
 .kpi-value {
@@ -35,7 +39,6 @@
 }
 
 :host([data-tone='negative']) .kpi-value { color: var(--pf-negative); }
-:host([data-tone='positive']) .kpi-value { color: var(--pf-positive); }
 
 .kpi-secondary {
   color: var(--mat-sys-on-surface-variant);

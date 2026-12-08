@@ -3,7 +3,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { filter, switchMap } from 'rxjs';
 import { AssetsApi } from '../../core/api/assets.api';
 import { DashboardApi } from '../../core/api/dashboard.api';
@@ -22,27 +22,35 @@ import { SpaceService } from '../../core/services/space.service';
 
 @Component({
   selector: 'app-patrimonio-page',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, AssetsTable, KpiCard, MoneyPipe, DualMoneyPipe],
+  imports: [MatButtonModule, MatIconModule, EmptyState, AssetsTable, KpiCard, MoneyPipe, DualMoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header">
       <h1 i18n="@@patrimonio.title">Patrimonio y deudas</h1>
-      @if (permissions.canEdit('ASSETS')) {
+      @if (permissions.canEdit('ASSETS') && list().length) {
         <button mat-flat-button type="button" (click)="open()" data-testid="add-asset">
           <mat-icon>add</mat-icon>
-          <span i18n="@@patrimonio.add">Agregar</span>
+          <span i18n="@@patrimonio.add">Agregar activo</span>
         </button>
       }
     </header>
 
     @if (assets.error()) {
-      <div class="card empty-state" role="alert">
-        <mat-icon>cloud_off</mat-icon>
-        <p i18n="@@patrimonio.loadError">No se pudo cargar el patrimonio.</p>
-        <button mat-stroked-button type="button" (click)="assets.reload()" i18n="@@common.retry">Reintentar</button>
+      <div class="card">
+        <app-empty-state kind="error" icon="cloud_off" title="No se pudo cargar el patrimonio" i18n-title="@@patrimonio.loadError" text="Revisa tu conexión y vuelve a intentarlo." i18n-text="@@common.retryText">
+          <button mat-stroked-button type="button" (click)="assets.reload()" i18n="@@common.retry">Reintentar</button>
+        </app-empty-state>
       </div>
     } @else if (assets.isLoading() && !list().length) {
-      <div class="loading"><mat-spinner diameter="40" /></div>
+      <div class="card skeleton-card" aria-busy="true" aria-label="Cargando" i18n-aria-label="@@common.loadingLabel"><span class="skeleton line short"></span><span class="skeleton line big"></span><span class="skeleton line"></span><span class="skeleton line short"></span></div>
+    } @else if (!list().length) {
+      <div class="card" data-testid="patrimonio-first-use">
+        <app-empty-state icon="account_balance" title="Registra lo que tienes y lo que debes" i18n-title="@@patrimonio.emptyTitle" text="Ahorros, inversiones y deudas, en R$ o US$. Con la liquidez de cada uno, Resumen calcula cuántos meses te cubre la reserva." i18n-text="@@patrimonio.empty">
+          @if (permissions.canEdit('ASSETS')) {
+            <button mat-flat-button type="button" (click)="open()" i18n="@@patrimonio.emptyAction">Agregar el primer activo</button>
+          }
+        </app-empty-state>
+      </div>
     } @else {
       <section class="kpis" aria-label="Totales" i18n-aria-label="@@patrimonio.totals">
         <app-kpi-card
@@ -71,13 +79,9 @@ import { SpaceService } from '../../core/services/space.service';
       </section>
 
       <section class="card">
-        @if (list().length) {
-          <app-assets-table [assets]="list()" [fxUsd]="fx()" [editable]="permissions.canEdit('ASSETS')" (edit)="open($event)" (remove)="remove($event)" />
-          @if (!fx()) {
-            <p class="muted small" i18n="@@patrimonio.noFx">Sin tipo de cambio: las conversiones no están disponibles.</p>
-          }
-        } @else {
-          <p class="empty-state" i18n="@@patrimonio.empty">Aún no registraste activos ni deudas.</p>
+        <app-assets-table [assets]="list()" [fxUsd]="fx()" [editable]="permissions.canEdit('ASSETS')" (edit)="open($event)" (remove)="remove($event)" />
+        @if (!fx()) {
+          <p class="muted small" i18n="@@patrimonio.noFx">Sin tipo de cambio: las conversiones no están disponibles.</p>
         }
       </section>
     }
@@ -94,7 +98,6 @@ import { SpaceService } from '../../core/services/space.service';
         > :first-child { grid-column: auto; }
       }
     }
-    .loading { display: flex; justify-content: center; padding: 48px 0; }
     .small { font: var(--mat-sys-body-small); margin: 8px 0 0; }
   `,
 })

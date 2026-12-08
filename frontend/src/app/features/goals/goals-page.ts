@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { filter, switchMap } from 'rxjs';
 import { AssetsApi } from '../../core/api/assets.api';
 import { DashboardApi } from '../../core/api/dashboard.api';
@@ -23,7 +23,7 @@ import { SpaceService } from '../../core/services/space.service';
 
 @Component({
   selector: 'app-goals-page',
-  imports: [DecimalPipe, PercentPipe, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule, ProgressBar, MoneyPipe],
+  imports: [DecimalPipe, PercentPipe, MatButtonModule, MatIconModule, MatMenuModule, EmptyState, ProgressBar, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="page-header">
@@ -37,17 +37,20 @@ import { SpaceService } from '../../core/services/space.service';
     </header>
 
     @if (goals.error()) {
-      <div class="card empty-state" role="alert">
-        <mat-icon>cloud_off</mat-icon>
-        <p i18n="@@goals.loadError">No se pudieron cargar las metas.</p>
-        <button mat-stroked-button type="button" (click)="goals.reload()" i18n="@@common.retry">Reintentar</button>
+<div class="card">
+        <app-empty-state kind="error" icon="cloud_off" title="No se pudieron cargar las metas" i18n-title="@@goals.loadError" text="Revisa tu conexión y vuelve a intentarlo." i18n-text="@@common.retryText">
+          <button mat-stroked-button type="button" (click)="goals.reload()" i18n="@@common.retry">Reintentar</button>
+        </app-empty-state>
       </div>
     } @else if (goals.isLoading() && !list().length) {
-      <div class="loading"><mat-spinner diameter="40" /></div>
+<div class="card skeleton-card" aria-busy="true" aria-label="Cargando" i18n-aria-label="@@common.loadingLabel"><span class="skeleton line short"></span><span class="skeleton line big"></span><span class="skeleton line"></span><span class="skeleton line short"></span></div>
     } @else if (!list().length) {
-      <div class="card empty-state">
-        <mat-icon>flag</mat-icon>
-        <p i18n="@@goals.empty">Aún no tienes metas. Empieza por una reserva de emergencia de 3 meses de gasto.</p>
+      <div class="card" data-testid="goals-first-use">
+        <app-empty-state icon="flag" title="Aún no tienes metas" i18n-title="@@goals.emptyTitle" text="Empieza por una reserva de emergencia de 3 meses de gasto: la app la mide con tu dinero de liquidez alta y te dice cuánto apartar." i18n-text="@@goals.empty">
+          @if (permissions.canEdit('ASSETS')) {
+            <button mat-flat-button type="button" (click)="open()" i18n="@@goals.emptyAction">Crear la primera meta</button>
+          }
+        </app-empty-state>
       </div>
     } @else {
       @if (plan() > 0) {

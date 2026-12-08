@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import {
   AccessLevel,
+  Account,
+  AccountInput,
   Asset,
   Space,
   AssetInput,
@@ -38,6 +40,7 @@ import {
 import {
   DEMO_FX_USD,
   DEMO_MEMBERS,
+  DEMO_MERCHANTS,
   DEMO_SPACES,
   DemoDataset,
   DemoGoal,
@@ -291,6 +294,7 @@ export class MockBackend {
 
 /** The data of one space, generated from a {@link DemoDataset} and derived like the API does. */
 class MockSpaceBackend {
+  private accounts: Account[];
   private transactions: Transaction[] = [];
   private budgets: Budget[];
   private rules: CategoryRule[];
@@ -314,6 +318,7 @@ class MockSpaceBackend {
     private readonly data: DemoDataset,
     private readonly today: Date,
   ) {
+    this.accounts = structuredClone(data.accounts);
     this.transactions = this.generateTransactions();
     this.budgets = structuredClone(data.budgets);
     this.rules = structuredClone(data.rules);
@@ -327,7 +332,7 @@ class MockSpaceBackend {
 
   /** Ids of this space's accounts (to validate a member's account selection). */
   accountIds(): number[] {
-    return this.data.accounts.map((a) => a.id);
+    return this.accounts.map((a) => a.id);
   }
 
   /**
@@ -345,7 +350,7 @@ class MockSpaceBackend {
       const visible = (accountId: number) => visibleAccounts.includes(accountId);
       switch (path) {
         case '/accounts':
-          return ok(this.data.accounts.filter((a) => visible(a.id)));
+          return ok(this.accounts.filter((a) => visible(a.id)));
         case '/transactions':
           return ok(this.listTransactions(req.params).filter((t) => visible(t.accountId)));
         case '/transactions/review/count':
@@ -368,7 +373,7 @@ class MockSpaceBackend {
     if (method === 'GET') {
       switch (path) {
         case '/accounts':
-          return ok(this.data.accounts);
+          return ok(this.accounts.map((a) => ({ ...a })));
         case '/statements':
           return ok(this.listStatements(req.params['accountId']));
         case '/transactions':
@@ -404,6 +409,9 @@ class MockSpaceBackend {
         case '/transactions/review/count':
           return ok({ pending: this.transactions.filter((t) => !t.reviewed).length });
       }
+    }
+    if (method === 'POST' && path === '/accounts') {
+      return this.createAccount(req.body as AccountInput);
     }
     if (method === 'POST' && path === '/statements/import') {
       return this.importStatement(req.body);
@@ -837,6 +845,52 @@ class MockSpaceBackend {
     return created;
   }
 
+  /** `POST /accounts`, validated like the backend's CreateAccountRequest (name 1..120, type, institution, currency). */
+  private createAccount(body: AccountInput): MockResponse {
+    const name = String(body?.name ?? '').trim();
+    if (!name || name.length > 120 || !body.type || !body.institution || !body.currency) {
+      return problem(400, 'Bad Request', 'name (1..120), type, institution and currency are required');
+    }
+    const account: Account = { id: this.nextId++, name, type: body.type, institution: body.institution, currency: body.currency, owner: body.owner ?? 'SELF' };
+    this.accounts.push(account);
+    return { status: 201, body: { ...account } };
+  }
+
+  /**
+   * A space that started empty (the "Nuevo usuario" persona) gets the statement's purchases too, waiting in "Por
+   * revisar", so the first import brings the app to life. The populated demo spaces keep their generated history.
+   */
+  private addImportedPurchases(summary: StatementSummary, rnd: () => number): void {
+    const generated = this.data.cardIds.length > 0;
+    if (generated) return;
+    const closing = new Date(summary.closingDate + 'T00:00:00');
+    const days = daysInMonth(closing.getFullYear(), closing.getMonth());
+    const specs = Object.entries(DEMO_MERCHANTS) as [Category, NonNullable<DemoDataset['merchants'][Category]>][];
+    const count = Math.min(summary.transactionCount, 14);
+    let total = 0;
+    for (let i = 0; i < count; i++) {
+      const [category, spec] = specs[Math.floor(rnd() * specs.length)];
+      const [min, max] = spec.range;
+      const amount = round2(min + rnd() * (max - min));
+      total += amount;
+      this.transactions.push({
+        id: this.nextId++,
+        accountId: summary.accountId,
+        statementId: summary.id,
+        date: `${closing.getFullYear()}-${pad(closing.getMonth() + 1)}-${pad(1 + Math.floor(rnd() * days))}`,
+        description: spec.names[Math.floor(rnd() * spec.names.length)],
+        amount,
+        currency: summary.currency,
+        category,
+        installment: null,
+        kind: 'PURCHASE',
+        reviewed: false,
+      });
+    }
+    summary.total = round2(total);
+    summary.transactionCount = count;
+  }
+
   private importStatement(body: unknown): MockResponse {
     const form = body as FormData;
     const file = form.get('file') as File | null;
@@ -867,6 +921,7 @@ class MockSpaceBackend {
       reconciled,
       warnings: reconciled ? [] : ['Saldo anterior + movimientos ≠ total (diferencia de 0,37). Revisar manualmente.'],
     };
+    this.addImportedPurchases(summary, rnd);
     this.statements.unshift(summary);
     return { status: 201, body: summary };
   }
@@ -947,7 +1002,7 @@ class MockSpaceBackend {
       const category = FIXED_PAYMENT_CATEGORY[p.type];
       if (category) fixedByCategory.set(category, (fixedByCategory.get(category) ?? 0) + base);
     }
-    for (const account of this.data.accounts.filter((a) => a.type === 'CREDIT_CARD')) {
+    for (const account of this.accounts.filter((a) => a.type === 'CREDIT_CARD')) {
       const own = txs.filter((t) => t.accountId === account.id);
       const statementMonths = new Set(own.map((t) => t.date.slice(0, 7))).size;
       if (!statementMonths) continue;

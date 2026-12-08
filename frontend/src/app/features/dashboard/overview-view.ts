@@ -101,12 +101,26 @@ export function buildOverviewKpis(o: DashboardOverview, onlineCap: number | null
   return OVERVIEW_KPI_ORDER.flatMap((id) => list.filter((kpi) => kpi.id === id));
 }
 
-/** One-line verdict on the normal month. */
-export function leadSentence(o: DashboardOverview): string {
+/** How the normal month stands against the balance goal; the lead's colour and icon follow it (critique N6). */
+export type LeadTone = 'negative' | 'short' | 'positive';
+
+export function leadTone(o: DashboardOverview): LeadTone {
   const balance = o.normalMonth.balance;
-  return balance < 0
-    ? $localize`:@@ov.lead.negative:Un mes normal hoy cierra en ${formatMoneyWhole(balance)}:balance:: los gastos superan lo que entra.`
-    : $localize`:@@ov.lead.positive:Un mes normal hoy deja ${formatMoneyWhole(balance)}:balance: libres: lo que entra cubre los gastos.`;
+  if (balance < 0) return 'negative';
+  return balance < OVERVIEW_GOALS.balance ? 'short' : 'positive';
+}
+
+/** One-line verdict on the normal month, keyed to the same goal as the "Saldo mensual" tile. */
+export function leadSentence(o: DashboardOverview): string {
+  const balance = formatMoneyWhole(o.normalMonth.balance);
+  switch (leadTone(o)) {
+    case 'negative':
+      return $localize`:@@ov.lead.negative:Un mes normal hoy cierra en ${balance}:balance:: los gastos superan lo que entra.`;
+    case 'short':
+      return $localize`:@@ov.lead.short:Un mes normal hoy deja ${balance}:balance: libres: cubre los gastos, pero queda por debajo de la meta de +${formatMoneyWhole(OVERVIEW_GOALS.balance)}:goal:.`;
+    case 'positive':
+      return $localize`:@@ov.lead.positive:Un mes normal hoy deja ${balance}:balance: libres: lo que entra cubre los gastos.`;
+  }
 }
 
 /** Summary under the "Dónde dejar de gastar" table. */

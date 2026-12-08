@@ -1,6 +1,6 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -24,6 +24,8 @@ import {
 import { NotificationService } from '../../core/services/notification.service';
 import { CategoryLabelPipe } from '../../shared/pipes/category-label.pipe';
 import { MoneyPipe } from '../../shared/pipes/money.pipe';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
+import { RouterLink } from '@angular/router';
 import { toIsoDate } from '../../shared/utils/format';
 import { PermissionsService } from '../../core/permissions/permissions.service';
 import { SpaceService, inSpace } from '../../core/services/space.service';
@@ -45,6 +47,8 @@ const CREDIT_KINDS = new Set(['PAYMENT', 'REFUND']);
     MatTooltipModule,
     CategoryLabelPipe,
     MoneyPipe,
+    EmptyState,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './transactions-page.html',
@@ -69,6 +73,14 @@ export class TransactionsPage {
 
   private readonly filter = toSignal(this.filters.valueChanges.pipe(debounceTime(250)), {
     initialValue: this.filters.getRawValue(),
+  });
+
+  /** Phones: the filters fold behind a "Filtros" button so the list is on the first screen (design critique N15). */
+  readonly filtersOpen = signal(false);
+  /** Filters in use besides the default "this month" start, shown on the phone button. */
+  readonly activeFilterCount = computed(() => {
+    const f = this.filter();
+    return [f.to, f.accountId, f.category].filter((v) => v !== null && v !== undefined).length;
   });
 
   readonly accounts = rxResource({ params: () => this.activeSpace.activeId(), stream: () => this.accountsApi.list(), defaultValue: [] as Account[] });

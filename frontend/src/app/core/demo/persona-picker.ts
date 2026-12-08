@@ -4,7 +4,7 @@ import { PersonaKey } from './personas';
 import { PersonaService } from './persona.service';
 
 /**
- * Demo only, on /login: "Entrar a la demo como…" Dueño / Editor / Lector. Emits `entered` once the persona is
+ * Demo only, on /login: "Entrar a la demo como…" Propietario / Editor / Lector. Emits `entered` once the persona is
  * active, so the page can navigate. Loaded with `@defer`, never in real builds.
  */
 @Component({
@@ -24,11 +24,11 @@ import { PersonaService } from './persona.service';
     }
   `,
   styles: `
-    /* Fixed geometry (legend 24 + 3 × 40 + 2 × 8 = 160): the /login placeholder reserves exactly this, so the
+    /* Fixed geometry (legend 24 + 4 × 44 + 3 × 8 = 224): the /login placeholder reserves exactly this, so the
        page doesn't move when the picker arrives, whatever font the device renders. */
-    .as { display: flex; flex-direction: column; gap: 8px; height: 160px; box-sizing: border-box; margin: 0; padding: 0; border: 0; }
+    .as { display: flex; flex-direction: column; gap: 8px; height: 224px; box-sizing: border-box; margin: 0; padding: 0; border: 0; }
     legend { float: left; width: 100%; height: 24px; padding: 0; line-height: 24px; font: var(--mat-sys-title-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    button { flex: 0 0 40px; height: 40px; justify-content: flex-start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    button { flex: 0 0 44px; height: 44px; justify-content: flex-start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   `,
 })
 export class PersonaPicker {

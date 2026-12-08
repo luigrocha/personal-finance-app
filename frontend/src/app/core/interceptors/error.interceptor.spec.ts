@@ -18,7 +18,7 @@ describe('errorInterceptor', () => {
     });
   });
 
-  it('shows the problem detail and re-throws the error', () => {
+  it('shows a Spanish message instead of the API detail and re-throws the error', () => {
     let caught: unknown;
     TestBed.inject(HttpClient)
       .get('/api/v1/x')
@@ -27,7 +27,7 @@ describe('errorInterceptor', () => {
       .expectOne('/api/v1/x')
       .flush({ title: 'Bad Request', status: 400, detail: 'Mes inválido' }, { status: 400, statusText: 'Bad Request' });
 
-    expect(notifications.error).toHaveBeenCalledWith('Mes inválido');
+    expect(notifications.error).toHaveBeenCalledWith('Algunos datos no son válidos. Revísalos e inténtalo de nuevo.');
     expect(caught).toBeInstanceOf(HttpErrorResponse);
   });
 
@@ -55,6 +55,22 @@ describe('describeHttpError', () => {
   });
 
   it('falls back to a generic server message', () => {
-    expect(describeHttpError(new HttpErrorResponse({ status: 503, error: 'down' }))).toContain('503');
+    expect(describeHttpError(new HttpErrorResponse({ status: 503, error: 'down' }))).toContain('servidor');
+  });
+
+  it('never shows the API\'s English problem detail, says what to do instead', () => {
+    const forbidden = new HttpErrorResponse({ status: 403, error: { status: 403, detail: 'Your role in this space does not allow this' } });
+    expect(describeHttpError(forbidden)).toBe('Tu rol en este espacio no permite este cambio. Pide acceso a quien lo administra.');
+    const missing = new HttpErrorResponse({ status: 404, error: { status: 404, detail: 'Mock: no handler for /x' } });
+    expect(describeHttpError(missing)).not.toContain('Mock');
+    expect(describeHttpError(new HttpErrorResponse({ status: 400, error: { status: 400, detail: 'name must not be blank' } }))).toContain('Revísalos');
+  });
+
+  it('gives each known conflict its own reason and next step', () => {
+    const conflict = (detail: string) => describeHttpError(new HttpErrorResponse({ status: 409, error: { status: 409, detail } }));
+    expect(conflict('A space needs at least one owner: make someone else owner first')).toContain('al menos un propietario');
+    expect(conflict('This person is already a member of the space')).toBe('Esa persona ya es miembro del espacio.');
+    expect(conflict('A statement due on 2026-01-10 was already imported for account 3')).toContain('ya se importó');
+    expect(conflict('Something new')).toContain('Recarga');
   });
 });

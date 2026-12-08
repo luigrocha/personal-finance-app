@@ -119,7 +119,11 @@
 
 .empty { margin: 4px 0; }
 
+.more-actions { display: none; }
+
 @media (max-width: 599.98px) {
+  .inline-actions { display: none; }
+  .more-actions { display: inline-flex; }
   .payment { flex-wrap: wrap; }
   .payment .type-icon { display: none; }
   .payment .info { flex-basis: calc(100% - 140px); }

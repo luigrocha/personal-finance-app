@@ -1,3 +1,19 @@
+.filters-toggle {
+  display: none;
+}
+
+@media (max-width: 599.98px) {
+  .filters-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    margin-bottom: 12px;
+  }
+
+  .filters:not(.open) {
+    display: none;
+  }
+}
+
 .filters .clear {
   align-self: center;
 }
@@ -68,4 +84,11 @@
   .category-select { display: block; width: 190px; margin-top: 2px; font: var(--mat-sys-body-small); }
   .cat-icon { display: none; }
   td.mat-mdc-cell, th.mat-mdc-header-cell { padding: 6px 8px; }
+}
+
+.empty-cell {
+  padding: 16px;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+  border-bottom: 0;
 }

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { API_BASE_URL } from '../config/api-base-url';
 import { MyPermissions, Space } from '../models';
+import { NotificationService } from '../services/notification.service';
 import { SpaceService } from '../services/space.service';
 import { permissionGuard } from './permission.guard';
 import { ROLE_DEFAULTS, effectiveLevels, normalizeOverrides } from './permission-model';
@@ -106,8 +107,10 @@ describe('PermissionsService and permissionGuard', () => {
       TestBed.runInInjectionContext(() => permissionGuard(section)({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot)) as Promise<boolean | UrlTree>;
 
     expect(await run('PAYMENTS', '/payments')).toBe(true);
+    const info = vi.spyOn(TestBed.inject(NotificationService), 'info').mockImplementation(() => undefined);
     const redirect = await run('MEMBERS', '/miembros');
     expect(redirect).toBeInstanceOf(UrlTree);
+    expect(info).toHaveBeenCalledWith(expect.stringContaining('No tienes acceso a «Miembros»'));
     expect(TestBed.inject(Router).serializeUrl(redirect as UrlTree)).toBe('/');
   });
 
@@ -116,6 +119,7 @@ describe('PermissionsService and permissionGuard', () => {
     await settle();
     http.expectOne('/api/spaces/2/me').flush({ ...viewerWithPayments, effective: { ...viewerWithPayments.effective, DASHBOARD: 'NONE', TRANSACTIONS: 'NONE' } });
     await settle();
+    vi.spyOn(TestBed.inject(NotificationService), 'info').mockImplementation(() => undefined);
     const result = (await TestBed.runInInjectionContext(() =>
       permissionGuard('DASHBOARD')({} as ActivatedRouteSnapshot, { url: '/' } as RouterStateSnapshot),
     )) as UrlTree;

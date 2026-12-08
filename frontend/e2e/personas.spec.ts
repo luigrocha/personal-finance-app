@@ -25,6 +25,13 @@ async function viewAs(page: Page, persona: 'owner' | 'editor' | 'viewer'): Promi
 async function allTransactions(page: Page): Promise<void> {
   await page.goto('/transactions');
   await expect(page.getByRole('heading', { name: 'Movimientos' })).toBeVisible();
+  await clearFrom(page);
+}
+
+/** Clears "Desde"; on phones the filters fold behind the "Filtros" button first. */
+async function clearFrom(page: Page): Promise<void> {
+  const toggle = page.getByTestId('filters-toggle');
+  if (await toggle.isVisible()) await toggle.click();
   await page.getByLabel('Desde').fill('');
 }
 
@@ -32,7 +39,7 @@ test('login: the demo explains what to try and enters as a persona', async ({ pa
   await page.goto('/login');
   const tour = page.getByTestId('demo-tour');
   await expect(tour.getByRole('heading', { name: 'Qué probar' })).toBeVisible();
-  await expect(tour.getByRole('listitem')).toHaveCount(3);
+  await expect(tour.getByRole('listitem')).toHaveCount(4);
   await expect(page.getByRole('group', { name: 'Entrar a la demo como…' })).toBeVisible();
 
   await page.getByTestId('enter-as-viewer').click();
@@ -40,7 +47,7 @@ test('login: the demo explains what to try and enters as a persona', async ({ pa
   await expect(page.getByTestId('persona-banner')).toHaveText('Viendo como Bruno Ejemplo (Lector)');
 });
 
-test('personas: Bruno (Lector) reads but can mark payments; Ana (Editor) only sees her account; back to Dueño', async ({ page, isMobile }) => {
+test('personas: Bruno (Lector) reads but can mark payments; Ana (Editor) only sees her account; back to Propietario', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Resumen' })).toBeVisible();
   expect(await navLabels(page, isMobile)).toEqual(expect.arrayContaining(['Importar', 'Miembros']));
@@ -82,7 +89,7 @@ test('personas: Bruno (Lector) reads but can mark payments; Ana (Editor) only se
   // The persona lasts for the tab
   await page.reload();
   await expect(page.getByTestId('persona-banner')).toHaveText('Viendo como Ana Ejemplo (Editor)');
-  await page.getByLabel('Desde').fill('');
+  await clearFrom(page);
   await expect(page.getByText('INTERNET CASA DEMO').first()).toBeVisible();
 
   // --- Back to the owner: every space, section and account

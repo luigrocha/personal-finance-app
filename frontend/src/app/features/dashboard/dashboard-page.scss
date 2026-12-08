@@ -81,6 +81,11 @@
 .months-toggle {
   --segmented-height: 36px;
   --segmented-min-width: 44px;
+
+  // Touch: 44 px targets.
+  @media (pointer: coarse) {
+    --segmented-height: 44px;
+  }
 }
 
 .overview-kpis {
@@ -99,15 +104,27 @@
   align-items: center;
   gap: 12px;
   font: var(--mat-sys-title-medium);
-  border-left: 4px solid var(--pf-positive);
+  background: color-mix(in srgb, var(--pf-positive) 8%, var(--mat-sys-surface-container-low));
+  border-color: color-mix(in srgb, var(--pf-positive) 40%, transparent);
 
   mat-icon {
     flex: none;
     color: var(--pf-positive);
   }
 
+  // Covers the costs but misses the goal: neutral ink, like a tile that is neither good nor off-target.
+  &.is-short {
+    background: var(--mat-sys-surface-container-low);
+    border-color: var(--mat-sys-outline-variant);
+
+    mat-icon {
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+
   &.is-negative {
-    border-left-color: var(--pf-negative);
+    background: color-mix(in srgb, var(--pf-negative) 8%, var(--mat-sys-surface-container-low));
+    border-color: color-mix(in srgb, var(--pf-negative) 40%, transparent);
 
     mat-icon {
       color: var(--pf-negative);
@@ -210,3 +227,4 @@
   margin-left: 64px;
   width: auto;
 }
+

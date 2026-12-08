@@ -2,7 +2,32 @@
   <h1 i18n="@@import.title">Importar extracto</h1>
 </header>
 
-@if (permissions.canEdit('IMPORT')) {
+@if (permissions.canEdit('IMPORT') && noAccounts()) {
+  <section class="card" data-testid="import-no-accounts">
+    @if (permissions.canEdit('ACCOUNTS')) {
+      <app-empty-state
+        icon="credit_card"
+        title="Primero, crea la cuenta de la tarjeta"
+        i18n-title="@@import.noAccountsTitle"
+        text="Cada extracto se importa a una cuenta. Crea la tarjeta o cuenta bancaria del PDF y vuelve aquí."
+        i18n-text="@@import.noAccountsText"
+      >
+        <button mat-flat-button type="button" (click)="createAccount()" [disabled]="creating()" data-testid="import-create-account">
+          <mat-icon>add</mat-icon>
+          <span i18n="@@import.createAccount">Crear cuenta</span>
+        </button>
+      </app-empty-state>
+    } @else {
+      <app-empty-state
+        icon="credit_card"
+        title="Este espacio aún no tiene cuentas"
+        i18n-title="@@import.noAccountsTitleRo"
+        text="Pide a quien administra el espacio que cree la cuenta de la tarjeta; después podrás importar sus extractos."
+        i18n-text="@@import.noAccountsTextRo"
+      />
+    }
+  </section>
+} @else if (permissions.canEdit('IMPORT')) {
 <form class="card" [formGroup]="form" (ngSubmit)="submit()">
   <h2 i18n="@@import.formTitle">Subir PDF de la factura</h2>
   <div class="form-row">
@@ -37,7 +62,10 @@
     @if (fileName(); as name) {
       <span class="file-name">{{ name }}</span>
     } @else {
-      <span i18n="@@import.choose">Toca para elegir el PDF del extracto</span>
+      <span class="choose">
+        <strong i18n="@@import.choose">Elige el PDF del extracto</strong>
+        <span class="muted" i18n="@@import.chooseHint">Santander, Nubank o Diners Club · hasta 10 MB</span>
+      </span>
     }
   </label>
 
@@ -79,6 +107,12 @@
         }
       </ul>
     }
+    @if (permissions.canView('TRANSACTIONS')) {
+      <div class="next">
+        <a mat-flat-button routerLink="/revisar" data-testid="import-review" i18n="@@import.reviewNext">Revisar los movimientos</a>
+        <span class="muted small" i18n="@@import.reviewNextHint">Confirma la categoría de cada compra; lo que corrijas se aprende.</span>
+      </div>
+    }
   </section>
 }
 
@@ -100,6 +134,10 @@
       <span class="num">{{ s.total | money: s.currency }}</span>
     </div>
   } @empty {
-    <p class="empty-state" i18n="@@import.none">Todavía no importaste extractos.</p>
+    @if (statements.isLoading()) {
+      <div class="skeleton-card" aria-busy="true" aria-label="Cargando extractos" i18n-aria-label="@@import.loading"><span class="skeleton line"></span><span class="skeleton line short"></span></div>
+    } @else {
+      <p class="empty-state" i18n="@@import.none">Todavía no importaste extractos. Aparecerán aquí, con su total y si cuadran con el banco.</p>
+    }
   }
 </section>

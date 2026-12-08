@@ -226,6 +226,13 @@ describe('MockBackend', () => {
     expect(backend.handle({ method: 'POST', path: '/spaces/1/transactions/review', params: {}, body: { ids: [999999] } }).status).toBe(404);
   });
 
+  it('deletes a category rule and answers 404 for an unknown one (critique M3)', () => {
+    const [rule] = get('/spaces/1/category-rules').body as CategoryRule[];
+    expect(backend.handle({ method: 'DELETE', path: `/spaces/1/category-rules/${rule.id}`, params: {}, body: null }).status).toBe(204);
+    expect((get('/spaces/1/category-rules').body as CategoryRule[]).some((r) => r.id === rule.id)).toBe(false);
+    expect(backend.handle({ method: 'DELETE', path: `/spaces/1/category-rules/${rule.id}`, params: {}, body: null }).status).toBe(404);
+  });
+
   it('detects the demo subscriptions, the price increase and the cancelled one', () => {
     const r = get('/spaces/1/recurring', { months: '6' }).body as RecurringReport;
     expect(r.charges.map((c) => c.key)).toEqual(expect.arrayContaining(['ACADEMIA EXEMPLO', 'TELEFONIA DEMO MOVEL', 'STREAMING FICTICIO', 'MUSICA EXEMPLO', 'NUVEM DEMO']));

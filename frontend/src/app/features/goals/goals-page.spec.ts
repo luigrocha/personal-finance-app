@@ -84,7 +84,7 @@ describe('GoalsPage', () => {
     const cards = el.querySelectorAll('[data-goal]');
     expect(cards).toHaveLength(2);
     expect(cards[0].textContent).toContain('3 meses × R$ 6.000,00');
-    expect(cards[0].textContent).toContain('hoy cubres 1,0 meses');
+    expect(cards[0].textContent).toContain('lo guardado en esta meta cubre 1,0 meses');
     expect(cards[0].querySelector('[data-testid="contribute"]')).toBeNull();
     expect(cards[1].querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('40');
     expect(el.querySelector('[data-testid="goals-plan"]')!.textContent).toContain('R$ 750,00');

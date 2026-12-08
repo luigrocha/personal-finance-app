@@ -7,8 +7,12 @@
 </p>
 
 @if (permissions.canEdit('BUDGETS')) {
-<form class="card" [formGroup]="form" (ngSubmit)="add()">
-  <h2 i18n="@@rules.new">Nueva regla</h2>
+<form id="rule-form" class="card" [formGroup]="form" (ngSubmit)="add()">
+  @if (editing()) {
+    <h2 i18n="@@rules.editTitle">Editar regla</h2>
+  } @else {
+    <h2 i18n="@@rules.new">Nueva regla</h2>
+  }
   <div class="form-row">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pattern">
       <mat-label i18n="@@rules.pattern">Texto a buscar</mat-label>
@@ -46,10 +50,18 @@
         </mat-icon>
       }
     </mat-form-field>
-    <button mat-flat-button type="submit" [disabled]="saving()">
-      <mat-icon>add</mat-icon>
-      <span i18n="@@rules.add">Agregar regla</span>
-    </button>
+    @if (editing()) {
+      <button mat-flat-button type="submit" [disabled]="saving()" data-testid="save-rule">
+        <mat-icon>save</mat-icon>
+        <span i18n="@@rules.save">Guardar cambios</span>
+      </button>
+      <button mat-button type="button" (click)="cancelEdit()" i18n="@@common.cancel">Cancelar</button>
+    } @else {
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        <mat-icon>add</mat-icon>
+        <span i18n="@@rules.add">Agregar regla</span>
+      </button>
+    }
   </div>
 </form>
 }
@@ -62,6 +74,16 @@
       <code class="pattern-text">{{ r.pattern }}</code>
       <mat-icon aria-hidden="true">arrow_forward</mat-icon>
       <span class="badge">{{ r.category | categoryLabel }}</span>
+      @if (permissions.canEdit('BUDGETS')) {
+        <span class="rule-actions">
+          <button mat-icon-button type="button" (click)="edit(r)" [attr.aria-label]="'Editar regla ' + r.pattern" data-testid="edit-rule">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button mat-icon-button type="button" (click)="remove(r)" [attr.aria-label]="'Eliminar regla ' + r.pattern" data-testid="delete-rule">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </span>
+      }
     </div>
   } @empty {
     <app-empty-state icon="rule" title="Aún no hay reglas" i18n-title="@@rules.emptyTitle" text="Créala arriba, o en «Por revisar»: al corregir una categoría puedes guardar la regla y el próximo extracto saldrá bien." i18n-text="@@rules.empty" />

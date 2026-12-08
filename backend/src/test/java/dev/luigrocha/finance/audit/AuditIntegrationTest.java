@@ -118,8 +118,8 @@ class AuditIntegrationTest {
                 "Revocó la invitación a d***@example.com", "Invitó a d***@example.com como Lector",
                 "Cambió las cuentas visibles de Bruno Ejemplo", "Cambió los permisos por sección de Bruno Ejemplo",
                 "Cambió el rol de Bruno Ejemplo de Editor a Lector", "Renombró el espacio a «Hogar (test)»",
-                "Eliminó un viaje (#" + data.trip() + ")",
-                "Eliminó un pago programado (#" + data.scheduledPayment() + ")",
+                "Eliminó un viaje",
+                "Eliminó un pago programado",
                 "Importó una factura con " + statementCount(data) + " movimientos");
         assertThat((String) JsonPath.read(json, "$[0].actor.displayName")).isEqualTo("Vera Ejemplo");
         assertThat((String) JsonPath.read(json, "$[2].actor.displayName")).isEqualTo("Carla Ejemplo");

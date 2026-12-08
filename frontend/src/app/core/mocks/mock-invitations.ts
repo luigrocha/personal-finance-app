@@ -177,7 +177,7 @@ export class MockInvitations {
     this.record(owner, 'MEMBER_PERMISSIONS_CHANGED', 23, 'Cambió los permisos por sección de Bruno Ejemplo', now - 15 * DAY);
     this.record(owner, 'INVITATION_CREATED', 202, 'Invitó a d***@example.com como Lector', now - 12 * DAY);
     this.events.push({ id: this.nextEventId++, at: iso(-6), actor: { userId: 2, displayName: 'Ana Ejemplo' }, action: 'STATEMENT_IMPORTED', targetType: 'STATEMENT', targetId: 7, summary: 'Importó una factura con 12 movimientos' });
-    this.events.push({ id: this.nextEventId++, at: iso(-4), actor: { userId: 2, displayName: 'Ana Ejemplo' }, action: 'TRIP_DELETED', targetType: 'TRIP', targetId: 3, summary: 'Eliminó un viaje (#3)' });
+    this.events.push({ id: this.nextEventId++, at: iso(-4), actor: { userId: 2, displayName: 'Ana Ejemplo' }, action: 'TRIP_DELETED', targetType: 'TRIP', targetId: 3, summary: 'Eliminó un viaje' });
     this.record(owner, 'INVITATION_CREATED', 203, 'Invitó a c***@example.com como Lector', now - 2 * DAY);
   }
 }

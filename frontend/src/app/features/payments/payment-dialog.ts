@@ -36,7 +36,7 @@ export interface PaymentDialogData {
           <mat-label i18n="@@payments.name">Nombre</mat-label>
           <input matInput formControlName="name" maxlength="80" />
           @if (form.controls.name.hasError('required')) {
-            <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+            <mat-error i18n="@@payment-dialog.required">Ponle un nombre, p. ej. «Arriendo»</mat-error>
           }
         </mat-form-field>
         <div class="row">
@@ -52,7 +52,7 @@ export interface PaymentDialogData {
             <span matTextPrefix>{{ form.controls.currency.value === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
             <input matInput type="number" inputmode="decimal" min="0" step="0.01" formControlName="amount" />
             @if (form.controls.amount.invalid) {
-              <mat-error i18n="@@payments.amountError">Monto inválido</mat-error>
+              <mat-error i18n="@@payments.amountError">Escribe un monto mayor que 0</mat-error>
             }
           </mat-form-field>
         </div>
@@ -107,8 +107,8 @@ export class PaymentDialog {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(31)],
     }),
-    amount: new FormControl(this.data.payment?.amount ?? 0, {
-      nonNullable: true,
+    // Empty, not 0, for a new payment: a prefilled 0 read as an error before typing (critique M14).
+    amount: new FormControl<number | null>(this.data.payment?.amount ?? null, {
       validators: [Validators.required, Validators.min(0.01)],
     }),
     currency: new FormControl(this.data.payment?.currency ?? 'BRL', { nonNullable: true }),
@@ -122,6 +122,6 @@ export class PaymentDialog {
       return;
     }
     const value = this.form.getRawValue();
-    this.dialogRef.close({ ...value, name: value.name.trim(), amount: Math.round(value.amount * 100) / 100 });
+    this.dialogRef.close({ ...value, name: value.name.trim(), amount: Math.round((value.amount ?? 0) * 100) / 100 });
   }
 }

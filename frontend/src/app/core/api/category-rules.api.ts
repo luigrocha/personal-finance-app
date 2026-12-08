@@ -16,4 +16,8 @@ export class CategoryRulesApi {
   create(rule: NewCategoryRule): Observable<CategoryRule> {
     return this.http.post<CategoryRule>(this.space.url('/category-rules'), rule);
   }
+
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(this.space.url(`/category-rules/${id}`));
+  }
 }

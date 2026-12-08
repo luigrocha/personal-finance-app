@@ -39,7 +39,7 @@
         }
       </mat-select>
       @if (form.controls.institution.hasError('required')) {
-        <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+        <mat-error i18n="@@import.bankRequired">Elige el banco del extracto</mat-error>
       }
     </mat-form-field>
 
@@ -51,7 +51,7 @@
         }
       </mat-select>
       @if (form.controls.accountId.hasError('required')) {
-        <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+        <mat-error i18n="@@import.accountRequired">Elige a qué cuenta pertenece</mat-error>
       }
     </mat-form-field>
   </div>
@@ -68,6 +68,10 @@
       </span>
     }
   </label>
+  @if (form.controls.file.invalid && form.controls.file.touched) {
+    <!-- A red border alone said nothing (critique M8). -->
+    <p class="file-error" role="alert" data-testid="file-error" i18n="@@import.fileRequired">Elige el PDF del extracto para importarlo.</p>
+  }
 
   @if (uploading()) {
     <mat-progress-bar mode="indeterminate" />

@@ -41,7 +41,7 @@ export interface PayDialogData {
             <mat-label i18n="@@pay.date">Fecha</mat-label>
             <input matInput type="date" formControlName="paidOn" data-testid="pay-date" />
             @if (form.controls.paidOn.invalid) {
-              <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+              <mat-error i18n="@@pay-dialog.required">Elige la fecha del pago</mat-error>
             }
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -49,7 +49,7 @@ export interface PayDialogData {
             <span matTextPrefix>{{ data.payment.currency === 'USD' ? 'US$' : 'R$' }}&nbsp;</span>
             <input matInput type="number" inputmode="decimal" min="0" step="0.01" formControlName="amount" data-testid="pay-amount" />
             @if (form.controls.amount.invalid) {
-              <mat-error i18n="@@payments.amountError">Monto inválido</mat-error>
+              <mat-error i18n="@@payments.amountError">Escribe un monto mayor que 0</mat-error>
             }
           </mat-form-field>
         </div>

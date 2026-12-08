@@ -421,6 +421,13 @@ class MockSpaceBackend {
       this.rules.push(rule);
       return { status: 201, body: rule };
     }
+    const ruleMatch = /^\/category-rules\/(\d+)$/.exec(path);
+    if (method === 'DELETE' && ruleMatch) {
+      const index = this.rules.findIndex((r) => r.id === Number(ruleMatch[1]));
+      if (index < 0) return { status: 404, body: { type: 'about:blank', title: 'Not Found', status: 404, detail: 'Category rule not found' } };
+      this.rules.splice(index, 1);
+      return { status: 204, body: null };
+    }
     if (method === 'POST' && path === '/scheduled-payments') {
       const payment = { ...(req.body as Omit<ScheduledPayment, 'id'>), id: this.nextId++ };
       this.payments.push(payment);

@@ -52,7 +52,7 @@ export function toAssetInput(value: { name: string; type: AssetType; currency: C
           <mat-label i18n="@@assets.name">Nombre</mat-label>
           <input matInput formControlName="name" maxlength="80" />
           @if (form.controls.name.hasError('required')) {
-            <mat-error i18n="@@common.required">Campo obligatorio</mat-error>
+            <mat-error i18n="@@asset-dialog.required">Ponle un nombre</mat-error>
           }
         </mat-form-field>
         <div class="row">

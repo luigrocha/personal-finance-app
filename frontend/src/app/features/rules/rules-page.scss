@@ -17,7 +17,12 @@
 
   & + .rule { border-top: 1px solid var(--mat-sys-outline-variant); }
 
-  mat-icon { color: var(--mat-sys-on-surface-variant); font-size: 18px; width: 18px; height: 18px; }
+  > mat-icon { color: var(--mat-sys-on-surface-variant); font-size: 18px; width: 18px; height: 18px; }
+}
+
+.rule-actions {
+  margin-inline-start: auto;
+  display: inline-flex;
 }
 
 .priority-badge {

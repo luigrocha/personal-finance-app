@@ -87,7 +87,7 @@ import { SpaceService } from '../../core/services/space.service';
             <app-progress-bar [value]="g.progress" [ariaLabel]="g.name" />
             <p class="status" data-testid="goal-status">{{ status(g) }}</p>
             @if (g.kind === 'EMERGENCY' && g.monthlyExpenses) {
-              <p class="muted small" i18n="@@goals.emergencyDetail">{{ g.targetMonths }} meses × {{ g.monthlyExpenses | money }} de gasto mensual · hoy cubres {{ g.saved / g.monthlyExpenses | number: '1.1-1' }} meses</p>
+              <p class="muted small" i18n="@@goals.emergencyDetail">{{ g.targetMonths }} meses × {{ g.monthlyExpenses | money }} de gasto mensual (promedio de 3 meses) · lo guardado en esta meta cubre {{ g.saved / g.monthlyExpenses | number: '1.1-1' }} meses</p>
             }
             <p class="muted small">{{ source(g) }}</p>
             @if (g.savedSource === 'MANUAL' && permissions.canEdit('ASSETS')) {

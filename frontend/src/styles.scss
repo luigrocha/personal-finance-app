@@ -284,3 +284,20 @@ a { text-underline-offset: 3px; }
 // min-width: auto, which lets their content push the whole layout sideways.
 .card, main.page, .two-col > *, app-assets-table { min-width: 0; }
 app-assets-table { display: block; }
+
+// Touch screens: every icon button and text button is at least 44 px (WCAG 2.5.5; design critique M11).
+@media (pointer: coarse) {
+  .mat-mdc-icon-button.mat-mdc-button-base {
+    --mat-icon-button-state-layer-size: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+  }
+
+  .mat-mdc-button.mat-mdc-button-base,
+  .mat-mdc-outlined-button.mat-mdc-button-base,
+  .mat-mdc-unelevated-button.mat-mdc-button-base {
+    min-height: 44px;
+  }
+
+}

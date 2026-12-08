@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,5 +42,12 @@ public class CategoryRuleController {
         CategoryRuleDto created = service.create(request);
         return ResponseEntity.created(URI.create("/api/v1/spaces/" + spaceId + "/category-rules/" + created.id()))
                 .body(created);
+    }
+
+    @DeleteMapping("/{id}")
+    @RequiresPermission(section = BUDGETS, level = EDIT)
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        service.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

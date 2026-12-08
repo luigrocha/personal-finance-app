@@ -129,6 +129,7 @@
         <section class="card" data-testid="cut-back">
           <h2 i18n="@@dashboard.cutBack">Dónde dejar de gastar</h2>
           @if (o.cutBack.items.length) {
+            <!-- Four columns fit the half-width card; the US$ total is in the sentence below (critique M4). -->
             <div class="table-scroll">
               <table class="data-table">
                 <thead>
@@ -137,7 +138,6 @@
                     <th scope="col" class="r" i18n="@@cut.today">Hoy R$/mes</th>
                     <th scope="col" class="r" i18n="@@cut.limit">Tope</th>
                     <th scope="col" class="r" i18n="@@cut.savings">Ahorro R$/mes</th>
-                    <th scope="col" class="r" i18n="@@cut.savingsUsd">Ahorro US$/mes</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -147,7 +147,6 @@
                       <td class="num r negative">{{ i.avgSpent | money }}</td>
                       <td class="num r">{{ i.limit | money }}</td>
                       <td class="num r positive">{{ i.savings | money }}</td>
-                      <td class="num r positive">{{ i.savings | convert: 'BRL' : 'USD' : o.fxUsd }}</td>
                     </tr>
                   }
                 </tbody>
@@ -157,7 +156,6 @@
                     <td class="num r">{{ cutBackTotals().avgSpent | money }}</td>
                     <td class="num r">{{ cutBackTotals().limit | money }}</td>
                     <td class="num r positive">{{ o.cutBack.totalSavings | money }}</td>
-                    <td class="num r positive">{{ o.cutBack.totalSavings | convert: 'BRL' : 'USD' : o.fxUsd }}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -232,14 +230,18 @@
   </div>
 } @else if (summaryReady() && data(); as s) {
   @if (mode() === 'month') {
+    <!-- Only what was recorded this month: say so, so it is not read against Mes normal's full month (critique M1). -->
+    <p class="muted scope-note" data-testid="month-scope" i18n="@@dashboard.monthScope">
+      Solo lo registrado en Movimientos este mes. Arriendo y pagos fijos que no pasaron por una cuenta están en Mes normal.
+    </p>
     <section class="kpi-grid" aria-label="Indicadores del mes" i18n-aria-label="@@dashboard.kpis">
       <app-kpi-card
-        label="Balance"
+        label="Saldo de movimientos"
         i18n-label="@@kpi.balance"
         icon="account_balance"
         [value]="s.balance | money"
         [secondary]="s.balance | dualMoney: s.fxUsd : 'usd'"
-        [tone]="s.balance >= 0 ? 'positive' : 'negative'"
+        [tone]="s.balance >= 0 ? 'neutral' : 'negative'"
       />
       <app-kpi-card
         label="Gastos"
@@ -249,12 +251,12 @@
         [secondary]="s.expenses | dualMoney: s.fxUsd : 'usd'"
       />
       <app-kpi-card
-        label="Tasa de ahorro"
+        label="Ahorro sobre movimientos"
         i18n-label="@@kpi.savingsRate"
         icon="savings"
         [value]="(s.savingsRate | percent: '1.0-1') ?? '—'"
         [secondary]="'Ingresos ' + (s.income | money)"
-        [tone]="s.savingsRate >= 0.1 ? 'positive' : s.savingsRate < 0 ? 'negative' : 'warning'"
+        [tone]="s.savingsRate < 0 ? 'negative' : 'neutral'"
       />
       <app-kpi-card
         label="Cuotas futuras"
@@ -262,7 +264,7 @@
         icon="credit_score"
         [value]="s.futureInstallments | money"
         [secondary]="s.futureInstallments | dualMoney: s.fxUsd : 'usd'"
-        [tone]="s.futureInstallments > s.income ? 'warning' : 'neutral'"
+        [tone]="s.futureInstallments > 0 ? 'negative' : 'neutral'"
       />
       @if (onlineShopping(); as online) {
         <app-kpi-card

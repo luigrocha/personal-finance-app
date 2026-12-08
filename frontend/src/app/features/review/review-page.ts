@@ -24,9 +24,16 @@ import { SpaceService } from '../../core/services/space.service';
     <header class="page-header">
       <h1 i18n="@@review.title">Por revisar</h1>
     </header>
-    <p class="muted intro" i18n="@@review.intro">
-      Lo que importas llega aquí con la categoría que le puso la app. Confírmalo o corrígelo: al corregir puedes guardar una regla para que la próxima vez salga bien.
-    </p>
+    @if (permissions.canEdit('TRANSACTIONS')) {
+      <p class="muted intro" i18n="@@review.intro">
+        Lo que importas llega aquí con la categoría que le puso la app. Confírmalo o corrígelo: al corregir puedes guardar una regla para que la próxima vez salga bien.
+      </p>
+    } @else {
+      <!-- A viewer cannot confirm: say so instead of asking him to (critique M13). -->
+      <p class="muted intro" data-testid="review-read-only" i18n="@@review.readOnly">
+        Lo importado que aún no se revisó, con la categoría que le puso la app. Solo lectura: quien edita Movimientos lo confirma o corrige.
+      </p>
+    }
 
     @if (pending.error()) {
       <div class="card">

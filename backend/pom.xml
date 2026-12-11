@@ -25,7 +25,7 @@
         <pdfbox.version>3.0.8</pdfbox.version>
         <springdoc.version>2.10.1</springdoc.version>
         <jacoco.version>0.8.16</jacoco.version>
-        <archunit.version>1.4.1</archunit.version>
+        <archunit.version>1.5.1</archunit.version>
     </properties>
 
     <dependencies>

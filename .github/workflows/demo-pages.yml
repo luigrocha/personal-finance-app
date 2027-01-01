@@ -36,7 +36,7 @@ jobs:
       # (index.csr.html), not the prerendered dashboard.
       - run: cp dist/frontend/browser/index.csr.html dist/frontend/browser/404.html
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist/frontend/browser
 
